@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Jan-Aarogya",
+    "slug": "jan-aarogya",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "package": "org.janaarogya.app",
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Jan-Aarogya",
+      "shortName": "Jan-Aarogya",
+      "description": "Jan-Aarogya - Unified Healthcare Platform"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-asset"
+    ]
+  }
+}

@@ -1,0 +1,998 @@
+/**
+ * Repository for Encounters, Vitals, Symptoms, and Care Journey Timeline.
+ * Aligned with Architecture.md §4, §7 and Rules.md §3 (Local-first writes).
+ * Supports typed vitals & symptoms, facility linkage, provenance, and atomic transactions.
+ */
+
+import { getDatabase, withTransaction } from '../database';
+import { syncQueueRepository } from './syncQueueRepository';
+import { supabase } from '../../services/supabaseClient';
+import { logger } from '../../core/logger';
+import {
+  Encounter,
+  EncounterType,
+  EncounterMode,
+  TeleconsultationMode,
+  Vitals,
+  VitalValues,
+  SymptomRecord,
+  ProvenanceType,
+} from '../../types/domain';
+
+export type TimelineEventType =
+  | 'encounter'
+  | 'vitals'
+  | 'symptom'
+  | 'triage'
+  | 'referral'
+  | 'prescription'
+  | 'diagnostic'
+  | 'followup'
+  | 'care_gap'
+  | 'consent';
+
+export interface TimelineEvent {
+  id: string;
+  type: TimelineEventType;
+  date: string;
+  title: string;
+  summary: string;
+  details?: Record<string, unknown>;
+  badge?: {
+    label: string;
+    variant: 'success' | 'warning' | 'error' | 'info';
+  };
+}
+
+export const encounterRepository = {
+  /**
+   * Create an encounter along with optional vitals, symptoms, and advisory triage assessment atomically.
+   * Enforces patient existence, non-deletion, and attributable clinical provenance.
+   */
+  async createEncounter(data: {
+    patientId: string;
+    type: EncounterType;
+    performedBy: string;
+    facilityId?: string;
+    actorType?: 'asha' | 'doctor' | 'patient';
+    provenance?: ProvenanceType;
+    mode?: EncounterMode;
+    teleconsultationMode?: TeleconsultationMode;
+    vitals?: VitalValues;
+    symptoms?: Array<{
+      description: string;
+      severity: 'mild' | 'moderate' | 'severe';
+      durationDays?: number;
+    }>;
+    triageAssessment?: {
+      tier: 'low' | 'medium' | 'high' | 'emergency';
+      triggeredRules: string[];
+      explanation: string;
+    };
+  }): Promise<{
+    encounter: Encounter;
+    vitalsRecord?: Vitals;
+    symptomRecords: SymptomRecord[];
+    riskAssessmentRecord?: any;
+  }> {
+    const encounterId = `enc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const now = new Date().toISOString();
+    const actorType = data.actorType || 'asha';
+    const provenance = data.provenance || (actorType === 'doctor' ? 'doctor_entered' : 'asha_entered');
+
+    const encounter: Encounter = {
+      id: encounterId,
+      patientId: data.patientId,
+      facilityId: data.facilityId,
+      type: data.type,
+      status: 'completed',
+      mode: data.mode || 'in_person',
+      teleconsultationMode: data.teleconsultationMode,
+      performedBy: data.performedBy,
+      actorType,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    let vitalsRecord: Vitals | undefined;
+    const symptomRecords: SymptomRecord[] = [];
+    let riskAssessmentRecord: any = undefined;
+
+    await withTransaction(async (db) => {
+      // 0. Wrong-Patient Safety Guard: Verify Patient exists and is active
+      const patientCheck = await db.getFirstAsync<{ id: string; is_deleted: number }>(
+        `SELECT id, is_deleted FROM patients WHERE id = ?;`,
+        data.patientId
+      );
+      if (!patientCheck || patientCheck.is_deleted === 1) {
+        throw new Error(`Patient ${data.patientId} does not exist or has been deleted. Cannot record clinical encounter.`);
+      }
+
+      // 1. Insert Encounter
+      await db.runAsync(
+        `INSERT INTO encounters (
+          id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
+        encounterId,
+        data.patientId,
+        data.facilityId ?? null,
+        data.type,
+        'completed',
+        data.performedBy,
+        actorType,
+        now,
+        now
+      );
+
+      await syncQueueRepository.enqueue(
+        {
+          entityType: 'encounters',
+          entityId: encounterId,
+          operation: 'insert',
+          payload: {
+            id: encounterId,
+            patient_id: data.patientId,
+            facility_id: data.facilityId ?? null,
+            type: data.type,
+            status: 'completed',
+            performed_by: data.performedBy,
+            actor_type: actorType,
+            version: 1,
+            created_at: now,
+            updated_at: now,
+          },
+          userId: data.performedBy,
+        },
+        db
+      );
+
+      // 2. Insert Vitals if provided
+      if (data.vitals && Object.keys(data.vitals).length > 0) {
+        const vitalsId = `vit_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const valuesJson = JSON.stringify(data.vitals);
+        const v = data.vitals;
+
+        vitalsRecord = {
+          id: vitalsId,
+          patientId: data.patientId,
+          encounterId,
+          recordedBy: data.performedBy,
+          provenance,
+          systolicBp: v.systolicBp,
+          diastolicBp: v.diastolicBp,
+          heartRate: v.heartRate,
+          spO2: v.spO2,
+          temperatureFahrenheit: v.temperatureFahrenheit,
+          respiratoryRate: v.respiratoryRate,
+          bloodGlucoseMgDl: v.bloodGlucoseMgDl,
+          values: data.vitals,
+          version: 1,
+          recordedAt: now,
+        };
+
+        await db.runAsync(
+          `INSERT INTO vitals (
+            id, patient_id, encounter_id, recorded_by, provenance,
+            systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f, respiratory_rate, blood_glucose_mg_dl,
+            values_json, version, recorded_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?);`,
+          vitalsId,
+          data.patientId,
+          encounterId,
+          data.performedBy,
+          provenance,
+          v.systolicBp ?? null,
+          v.diastolicBp ?? null,
+          v.heartRate ?? null,
+          v.spO2 ?? null,
+          v.temperatureFahrenheit ?? null,
+          v.respiratoryRate ?? null,
+          v.bloodGlucoseMgDl ?? null,
+          valuesJson,
+          now
+        );
+
+        await syncQueueRepository.enqueue(
+          {
+            entityType: 'vitals',
+            entityId: vitalsId,
+            operation: 'insert',
+            payload: {
+              id: vitalsId,
+              patient_id: data.patientId,
+              encounter_id: encounterId,
+              recorded_by: data.performedBy,
+              provenance,
+              systolic_bp: v.systolicBp ?? null,
+              diastolic_bp: v.diastolicBp ?? null,
+              heart_rate: v.heartRate ?? null,
+              sp_o2: v.spO2 ?? null,
+              temperature_f: v.temperatureFahrenheit ?? null,
+              respiratory_rate: v.respiratoryRate ?? null,
+              blood_glucose_mg_dl: v.bloodGlucoseMgDl ?? null,
+              values: data.vitals,
+              version: 1,
+              recorded_at: now,
+            },
+            userId: data.performedBy,
+          },
+          db
+        );
+      }
+
+      // 3. Insert Symptoms if provided
+      if (data.symptoms && data.symptoms.length > 0) {
+        for (const s of data.symptoms) {
+          const symptomId = `sym_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+          const symptomRecord: SymptomRecord = {
+            id: symptomId,
+            patientId: data.patientId,
+            encounterId,
+            description: s.description,
+            severity: s.severity,
+            durationDays: s.durationDays,
+            provenance,
+            recordedAt: now,
+          };
+          symptomRecords.push(symptomRecord);
+
+          await db.runAsync(
+            `INSERT INTO symptoms (id, patient_id, encounter_id, description, severity, duration_days, provenance, recorded_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+            symptomId,
+            data.patientId,
+            encounterId,
+            s.description,
+            s.severity,
+            s.durationDays ?? null,
+            provenance,
+            now
+          );
+
+          await syncQueueRepository.enqueue(
+            {
+              entityType: 'symptoms',
+              entityId: symptomId,
+              operation: 'insert',
+              payload: {
+                id: symptomId,
+                patient_id: data.patientId,
+                encounter_id: encounterId,
+                description: s.description,
+                severity: s.severity,
+                duration_days: s.durationDays ?? null,
+                provenance,
+                recorded_at: now,
+              },
+              userId: data.performedBy,
+            },
+            db
+          );
+        }
+      }
+
+      // 4. Insert Triage Risk Assessment atomically if provided
+      if (data.triageAssessment) {
+        const riskId = `risk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const rulesJson = JSON.stringify(data.triageAssessment.triggeredRules || []);
+
+        await db.runAsync(
+          `INSERT INTO risk_assessments (id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'rule_engine', ?);`,
+          riskId,
+          encounterId,
+          data.patientId,
+          data.triageAssessment.tier,
+          rulesJson,
+          data.triageAssessment.explanation,
+          now
+        );
+
+        await syncQueueRepository.enqueue(
+          {
+            entityType: 'risk_assessments',
+            entityId: riskId,
+            operation: 'insert',
+            payload: {
+              id: riskId,
+              encounter_id: encounterId,
+              patient_id: data.patientId,
+              tier: data.triageAssessment.tier,
+              triggered_rules: data.triageAssessment.triggeredRules,
+              explanation: data.triageAssessment.explanation,
+              created_at: now,
+            },
+            userId: data.performedBy,
+          },
+          db
+        );
+
+        riskAssessmentRecord = {
+          id: riskId,
+          encounterId,
+          patientId: data.patientId,
+          tier: data.triageAssessment.tier,
+          triggeredRules: data.triageAssessment.triggeredRules,
+          explanation: data.triageAssessment.explanation,
+          createdAt: now,
+        };
+      }
+    });
+
+    return { encounter, vitalsRecord, symptomRecords, riskAssessmentRecord };
+  },
+
+  /**
+   * Retrieve all encounters for a specific patient.
+   */
+  async getEncountersByPatient(patientId: string): Promise<Encounter[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      patient_id: string;
+      facility_id: string | null;
+      type: EncounterType;
+      status: any;
+      performed_by: string;
+      actor_type: any;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT * FROM encounters WHERE patient_id = ? AND is_deleted = 0 ORDER BY created_at DESC;`,
+      patientId
+    );
+
+    return rows.map((r) => ({
+      id: r.id,
+      patientId: r.patient_id,
+      facilityId: r.facility_id ?? undefined,
+      type: r.type,
+      status: r.status,
+      performedBy: r.performed_by,
+      actorType: r.actor_type || 'asha',
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  },
+
+  /**
+   * Retrieve vitals history for a patient.
+   */
+  async getVitalsByPatient(patientId: string): Promise<Vitals[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      patient_id: string;
+      encounter_id: string;
+      recorded_by: string;
+      provenance: ProvenanceType;
+      systolic_bp: number | null;
+      diastolic_bp: number | null;
+      heart_rate: number | null;
+      sp_o2: number | null;
+      temperature_f: number | null;
+      respiratory_rate: number | null;
+      blood_glucose_mg_dl: number | null;
+      values_json: string;
+      recorded_at: string;
+    }>(
+      `SELECT * FROM vitals WHERE patient_id = ? ORDER BY recorded_at DESC;`,
+      patientId
+    );
+
+    return rows.map((r) => {
+      let values: VitalValues = {};
+      try {
+        values = JSON.parse(r.values_json);
+      } catch {
+        values = {
+          systolicBp: r.systolic_bp ?? undefined,
+          diastolicBp: r.diastolic_bp ?? undefined,
+          heartRate: r.heart_rate ?? undefined,
+          spO2: r.sp_o2 ?? undefined,
+          temperatureFahrenheit: r.temperature_f ?? undefined,
+          respiratoryRate: r.respiratory_rate ?? undefined,
+          bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? undefined,
+        };
+      }
+
+      return {
+        id: r.id,
+        patientId: r.patient_id,
+        encounterId: r.encounter_id,
+        recordedBy: r.recorded_by,
+        provenance: r.provenance || 'asha_entered',
+        systolicBp: r.systolic_bp ?? values.systolicBp,
+        diastolicBp: r.diastolic_bp ?? values.diastolicBp,
+        heartRate: r.heart_rate ?? values.heartRate,
+        spO2: r.sp_o2 ?? values.spO2,
+        temperatureFahrenheit: r.temperature_f ?? values.temperatureFahrenheit,
+        respiratoryRate: r.respiratory_rate ?? values.respiratoryRate,
+        bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? values.bloodGlucoseMgDl,
+        values,
+        recordedAt: r.recorded_at,
+      };
+    });
+  },
+
+  /**
+   * Retrieve symptoms for a given encounter.
+   */
+  async getSymptomsByEncounter(encounterId: string): Promise<SymptomRecord[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      patient_id: string;
+      encounter_id: string;
+      description: string;
+      severity: 'mild' | 'moderate' | 'severe';
+      duration_days: number | null;
+      provenance: ProvenanceType;
+      recorded_at: string;
+    }>(
+      `SELECT * FROM symptoms WHERE encounter_id = ? ORDER BY recorded_at ASC;`,
+      encounterId
+    );
+
+    return rows.map((r) => ({
+      id: r.id,
+      patientId: r.patient_id,
+      encounterId: r.encounter_id,
+      description: r.description,
+      severity: r.severity,
+      durationDays: r.duration_days ?? undefined,
+      provenance: r.provenance || 'asha_entered',
+      recordedAt: r.recorded_at,
+    }));
+  },
+
+  /**
+   * Synchronize remote clinical records (vitals, risk assessments, referrals, prescriptions)
+   * from Supabase for a patient when running on Web or a newly connected device.
+   */
+  async syncRemoteClinicalDataForPatient(patientId: string): Promise<void> {
+    if (!process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      return;
+    }
+
+    try {
+      const db = await getDatabase();
+      const now = new Date().toISOString();
+
+      // 1. Vitals
+      const { data: vitalsRows } = await supabase
+        .from('vitals')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (vitalsRows && vitalsRows.length > 0) {
+        for (const v of vitalsRows) {
+          const valsObj = typeof v.values === 'string' ? JSON.parse(v.values || '{}') : (v.values || {});
+          const valsJson = JSON.stringify(valsObj);
+          await db.runAsync(
+            `INSERT OR REPLACE INTO vitals (
+              id, patient_id, encounter_id, recorded_by, provenance,
+              systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f,
+              respiratory_rate, blood_glucose_mg_dl, values_json, version, recorded_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+            v.id,
+            v.patient_id,
+            v.encounter_id ?? v.id,
+            v.recorded_by || 'asha_entered',
+            v.provenance || 'asha_entered',
+            valsObj.systolicBp ?? null,
+            valsObj.diastolicBp ?? null,
+            valsObj.heartRate ?? null,
+            valsObj.spO2 ?? null,
+            valsObj.temperatureFahrenheit ?? null,
+            valsObj.respiratoryRate ?? null,
+            valsObj.bloodGlucoseMgDl ?? null,
+            valsJson,
+            v.version || 1,
+            v.recorded_at || now
+          );
+        }
+      }
+
+      // 2. Risk Assessments
+      const { data: riskRows } = await supabase
+        .from('risk_assessments')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (riskRows && riskRows.length > 0) {
+        for (const r of riskRows) {
+          const rulesJson = typeof r.triggered_rules === 'string' ? r.triggered_rules : JSON.stringify(r.triggered_rules || []);
+          await db.runAsync(
+            `INSERT OR REPLACE INTO risk_assessments (
+              id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+            r.id,
+            r.encounter_id ?? r.id,
+            r.patient_id,
+            r.tier,
+            rulesJson,
+            r.explanation || '',
+            r.provenance || 'rule_engine',
+            r.created_at || now
+          );
+        }
+      }
+
+      // 3. Referrals
+      const { data: refRows } = await supabase
+        .from('referrals')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (refRows && refRows.length > 0) {
+        for (const ref of refRows) {
+          const hist = typeof ref.status_history === 'string' ? ref.status_history : JSON.stringify(ref.status_history || []);
+          await db.runAsync(
+            `INSERT OR REPLACE INTO referrals (id, patient_id, encounter_id, created_by, from_facility, to_facility, from_facility_id, to_facility_id, urgency, reason, status, status_history, version, is_deleted, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+            ref.id,
+            ref.patient_id,
+            ref.encounter_id ?? null,
+            ref.created_by || 'remote',
+            ref.from_facility || 'Primary Health Center',
+            ref.to_facility || 'Sub-District Hospital',
+            ref.from_facility_id ?? null,
+            ref.to_facility_id ?? null,
+            ref.urgency || 'routine',
+            ref.reason || 'Medical referral',
+            ref.status || 'Created',
+            hist,
+            ref.version || 1,
+            ref.is_deleted === true ? 1 : 0,
+            ref.created_at || now,
+            ref.updated_at || now
+          );
+        }
+      }
+
+      // 4. Prescriptions
+      const { data: rxRows } = await supabase
+        .from('prescriptions')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (rxRows && rxRows.length > 0) {
+        for (const rx of rxRows) {
+          const items = typeof rx.items === 'string' ? rx.items : JSON.stringify(rx.items || []);
+          await db.runAsync(
+            `INSERT OR REPLACE INTO prescriptions (
+              id, encounter_id, patient_id, doctor_id, facility_id, items, notes, version, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+            rx.id,
+            rx.encounter_id ?? rx.id,
+            rx.patient_id,
+            rx.doctor_id,
+            rx.facility_id ?? null,
+            items,
+            rx.notes ?? null,
+            rx.version || 1,
+            rx.created_at || now
+          );
+        }
+      }
+    } catch (err) {
+      logger.warn('EncounterRepository', 'Could not sync remote clinical data for patient', { patientId, error: String(err) });
+    }
+  },
+
+  /**
+   * Aggregate chronological timeline events for a patient's Care Journey.
+   */
+  async getCareJourneyTimeline(patientId: string): Promise<TimelineEvent[]> {
+    const db = await getDatabase();
+
+    // If running with Supabase configured, check if local clinical data is missing and sync remotely
+    if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const localVitals = await db.getAllAsync(`SELECT id FROM vitals WHERE patient_id = ? LIMIT 1;`, patientId);
+        const localRefs = await db.getAllAsync(`SELECT id FROM referrals WHERE patient_id = ? LIMIT 1;`, patientId);
+        if (localVitals.length === 0 && localRefs.length === 0) {
+          await this.syncRemoteClinicalDataForPatient(patientId);
+        }
+      } catch {
+        // Fall back to local querying
+      }
+    }
+
+    const events: TimelineEvent[] = [];
+
+    // 1. Encounters (Visits & Consultations)
+    const encRows = await db.getAllAsync<{
+      id: string;
+      type: string;
+      performed_by: string;
+      actor_type: string;
+      created_at: string;
+    }>(`SELECT * FROM encounters WHERE patient_id = ? AND is_deleted = 0 ORDER BY created_at DESC;`, patientId);
+
+    for (const enc of encRows) {
+      const typeLabel = enc.type === 'consultation' ? 'Doctor Clinical Consultation' : enc.type === 'triage' ? 'ASHA Clinical Screening Visit' : 'Patient Care Encounter';
+      events.push({
+        id: enc.id,
+        type: 'encounter',
+        date: enc.created_at,
+        title: typeLabel,
+        summary: `Conducted by ${enc.actor_type.toUpperCase()} (${enc.performed_by})`,
+        badge: { label: enc.type.toUpperCase(), variant: enc.type === 'consultation' ? 'success' : 'info' },
+      });
+    }
+
+    // 2. Vitals & Screenings
+    const vitalsList = await this.getVitalsByPatient(patientId);
+    for (const v of vitalsList) {
+      const summaryParts: string[] = [];
+      if (v.values.systolicBp && v.values.diastolicBp) {
+        summaryParts.push(`BP: ${v.values.systolicBp}/${v.values.diastolicBp} mmHg`);
+      }
+      if (v.values.heartRate) summaryParts.push(`Pulse: ${v.values.heartRate} bpm`);
+      if (v.values.spO2) summaryParts.push(`SpO2: ${v.values.spO2}%`);
+      if (v.values.temperatureFahrenheit) summaryParts.push(`Temp: ${v.values.temperatureFahrenheit}°F`);
+      if (v.values.bloodGlucoseMgDl) summaryParts.push(`Blood Sugar: ${v.values.bloodGlucoseMgDl} mg/dL`);
+
+      events.push({
+        id: v.id,
+        type: 'vitals',
+        date: v.recordedAt,
+        title: 'Vitals & Physiological Screening',
+        summary: summaryParts.length > 0 ? summaryParts.join(' • ') : 'Vital signs captured',
+        details: v.values as Record<string, unknown>,
+        badge: { label: 'Recorded', variant: 'info' },
+      });
+    }
+
+    // 3. Symptoms Reported
+    const symptomRows = await db.getAllAsync<{
+      id: string;
+      description: string;
+      severity: string;
+      duration_days: number | null;
+      recorded_at: string;
+    }>(`SELECT * FROM symptoms WHERE patient_id = ? ORDER BY recorded_at DESC;`, patientId);
+
+    for (const s of symptomRows) {
+      events.push({
+        id: s.id,
+        type: 'symptom',
+        date: s.recorded_at,
+        title: `Clinical Indication: ${s.description}`,
+        summary: `Severity: ${s.severity.toUpperCase()}${s.duration_days ? ` · Duration: ${s.duration_days} day(s)` : ''}`,
+        badge: {
+          label: s.severity.toUpperCase(),
+          variant: s.severity === 'severe' ? 'error' : s.severity === 'moderate' ? 'warning' : 'info',
+        },
+      });
+    }
+
+    // 4. Risk Assessments (Triage)
+    const riskRows = await db.getAllAsync<{
+      id: string;
+      tier: 'low' | 'medium' | 'high' | 'emergency';
+      explanation: string;
+      created_at: string;
+    }>(`SELECT * FROM risk_assessments WHERE patient_id = ? ORDER BY created_at DESC;`, patientId);
+
+    for (const r of riskRows) {
+      const badgeVariant =
+        r.tier === 'high' || r.tier === 'emergency'
+          ? 'error'
+          : r.tier === 'medium'
+          ? 'warning'
+          : 'success';
+
+      events.push({
+        id: r.id,
+        type: 'triage',
+        date: r.created_at,
+        title: `Clinical Triage: ${r.tier.toUpperCase()} RISK`,
+        summary: r.explanation,
+        badge: { label: r.tier.toUpperCase(), variant: badgeVariant },
+      });
+    }
+
+    // 5. Referrals
+    const referralRows = await db.getAllAsync<{
+      id: string;
+      from_facility: string;
+      to_facility: string;
+      reason: string;
+      status: string;
+      created_at: string;
+    }>(`SELECT * FROM referrals WHERE patient_id = ? AND is_deleted = 0 ORDER BY created_at DESC;`, patientId);
+
+    for (const ref of referralRows) {
+      events.push({
+        id: ref.id,
+        type: 'referral',
+        date: ref.created_at,
+        title: `Referral to ${ref.to_facility}`,
+        summary: `Reason: ${ref.reason}`,
+        badge: { label: ref.status, variant: ref.status === 'Completed' ? 'success' : 'warning' },
+      });
+    }
+
+    // Query supporting clinical documents for patient
+    const docRows = await db.getAllAsync<{
+      id: string;
+      prescription_id: string | null;
+      encounter_id: string;
+      local_path: string;
+      mime_type: string;
+      file_size: number;
+    }>(`SELECT id, prescription_id, encounter_id, local_path, mime_type, file_size FROM clinical_documents WHERE patient_id = ? AND is_deleted = 0;`, patientId);
+
+    const docByRx = new Map<string, { id: string; localPath: string; mimeType: string; fileSize: number }>();
+    for (const d of docRows) {
+      if (d.prescription_id) {
+        docByRx.set(d.prescription_id, { id: d.id, localPath: d.local_path, mimeType: d.mime_type, fileSize: d.file_size });
+      }
+    }
+
+    // 6. Prescriptions
+    const rxRows = await db.getAllAsync<{
+      id: string;
+      doctor_id: string;
+      items: string;
+      notes: string | null;
+      created_at: string;
+    }>(`SELECT * FROM prescriptions WHERE patient_id = ? ORDER BY created_at DESC;`, patientId);
+
+    for (const rx of rxRows) {
+      let itemCount = 0;
+      try {
+        const items = JSON.parse(rx.items);
+        itemCount = Array.isArray(items) ? items.length : 0;
+      } catch {
+        itemCount = 0;
+      }
+
+      const attachedDoc = docByRx.get(rx.id);
+
+      events.push({
+        id: rx.id,
+        type: 'prescription',
+        date: rx.created_at,
+        title: 'Digital Prescription Issued',
+        summary: `${itemCount} medication(s) prescribed.${rx.notes ? ' Advice: ' + rx.notes : ''}${attachedDoc ? ' · 📎 Supporting document attached' : ''}`,
+        details: attachedDoc ? { documentId: attachedDoc.id, hasDocument: true } : undefined,
+        badge: { label: attachedDoc ? 'Rx + Photo' : 'Active Rx', variant: 'success' },
+      });
+    }
+
+    // 7. Diagnostic Orders & Closed-Loop Results
+    const diagRows = await db.getAllAsync<{
+      id: string;
+      test_name: string;
+      destination_facility_id: string;
+      status: string;
+      result_summary: string | null;
+      results_json: string | null;
+      doctor_notes: string | null;
+      created_at: string;
+      updated_at: string;
+    }>(`SELECT * FROM diagnostic_orders WHERE patient_id = ? ORDER BY created_at DESC;`, patientId);
+
+    for (const d of diagRows) {
+      const isReviewed = d.status === 'REVIEWED';
+      const hasResults = d.status === 'RESULT_AVAILABLE' || isReviewed;
+      const summaryText = hasResults
+        ? `Result: ${d.result_summary || 'Findings attached'}${d.doctor_notes ? ' · Review: ' + d.doctor_notes : ''}`
+        : `Routed to ${d.destination_facility_id} (${d.status})`;
+
+      events.push({
+        id: d.id,
+        type: 'diagnostic',
+        date: d.updated_at || d.created_at,
+        title: `Diagnostic: ${d.test_name}`,
+        summary: summaryText,
+        badge: {
+          label: d.status,
+          variant: isReviewed ? 'success' : hasResults ? 'info' : 'warning',
+        },
+      });
+    }
+
+    // 8. Follow-up Obligations
+    const followupRows = await db.getAllAsync<{
+      id: string;
+      due_date: string;
+      status: string;
+      instructions: string | null;
+      created_at: string;
+    }>(`SELECT * FROM followups WHERE patient_id = ? ORDER BY created_at DESC;`, patientId);
+
+    for (const f of followupRows) {
+      events.push({
+        id: f.id,
+        type: 'followup',
+        date: f.created_at,
+        title: `Scheduled Follow-Up: Due ${f.due_date}`,
+        summary: f.instructions || 'Post-consultation follow-up verification',
+        badge: {
+          label: f.status.toUpperCase(),
+          variant: f.status === 'completed' ? 'success' : 'warning',
+        },
+      });
+    }
+
+    // 9. Care Gaps
+    const careGapRows = await db.getAllAsync<{
+      id: string;
+      type: string;
+      description: string;
+      detected_at: string;
+      resolved_at: string | null;
+    }>(`SELECT * FROM care_gaps WHERE patient_id = ? ORDER BY detected_at DESC;`, patientId);
+
+    for (const cg of careGapRows) {
+      const isResolved = !!cg.resolved_at;
+      events.push({
+        id: cg.id,
+        type: 'care_gap',
+        date: cg.resolved_at || cg.detected_at,
+        title: `Care Gap: ${cg.type}`,
+        summary: `${cg.description}${isResolved ? ` (Resolved on ${new Date(cg.resolved_at!).toLocaleDateString()})` : ' (Action Required)'}`,
+        badge: {
+          label: isResolved ? 'RESOLVED' : 'CARE GAP',
+          variant: isResolved ? 'success' : 'error',
+        },
+      });
+    }
+
+    // 10. ABDM Patient Consent Events
+    const consentRows = await db.getAllAsync<{
+      id: string;
+      purpose: string;
+      status: string;
+      valid_to: string;
+      created_at: string;
+    }>(`SELECT * FROM patient_consents WHERE patient_id = ? ORDER BY created_at DESC;`, patientId);
+
+    for (const c of consentRows) {
+      events.push({
+        id: c.id,
+        type: 'consent',
+        date: c.created_at,
+        title: `ABDM Consent: ${c.purpose}`,
+        summary: `Status: ${c.status} · Valid until ${new Date(c.valid_to).toLocaleDateString()}`,
+        badge: {
+          label: c.status,
+          variant: c.status === 'GRANTED' ? 'success' : c.status === 'REVOKED' ? 'error' : 'warning',
+        },
+      });
+    }
+
+    // Sort all events descending by date
+    return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  },
+
+  /**
+   * Apply remote inbound encounter row from Supabase into local SQLite WAL.
+   */
+  async applyRemoteUpdate(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO encounters (
+        id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.patient_id,
+      remoteRecord.facility_id || null,
+      remoteRecord.type || 'consultation',
+      remoteRecord.status || 'completed',
+      remoteRecord.performed_by || 'staff_remote',
+      remoteRecord.actor_type || 'doctor',
+      remoteRecord.version || 1,
+      remoteRecord.created_at || now,
+      remoteRecord.updated_at || now,
+      now
+    );
+  },
+
+  /**
+   * Apply remote inbound vitals row from Supabase into local SQLite WAL.
+   */
+  async applyRemoteVitals(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    let valuesJson = '{}';
+    let valuesObj: any = {};
+    if (typeof remoteRecord.values === 'string') {
+      valuesJson = remoteRecord.values;
+      try { valuesObj = JSON.parse(valuesJson); } catch {}
+    } else if (remoteRecord.values && typeof remoteRecord.values === 'object') {
+      valuesObj = remoteRecord.values;
+      valuesJson = JSON.stringify(valuesObj);
+    }
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO vitals (
+        id, patient_id, encounter_id, recorded_by, provenance,
+        systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f, respiratory_rate, blood_glucose_mg_dl,
+        values_json, version, recorded_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.patient_id,
+      remoteRecord.encounter_id || '',
+      remoteRecord.recorded_by || 'staff_remote',
+      remoteRecord.provenance || 'asha_entered',
+      remoteRecord.systolic_bp ?? valuesObj.systolicBp ?? null,
+      remoteRecord.diastolic_bp ?? valuesObj.diastolicBp ?? null,
+      remoteRecord.heart_rate ?? valuesObj.heartRate ?? null,
+      remoteRecord.sp_o2 ?? valuesObj.spO2 ?? null,
+      remoteRecord.temperature_f ?? valuesObj.temperatureFahrenheit ?? valuesObj.temperatureF ?? null,
+      remoteRecord.respiratory_rate ?? valuesObj.respiratoryRate ?? null,
+      remoteRecord.blood_glucose_mg_dl ?? valuesObj.bloodGlucoseMgDl ?? null,
+      valuesJson,
+      remoteRecord.version || 1,
+      remoteRecord.recorded_at || now,
+      now
+    );
+  },
+
+  /**
+   * Apply remote inbound symptoms row from Supabase into local SQLite WAL.
+   */
+  async applyRemoteSymptoms(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO symptoms (
+        id, patient_id, encounter_id, description, severity, duration_days, provenance, recorded_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.patient_id,
+      remoteRecord.encounter_id || '',
+      remoteRecord.description || '',
+      remoteRecord.severity || 'mild',
+      remoteRecord.duration_days ?? null,
+      remoteRecord.provenance || 'asha_entered',
+      remoteRecord.recorded_at || now,
+      now
+    );
+  },
+
+  /**
+   * Apply remote inbound risk assessment row from Supabase into local SQLite WAL.
+   */
+  async applyRemoteRiskAssessment(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    let triggeredRulesJson = '[]';
+    if (typeof remoteRecord.triggered_rules === 'string') {
+      triggeredRulesJson = remoteRecord.triggered_rules;
+    } else if (Array.isArray(remoteRecord.triggered_rules)) {
+      triggeredRulesJson = JSON.stringify(remoteRecord.triggered_rules);
+    }
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO risk_assessments (
+        id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.encounter_id || '',
+      remoteRecord.patient_id,
+      remoteRecord.tier || 'low',
+      triggeredRulesJson,
+      remoteRecord.explanation || '',
+      remoteRecord.provenance || 'rule_engine',
+      remoteRecord.created_at || now,
+      now
+    );
+  },
+};

@@ -1,0 +1,729 @@
+/**
+ * Patient Care Journey Timeline Screen (Offline-First Longitudinal Record).
+ * Displays complete chronological timeline of vitals, triage risk assessments, referrals, and prescriptions.
+ * Prominently displays unique Patient ID (JA-PAT-XXXXXX), supports ASHA demographic editing, and PIN resets.
+ * Subscribes to real-time repository updates for zero-delay UI consistency across roles.
+ * Aligned with Design.md §8, PRD.md §7, Rules.md §3, and ASHA Field UX Standards.
+ */
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+} from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { AppShell } from '../../../components/layout/AppShell';
+import { AppHeader } from '../../../components/layout/AppHeader';
+import { ScreenContainer } from '../../../components/layout/ScreenContainer';
+import { Section, SectionHeader } from '../../../components/layout/Section';
+import { EmptyState, LoadingSkeleton } from '../../../components/layout/StateViews';
+import { AppButton } from '../../../components/AppButton';
+import { PinInput } from '../../../components/PinInput';
+import { TimelineEventCard } from '../../../components/TimelineEventCard';
+import { StatusBadge } from '../../../components/StatusBadge';
+import { AppIcon } from '../../../components/icons/AppIcon';
+import { EditPatientModal } from '../components/EditPatientModal';
+import { ClinicalDocumentViewerModal } from '../../../components/ClinicalDocumentViewerModal';
+import {
+  encounterRepository,
+  TimelineEvent,
+  careGapRepository,
+  clinicalDocumentRepository,
+} from '../../../storage';
+import { patientRepository } from '../../../storage/repositories/patientRepository';
+import { useSessionStore } from '../../../core/sessionStore';
+import { patientAuthService } from '../../../services/patientAuthService';
+import { Patient, CareGap, ClinicalDocument } from '../../../types/domain';
+import { colors, spacing, typography, layout } from '../../../core/theme';
+import { logger } from '../../../core/logger';
+
+interface CareJourneyScreenProps {
+  patient: Patient;
+  onNavigateToRecordVitals?: (patient: Patient) => void;
+  onNavigateToCreateReferral?: (patient: Patient) => void;
+  onBack?: () => void;
+}
+
+export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
+  patient: initialPatient,
+  onNavigateToRecordVitals,
+  onNavigateToCreateReferral,
+  onBack,
+}) => {
+  const { t } = useTranslation();
+  const currentRole = useSessionStore((state) => state.currentRole);
+
+  const [currentPatient, setCurrentPatient] = useState<Patient>(initialPatient);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [patientGaps, setPatientGaps] = useState<CareGap[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Edit Demographics Modal State
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+
+  // Document Viewer State
+  const [selectedDocument, setSelectedDocument] = useState<ClinicalDocument | null>(null);
+  const [isDocViewerVisible, setIsDocViewerVisible] = useState(false);
+
+  // ASHA PIN Reset Modal State
+  const [isPinResetVisible, setIsPinResetVisible] = useState(false);
+  const [newPin, setNewPin] = useState('');
+  const [confirmNewPin, setConfirmNewPin] = useState('');
+  const [pinResetError, setPinResetError] = useState<string | null>(null);
+  const [pinResetSuccess, setPinResetSuccess] = useState(false);
+  const [isSavingPin, setIsSavingPin] = useState(false);
+
+  // 1. Subscribe to real-time patient demographic updates
+  useEffect(() => {
+    setCurrentPatient(initialPatient);
+
+    // Initial local-first fetch with background remote check
+    patientRepository.fetchFresh(initialPatient.id).then((fresh) => {
+      if (fresh) setCurrentPatient(fresh);
+    });
+
+    const unsubscribe = patientRepository.subscribeToPatient(initialPatient.id, (updated) => {
+      if (updated) {
+        logger.info('CareJourneyScreen', `Received real-time patient update for ${initialPatient.id}`);
+        setCurrentPatient(updated);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [initialPatient.id]);
+
+  const loadTimeline = useCallback(async () => {
+    try {
+      const [events, gaps] = await Promise.all([
+        encounterRepository.getCareJourneyTimeline(initialPatient.id),
+        careGapRepository.getActiveGaps().catch(() => []),
+      ]);
+      setTimelineEvents(events);
+      setPatientGaps((gaps || []).filter((g: CareGap) => g.patientId === initialPatient.id));
+    } catch (err) {
+      logger.error('CareJourneyScreen', 'Failed to load timeline events', { error: String(err) });
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [initialPatient.id]);
+
+  useEffect(() => {
+    loadTimeline();
+  }, [loadTimeline]);
+
+  const onRefresh = () => {
+    setIsRefreshing(true);
+    patientRepository.fetchFresh(initialPatient.id).then((fresh) => {
+      if (fresh) setCurrentPatient(fresh);
+    });
+    loadTimeline();
+  };
+
+  const handleViewDocument = async (documentId: string) => {
+    try {
+      const doc = await clinicalDocumentRepository.getById(documentId);
+      if (doc) {
+        setSelectedDocument(doc);
+        setIsDocViewerVisible(true);
+      }
+    } catch (err) {
+      logger.error('CareJourneyScreen', 'Failed to retrieve clinical document for viewing', { error: String(err) });
+    }
+  };
+
+  const handleResetPin = async () => {
+    setPinResetError(null);
+
+    if (newPin.length !== 6 || !/^\d{6}$/.test(newPin)) {
+      setPinResetError('PIN must be exactly 6 digits');
+      return;
+    }
+
+    if (newPin !== confirmNewPin) {
+      setPinResetError('PINs do not match. Please re-enter.');
+      return;
+    }
+
+    setIsSavingPin(true);
+    try {
+      const res = await patientAuthService.setupOrResetPin(initialPatient.id, newPin);
+      if (res.success) {
+        setPinResetSuccess(true);
+        setTimeout(() => {
+          setIsPinResetVisible(false);
+          setPinResetSuccess(false);
+          setNewPin('');
+          setConfirmNewPin('');
+        }, 1500);
+      } else {
+        setPinResetError(res.error || 'Could not reset PIN');
+      }
+    } catch (err) {
+      setPinResetError('Failed to reset PIN. Please try again.');
+    } finally {
+      setIsSavingPin(false);
+    }
+  };
+
+  const { firstName, lastName, age, gender, village, contactNumber, abhaId } =
+    currentPatient.demographics;
+  const fullName = `${firstName} ${lastName}`;
+  const genderLabel = gender.charAt(0).toUpperCase() + gender.slice(1);
+  const patientIdentifier = currentPatient.patientIdentifier || 'ID Pending';
+  const hasActions = Boolean(onNavigateToRecordVitals || onNavigateToCreateReferral);
+
+  // Derived Care Status Summary
+  const lastVisitEvent = timelineEvents.find((e) => e.type === 'vitals' || e.type === 'encounter');
+  const latestTriageEvent = timelineEvents.find((e) => e.type === 'triage');
+  const activeReferralEvent = timelineEvents.find((e) => e.type === 'referral');
+  const hasActiveGap = patientGaps.length > 0;
+
+  const formattedLastVisit = lastVisitEvent
+    ? new Date(lastVisitEvent.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    : 'None yet';
+
+  return (
+    <AppShell>
+      <AppHeader
+        title={fullName}
+        subtitle={`${patientIdentifier} • ${age} ${t('common.years', { defaultValue: 'yrs' })} • ${genderLabel} • ${village}`}
+        onBack={onBack}
+        backAccessibilityLabel="Go back to previous screen"
+      />
+
+      <ScreenContainer
+        refreshing={isRefreshing}
+        onRefresh={onRefresh}
+        hasStickyBottom={false}
+      >
+        <View style={styles.contentContainer}>
+          {/* Section 1: Patient Identity Header */}
+          <Section>
+            <SectionHeader
+              title={t('patient.demographics', { defaultValue: 'Patient Profile' })}
+              rightElement={
+                <View style={styles.headerActionRow}>
+                  <StatusBadge
+                    label={t('common.activeRecord', { defaultValue: 'Active Record' })}
+                    variant="success"
+                    size="sm"
+                  />
+                  {(currentRole === 'asha' || currentRole === 'doctor') && (
+                    <TouchableOpacity
+                      style={styles.editProfileChip}
+                      onPress={() => setIsEditModalVisible(true)}
+                      accessibilityRole="button"
+                    >
+                      <AppIcon name="edit" size="xs" color={colors.primaryDark} />
+                      <Text style={styles.editProfileChipText}>Edit Profile</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              }
+            />
+
+            <View style={styles.demographicsGrid}>
+              <View style={styles.demographicItem}>
+                <View style={styles.labelRow}>
+                  <AppIcon name="shield" size="xs" color={colors.primaryDark} />
+                  <Text style={styles.demographicLabel}>Patient ID</Text>
+                </View>
+                <Text style={styles.patientIdText} numberOfLines={1}>
+                  {patientIdentifier}
+                </Text>
+              </View>
+
+              <View style={styles.demographicItem}>
+                <View style={styles.labelRow}>
+                  <AppIcon name="location" size="xs" color={colors.textMuted} />
+                  <Text style={styles.demographicLabel}>
+                    {t('patient.village', { defaultValue: 'Village' })}
+                  </Text>
+                </View>
+                <Text style={styles.demographicValue} numberOfLines={1}>
+                  {village}
+                </Text>
+              </View>
+
+              {contactNumber ? (
+                <View style={styles.demographicItem}>
+                  <View style={styles.labelRow}>
+                    <AppIcon name="phone" size="xs" color={colors.textMuted} />
+                    <Text style={styles.demographicLabel}>
+                      {t('patient.phone', { defaultValue: 'Phone' })}
+                    </Text>
+                  </View>
+                  <Text style={styles.demographicValue} numberOfLines={1}>
+                    {contactNumber}
+                  </Text>
+                </View>
+              ) : null}
+
+              {abhaId ? (
+                <View style={styles.demographicItem}>
+                  <View style={styles.labelRow}>
+                    <AppIcon name="user" size="xs" color={colors.textMuted} />
+                    <Text style={styles.demographicLabel}>ABHA ID</Text>
+                  </View>
+                  <Text style={styles.demographicValue} numberOfLines={1}>
+                    {abhaId}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            {currentRole === 'asha' && (
+              <TouchableOpacity
+                style={styles.resetPinTriggerBtn}
+                onPress={() => {
+                  setPinResetError(null);
+                  setPinResetSuccess(false);
+                  setNewPin('');
+                  setConfirmNewPin('');
+                  setIsPinResetVisible(true);
+                }}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+              >
+                <AppIcon name="lock" size="xs" color={colors.primary} />
+                <Text style={styles.resetPinTriggerText}>Reset Patient 6-Digit PIN</Text>
+              </TouchableOpacity>
+            )}
+          </Section>
+
+          {/* Section 2: Care Status Summary Cards (Wide Responsive Grid) */}
+          <View style={styles.careStatusCard}>
+            <Text style={styles.careStatusHeader}>CURRENT CARE STATUS</Text>
+            <View style={styles.careStatusGrid}>
+              <View style={styles.careStatusTile}>
+                <Text style={styles.careStatusTileLabel}>Last Visit</Text>
+                <Text style={styles.careStatusTileValue}>{formattedLastVisit}</Text>
+              </View>
+
+              <View style={styles.careStatusTile}>
+                <Text style={styles.careStatusTileLabel}>Triage / Risk</Text>
+                <Text
+                  style={[
+                    styles.careStatusTileValue,
+                    latestTriageEvent?.title.includes('HIGH') || latestTriageEvent?.title.includes('EMERGENCY')
+                      ? { color: colors.danger }
+                      : { color: colors.success },
+                  ]}
+                >
+                  {latestTriageEvent ? latestTriageEvent.title.replace('Clinical Triage: ', '') : 'Routine'}
+                </Text>
+              </View>
+
+              <View style={styles.careStatusTileWide}>
+                <Text style={styles.careStatusTileLabel}>Referral Status</Text>
+                <Text
+                  style={[
+                    styles.careStatusTileValue,
+                    activeReferralEvent ? { color: colors.warningText } : { color: colors.textSecondary },
+                  ]}
+                >
+                  {activeReferralEvent ? activeReferralEvent.title.replace('Referral (', '').replace(')', '') : 'No active referral'}
+                </Text>
+              </View>
+
+              <View style={styles.careStatusTile}>
+                <Text style={styles.careStatusTileLabel}>Care Loop</Text>
+                <Text
+                  style={[
+                    styles.careStatusTileValue,
+                    hasActiveGap ? { color: colors.danger } : { color: colors.success },
+                  ]}
+                >
+                  {hasActiveGap ? '🔴 Overdue' : '✓ Up to date'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Section 3: Prominent Primary Action Buttons */}
+          {hasActions && (
+            <View style={styles.primaryActionRow}>
+              {onNavigateToRecordVitals && (
+                <AppButton
+                  title="+ Record Visit"
+                  variant="primary"
+                  size="lg"
+                  onPress={() => onNavigateToRecordVitals(currentPatient)}
+                  style={{ flex: 1.3 }}
+                />
+              )}
+              {onNavigateToCreateReferral && (
+                <AppButton
+                  title="Create Referral"
+                  variant="outline"
+                  size="lg"
+                  onPress={() => onNavigateToCreateReferral(currentPatient)}
+                  style={{ flex: 1 }}
+                />
+              )}
+            </View>
+          )}
+
+          {/* Section 4: Care Journey Timeline */}
+          <Section>
+            <SectionHeader
+              title={t('patient.timelineTitle', { defaultValue: 'Care Journey & Timeline' })}
+              subtitle="Longitudinal record of visits, vitals, triage & referrals"
+            />
+
+            {isLoading ? (
+              <LoadingSkeleton count={3} type="card" />
+            ) : timelineEvents.length === 0 ? (
+              <EmptyState
+                icon="vitals"
+                title={t('patient.noEventsTitle', { defaultValue: 'No Care Events Recorded' })}
+                description={t('patient.noEventsDesc', {
+                  defaultValue: 'No vitals or visits recorded yet for this patient.',
+                })}
+                actionTitle={onNavigateToRecordVitals ? '+ Record First Visit' : undefined}
+                onAction={onNavigateToRecordVitals ? () => onNavigateToRecordVitals(currentPatient) : undefined}
+              />
+            ) : (
+              <View style={styles.timelineList}>
+                {timelineEvents.map((event) => (
+                  <TimelineEventCard 
+                    key={event.id} 
+                    event={event} 
+                    onViewDocument={handleViewDocument}
+                  />
+                ))}
+              </View>
+            )}
+          </Section>
+        </View>
+      </ScreenContainer>
+
+      {/* Edit Demographics Modal / Full Screen Component */}
+      <EditPatientModal
+        visible={isEditModalVisible}
+        patient={currentPatient}
+        onClose={() => setIsEditModalVisible(false)}
+        onSaved={(updated) => {
+          setCurrentPatient(updated);
+          setIsEditModalVisible(false);
+          loadTimeline();
+        }}
+      />
+
+      {/* Clinical Document Viewer Modal */}
+      {selectedDocument ? (
+        <ClinicalDocumentViewerModal
+          visible={isDocViewerVisible}
+          document={selectedDocument}
+          patient={currentPatient}
+          onClose={() => {
+            setIsDocViewerVisible(false);
+            setSelectedDocument(null);
+          }}
+        />
+      ) : null}
+
+      {/* ASHA Patient PIN Reset Modal */}
+      <Modal visible={isPinResetVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.pinResetModalCard}>
+            <View style={styles.modalHeaderRow}>
+              <View style={styles.modalTitleGroup}>
+                <AppIcon name="lock" size="sm" color={colors.primary} />
+                <Text style={styles.modalTitleText}>Reset Patient Security PIN</Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsPinResetVisible(false)}>
+                <AppIcon name="close" size="xs" color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {pinResetSuccess ? (
+              <View style={styles.successStateBox}>
+                <AppIcon name="check" size="md" color={colors.success} />
+                <Text style={styles.successStateTitle}>PIN Reset Successfully</Text>
+                <Text style={styles.successStateSub}>
+                  Patient can now log in using their new 6-digit PIN.
+                </Text>
+              </View>
+            ) : (
+              <View style={{ width: '100%' }}>
+                <Text style={styles.modalInstructionText}>
+                  Hand the device to {firstName} {lastName} to enter their new 6-digit PIN. Keep this private.
+                </Text>
+
+                {pinResetError ? (
+                  <View style={styles.modalErrorBanner}>
+                    <AppIcon name="warning" size="xs" color={colors.danger} />
+                    <Text style={styles.modalErrorText}>{pinResetError}</Text>
+                  </View>
+                ) : null}
+
+                <PinInput
+                  label="Create New 6-Digit PIN *"
+                  value={newPin}
+                  onChangeText={(t) => {
+                    setNewPin(t);
+                    if (pinResetError) setPinResetError(null);
+                  }}
+                  helperText="Confidential PIN for offline login"
+                />
+
+                <PinInput
+                  label="Confirm New 6-Digit PIN *"
+                  value={confirmNewPin}
+                  onChangeText={(t) => {
+                    setConfirmNewPin(t);
+                    if (pinResetError) setPinResetError(null);
+                  }}
+                  placeholder="Re-enter 6-digit PIN"
+                />
+
+                <View style={styles.modalBtnRow}>
+                  <AppButton
+                    title="Cancel"
+                    variant="outline"
+                    size="md"
+                    onPress={() => setIsPinResetVisible(false)}
+                    style={styles.modalBtn}
+                  />
+                  <AppButton
+                    title="Update PIN"
+                    size="md"
+                    onPress={handleResetPin}
+                    isLoading={isSavingPin}
+                    style={styles.modalBtn}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
+    </AppShell>
+  );
+};
+
+const styles = StyleSheet.create({
+  contentContainer: {
+    maxWidth: 1200,
+    width: '100%',
+    alignSelf: 'center',
+    paddingBottom: spacing.xxl,
+  },
+  headerActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  editProfileChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySubtle,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: layout.borderRadiusPill,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  editProfileChipText: {
+    ...typography.captionBold,
+    color: colors.primaryDark,
+    fontSize: 11,
+  },
+  demographicsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  demographicItem: {
+    flex: 1,
+    minWidth: '45%',
+    backgroundColor: colors.surfaceSubtle,
+    padding: spacing.md,
+    borderRadius: layout.borderRadiusMd,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 2,
+  },
+  demographicLabel: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  patientIdText: {
+    ...typography.captionBold,
+    fontSize: 14,
+    color: colors.primaryDark,
+  },
+  demographicValue: {
+    ...typography.bodyMedium,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  resetPinTriggerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.primarySubtle,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+    marginTop: spacing.sm,
+  },
+  resetPinTriggerText: {
+    ...typography.captionBold,
+    color: colors.primaryDark,
+    fontSize: 13,
+  },
+  careStatusCard: {
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusLg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    ...layout.cardShadow,
+  },
+  careStatusHeader: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+    letterSpacing: 0.5,
+  },
+  careStatusGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  careStatusTile: {
+    flex: 1,
+    minWidth: 120,
+    backgroundColor: colors.background,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  careStatusTileWide: {
+    flex: 2,
+    minWidth: 200,
+    backgroundColor: colors.background,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  careStatusTileLabel: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  careStatusTileValue: {
+    ...typography.captionBold,
+    fontSize: 13,
+    color: colors.textPrimary,
+    marginTop: 2,
+  },
+  primaryActionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  timelineList: {
+    gap: spacing.xs,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  pinResetModalCard: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.lg,
+    ...layout.cardShadow,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  modalTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  modalTitleText: {
+    ...typography.cardHeading,
+    fontSize: 16,
+    color: colors.textPrimary,
+  },
+  modalInstructionText: {
+    ...typography.body,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: spacing.md,
+  },
+  modalErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.dangerBg,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+    gap: 4,
+  },
+  modalErrorText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.dangerText,
+    flex: 1,
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  modalBtn: {
+    flex: 1,
+  },
+  successStateBox: {
+    alignItems: 'center',
+    paddingVertical: spacing.lg,
+  },
+  successStateTitle: {
+    ...typography.cardHeading,
+    fontSize: 16,
+    color: colors.textPrimary,
+    marginTop: spacing.sm,
+  },
+  successStateSub: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+});

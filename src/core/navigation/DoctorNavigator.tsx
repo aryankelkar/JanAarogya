@@ -1,0 +1,209 @@
+/**
+ * Doctor role tab navigator with integrated Consultation Queue, Clinical Workspace, and Referral Tracking.
+ * Aligned with Architecture.md §2, §12, PRD.md §10, §11, and Doctor Workflow Standards.
+ */
+
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
+import { DoctorTabParamList } from '../../types/navigation';
+import { Patient, Referral } from '../../types/domain';
+import { DoctorReferralQueueScreen } from '../../features/referral/screens/DoctorReferralQueueScreen';
+import { DoctorConsultationWorkspaceScreen } from '../../features/doctor/screens/DoctorConsultationWorkspaceScreen';
+import { WritePrescriptionScreen } from '../../features/prescription/screens/WritePrescriptionScreen';
+import { TeleconsultationScreen } from '../../features/consultation/screens/TeleconsultationScreen';
+import { ReferralTrackingScreen } from '../../features/referral/screens/ReferralTrackingScreen';
+import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
+import { AppIcon } from '../../components/icons/AppIcon';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import { colors, typography } from '../theme';
+import { useResponsive } from '../responsive';
+import { DesktopNavbar, NavItem } from '../../components/layout/DesktopNavbar';
+
+export type DoctorStackParamList = {
+  DoctorQueue: undefined;
+  ConsultationWorkspace: { referral: Referral; patient: Patient };
+  WriteRxDetail: { patient: Patient };
+  TeleconsultDetail: { patient: Patient; referral?: Referral };
+};
+
+const Stack = createNativeStackNavigator<DoctorStackParamList>();
+const Tab = createBottomTabNavigator<DoctorTabParamList>();
+
+function DoctorConsultStackNavigator() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="DoctorQueue">
+        {(props: any) => (
+          <DoctorReferralQueueScreen
+            onSelectReferral={(referral, patient) =>
+              props.navigation.navigate('ConsultationWorkspace', { referral, patient })
+            }
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="ConsultationWorkspace">
+        {(props: NativeStackScreenProps<DoctorStackParamList, 'ConsultationWorkspace'>) => (
+          <DoctorConsultationWorkspaceScreen
+            referral={props.route.params.referral}
+            patient={props.route.params.patient}
+            onNavigateToTeleconsultation={(patient, referral) =>
+              props.navigation.navigate('TeleconsultDetail', { patient, referral })
+            }
+            onBack={() => props.navigation.goBack()}
+            onConsultationCompleted={() => props.navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="WriteRxDetail">
+        {(props: NativeStackScreenProps<DoctorStackParamList, 'WriteRxDetail'>) => (
+          <WritePrescriptionScreen
+            patient={props.route.params.patient}
+            onSaved={() => props.navigation.goBack()}
+            onCancel={() => props.navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="TeleconsultDetail">
+        {(props: NativeStackScreenProps<DoctorStackParamList, 'TeleconsultDetail'>) => (
+          <TeleconsultationScreen
+            patient={props.route.params.patient}
+            referral={props.route.params.referral}
+            onNavigateToWorkspace={(patient, referral) => {
+              if (referral) {
+                props.navigation.navigate('ConsultationWorkspace', { referral, patient });
+              } else {
+                props.navigation.goBack();
+              }
+            }}
+            onNavigateToWriteRx={(patient) =>
+              props.navigation.navigate('WriteRxDetail', { patient })
+            }
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}
+
+export const DoctorNavigator = () => {
+  const { t } = useTranslation();
+  const { isMobile } = useResponsive();
+
+  const getNavItems = (navigation: any): NavItem[] => [
+    {
+      id: 'ConsultQueue',
+      label: t('navigation.consultQueue', { defaultValue: 'Queue' }),
+      iconName: 'nav-queue',
+      onPress: () => navigation.navigate('ConsultQueue'),
+    },
+    {
+      id: 'ReferralTracking',
+      label: t('navigation.referralTracking', { defaultValue: 'Referrals' }),
+      iconName: 'nav-referrals',
+      onPress: () => navigation.navigate('ReferralTracking'),
+    },
+    {
+      id: 'Profile',
+      label: t('navigation.profile', { defaultValue: 'Profile' }),
+      iconName: 'nav-profile',
+      onPress: () => navigation.navigate('Profile'),
+    },
+  ];
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ navigation, route }) => ({
+        headerShown: !isMobile,
+        header: () => (
+          <DesktopNavbar
+            activeTabId={route.name}
+            navItems={getNavItems(navigation)}
+            onSelectTab={(tabId) => (navigation as any).navigate(tabId)}
+          />
+        ),
+        tabBarActiveTintColor: colors.primaryDark,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarHideOnKeyboard: true,
+        tabBarStyle: isMobile
+          ? {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.borderSubtle,
+              borderTopWidth: 1.5,
+              minHeight: 64,
+              paddingBottom: 10,
+              paddingTop: 8,
+            }
+          : {
+              display: 'none',
+              height: 0,
+            },
+        tabBarLabelStyle: {
+          ...typography.caption,
+          fontSize: 12,
+          fontWeight: '700',
+        },
+      })}
+    >
+      <Tab.Screen
+        name="ConsultQueue"
+        component={DoctorConsultStackNavigator}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route) ?? 'DoctorQueue';
+          const isWorkflow = focusedRoute !== 'DoctorQueue';
+          return {
+            title: t('navigation.consultQueue', { defaultValue: 'Consultation Queue' }),
+            tabBarStyle: (isMobile && !isWorkflow)
+              ? {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.borderSubtle,
+                  borderTopWidth: 1.5,
+                  minHeight: 64,
+                  paddingBottom: 10,
+                  paddingTop: 8,
+                }
+              : { display: 'none', height: 0 },
+            tabBarIcon: ({ color, focused }) => (
+              <AppIcon name="nav-queue" size="md" color={color} focused={focused} />
+            ),
+          };
+        }}
+      />
+      <Tab.Screen
+        name="ReferralTracking"
+        options={{
+          title: t('navigation.referrals', { defaultValue: 'Referrals' }),
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name="nav-referrals" size="md" color={color} focused={focused} />
+          ),
+        }}
+      >
+        {(props: any) => (
+          <ReferralTrackingScreen
+            onNavigateToConsultation={(referral, patient) => {
+              props.navigation.navigate('ConsultQueue', {
+                screen: 'ConsultationWorkspace',
+                params: { referral, patient },
+              });
+            }}
+          />
+        )}
+      </Tab.Screen>
+      <Tab.Screen
+        name="Profile"
+        component={AppProfileScreen}
+        options={{
+          title: t('navigation.profile', { defaultValue: 'Profile' }),
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name="nav-profile" size="md" color={color} focused={focused} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
+  );
+};

@@ -1,0 +1,564 @@
+/**
+ * Versioned SQLite database migration runner.
+ * Ensures robust schema version tracking, forward compatibility, and transactional safety.
+ * Aligned with Architecture.md §7 and Rules.md §3.
+ */
+
+import { getDatabase } from './database';
+import { SCHEMA_SQL } from './schema';
+import { generatePatientIdentifier } from '../core/patientIdGenerator';
+import { logger } from '../core/logger';
+
+interface Migration {
+  version: number;
+  description: string;
+  up: (db: Awaited<ReturnType<typeof getDatabase>>) => Promise<void>;
+}
+
+/**
+ * Helper to ensure a specific column exists on an existing SQLite table.
+ * If the column is missing, it dynamically runs ALTER TABLE ... ADD COLUMN.
+ */
+async function ensureColumnExists(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  tableName: string,
+  columnName: string,
+  columnDefinition: string
+): Promise<void> {
+  try {
+    const cols = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${tableName});`);
+    const existingColNames = new Set(cols.map((c) => c.name));
+    if (cols.length > 0 && !existingColNames.has(columnName)) {
+      logger.info('Migrations', `Altering table ${tableName} to add column ${columnName}`);
+      await db.execAsync(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDefinition};`);
+    }
+  } catch (err) {
+    logger.warn('Migrations', `Could not check/alter column ${columnName} on ${tableName}`, {
+      error: String(err),
+    });
+  }
+}
+
+/**
+ * Ensures all evolving table columns exist prior to index creation.
+ * This guarantees seamless upgrades on mobile devices with existing older database instances.
+ */
+async function ensureAllTableColumnsExist(
+  db: Awaited<ReturnType<typeof getDatabase>>
+): Promise<void> {
+  // Patients table columns
+  await ensureColumnExists(db, 'patients', 'patient_identifier', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'first_name', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'last_name', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'age', 'INTEGER');
+  await ensureColumnExists(db, 'patients', 'gender', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'village', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'district', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'taluka', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'address', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'contact_number', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'abha_id', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'household_id', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'primary_facility_id', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'assigned_asha_id', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'pin_hash', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'pin_salt', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'failed_auth_attempts', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'patients', 'lockout_until', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'patients', 'is_deleted', 'INTEGER DEFAULT 0');
+
+  // Encounters table columns
+  await ensureColumnExists(db, 'encounters', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'facility_id', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'type', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'status', "TEXT DEFAULT 'completed'");
+  await ensureColumnExists(db, 'encounters', 'performed_by', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'actor_type', "TEXT DEFAULT 'asha'");
+  await ensureColumnExists(db, 'encounters', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'encounters', 'is_deleted', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'encounters', 'created_at', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'updated_at', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'synced_at', 'TEXT');
+
+  // Vitals table columns
+  await ensureColumnExists(db, 'vitals', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'vitals', 'encounter_id', 'TEXT');
+  await ensureColumnExists(db, 'vitals', 'recorded_by', 'TEXT');
+  await ensureColumnExists(db, 'vitals', 'provenance', "TEXT DEFAULT 'asha_entered'");
+  await ensureColumnExists(db, 'vitals', 'systolic_bp', 'INTEGER');
+  await ensureColumnExists(db, 'vitals', 'diastolic_bp', 'INTEGER');
+  await ensureColumnExists(db, 'vitals', 'heart_rate', 'INTEGER');
+  await ensureColumnExists(db, 'vitals', 'sp_o2', 'INTEGER');
+  await ensureColumnExists(db, 'vitals', 'temperature_f', 'REAL');
+  await ensureColumnExists(db, 'vitals', 'respiratory_rate', 'INTEGER');
+  await ensureColumnExists(db, 'vitals', 'blood_glucose_mg_dl', 'INTEGER');
+  await ensureColumnExists(db, 'vitals', 'values_json', 'TEXT');
+  await ensureColumnExists(db, 'vitals', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'vitals', 'recorded_at', 'TEXT');
+  await ensureColumnExists(db, 'vitals', 'synced_at', 'TEXT');
+
+  // Symptoms table columns
+  await ensureColumnExists(db, 'symptoms', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'symptoms', 'encounter_id', 'TEXT');
+  await ensureColumnExists(db, 'symptoms', 'description', 'TEXT');
+  await ensureColumnExists(db, 'symptoms', 'severity', 'TEXT');
+  await ensureColumnExists(db, 'symptoms', 'duration_days', 'INTEGER');
+  await ensureColumnExists(db, 'symptoms', 'provenance', "TEXT DEFAULT 'asha_entered'");
+  await ensureColumnExists(db, 'symptoms', 'recorded_at', 'TEXT');
+  await ensureColumnExists(db, 'symptoms', 'synced_at', 'TEXT');
+
+  // Risk Assessments table columns
+  await ensureColumnExists(db, 'risk_assessments', 'encounter_id', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'tier', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'triggered_rules', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'explanation', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'provenance', "TEXT DEFAULT 'rule_engine'");
+  await ensureColumnExists(db, 'risk_assessments', 'created_at', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'synced_at', 'TEXT');
+
+  // Prescriptions table columns
+  await ensureColumnExists(db, 'prescriptions', 'encounter_id', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'doctor_id', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'facility_id', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'items', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'notes', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'prescriptions', 'created_at', 'TEXT');
+  await ensureColumnExists(db, 'prescriptions', 'synced_at', 'TEXT');
+
+  // Referrals table columns
+  await ensureColumnExists(db, 'referrals', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'encounter_id', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'created_by', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'from_facility', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'to_facility', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'from_facility_id', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'to_facility_id', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'urgency', "TEXT DEFAULT 'routine'");
+  await ensureColumnExists(db, 'referrals', 'reason', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'status', "TEXT DEFAULT 'Created'");
+  await ensureColumnExists(db, 'referrals', 'status_history', "TEXT DEFAULT '[]'");
+  await ensureColumnExists(db, 'referrals', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'referrals', 'is_deleted', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'referrals', 'created_at', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'updated_at', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'synced_at', 'TEXT');
+
+  // Followups table columns
+  await ensureColumnExists(db, 'followups', 'referral_id', 'TEXT');
+  await ensureColumnExists(db, 'followups', 'assigned_asha_id', 'TEXT');
+  await ensureColumnExists(db, 'followups', 'version', 'INTEGER DEFAULT 1');
+
+  // Care Gaps table columns
+  await ensureColumnExists(db, 'care_gaps', 'facility_id', 'TEXT');
+  await ensureColumnExists(db, 'care_gaps', 'assigned_asha_id', 'TEXT');
+  await ensureColumnExists(db, 'care_gaps', 'resolved_at', 'TEXT');
+  await ensureColumnExists(db, 'care_gaps', 'resolved_by_id', 'TEXT');
+
+  // Facilities table columns
+  await ensureColumnExists(db, 'facilities', 'facility_code', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'ownership', "TEXT DEFAULT 'government'");
+  await ensureColumnExists(db, 'facilities', 'status', "TEXT DEFAULT 'active'");
+  await ensureColumnExists(db, 'facilities', 'state', "TEXT DEFAULT 'Maharashtra'");
+  await ensureColumnExists(db, 'facilities', 'district_code', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'taluka', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'village', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'locality', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'address', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'pincode', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'latitude', 'REAL');
+  await ensureColumnExists(db, 'facilities', 'longitude', 'REAL');
+  await ensureColumnExists(db, 'facilities', 'phone', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'email', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'parent_facility_id', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'referral_level', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'facilities', 'bed_capacity', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'emergency_available', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'telemedicine_available', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'diagnostics_available', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'pharmacy_available', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'ambulance_available', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'women_services', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'maternal_services', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'child_services', 'INTEGER');
+  await ensureColumnExists(db, 'facilities', 'specialist_services', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_name', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_url', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_reference', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_last_updated', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'imported_at', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'verified_at', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'updated_at', 'TEXT');
+
+  // Sync Queue table columns
+  await ensureColumnExists(db, 'sync_queue', 'user_id', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'device_id', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'last_attempt_at', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'status', "TEXT DEFAULT 'pending'");
+  await ensureColumnExists(db, 'sync_queue', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'sync_queue', 'conflict_flag', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'sync_queue', 'conflict_reason', 'TEXT');
+
+  // Profiles table columns
+  await ensureColumnExists(db, 'profiles', 'email', 'TEXT');
+  await ensureColumnExists(db, 'profiles', 'staff_identifier', 'TEXT');
+  await ensureColumnExists(db, 'profiles', 'specialization', 'TEXT');
+  await ensureColumnExists(db, 'profiles', 'assigned_catchment', 'TEXT');
+  await ensureColumnExists(db, 'profiles', 'administrative_scope', 'TEXT');
+  await ensureColumnExists(db, 'profiles', 'status', "TEXT DEFAULT 'active'");
+  await ensureColumnExists(db, 'profiles', 'last_login_at', 'TEXT');
+}
+
+const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    description: 'Initial schema setup (all domain entities + sync queue)',
+    up: async (db) => {
+      await db.execAsync(SCHEMA_SQL);
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 2,
+    description: 'Add normalized facilities, account_patients, referral_status_history, audit_events, notifications',
+    up: async (db) => {
+      await db.execAsync(SCHEMA_SQL);
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 3,
+    description: 'Ensure forward-compatible column migrations and index integrity',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+      await db.execAsync(SCHEMA_SQL);
+    },
+  },
+  {
+    version: 4,
+    description: 'Add Patient ID & PIN authentication columns and backfill missing identifiers',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+      await db.execAsync(SCHEMA_SQL);
+
+      // Backfill missing patient identifiers for existing patient rows
+      const existingPatients = await db.getAllAsync<{ id: string; patient_identifier: string | null }>(
+        'SELECT id, patient_identifier FROM patients;'
+      );
+
+      for (const p of existingPatients) {
+        if (!p.patient_identifier) {
+          const newIdentifier = generatePatientIdentifier();
+          await db.runAsync(
+            'UPDATE patients SET patient_identifier = ? WHERE id = ?;',
+            newIdentifier,
+            p.id
+          );
+          logger.info('Migrations', `Assigned Patient ID ${newIdentifier} to existing patient ${p.id}`);
+        }
+      }
+    },
+  },
+  {
+    version: 5,
+    description: 'Ingest verified Maharashtra-wide healthcare facility master dataset with full metadata and indexes',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+      await db.execAsync(SCHEMA_SQL);
+    },
+  },
+  {
+    version: 6,
+    description: 'Ingest all 42+ verified Government Medical Colleges, District Hospitals, and Super-Specialty facilities across all 36 Maharashtra districts',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+      await db.execAsync(SCHEMA_SQL);
+      const { facilityRepository } = await import('./repositories/facilityRepository');
+      await facilityRepository.seedDefaultFacilities();
+    },
+  },
+  {
+    version: 7,
+    description: 'Synchronize and verify all referral, encounter, prescription, and triage relational schema columns',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+      await db.execAsync(SCHEMA_SQL);
+    },
+  },
+  {
+    version: 8,
+    description: 'Verify and create all clinical tables (vitals, symptoms, risk_assessments, encounters, consultation_messages)',
+    up: async (db) => {
+      await db.execAsync(SCHEMA_SQL);
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 9,
+    description: 'Add per-user sync queue scoping, device tracking, and safe legacy queue ownership backfill',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+      await db.execAsync(SCHEMA_SQL);
+
+      // Safe legacy ownership backfill (only when authoritatively verifiable from local entity tables)
+      const orphanQueueItems = await db.getAllAsync<{ id: number; entity_type: string; entity_id: string; user_id: string | null }>(
+        'SELECT id, entity_type, entity_id, user_id FROM sync_queue WHERE user_id IS NULL;'
+      );
+
+      for (const item of orphanQueueItems) {
+        let verifiedUserId: string | null = null;
+
+        if (item.entity_type === 'referrals') {
+          const row = await db.getFirstAsync<{ created_by: string }>('SELECT created_by FROM referrals WHERE id = ?;', item.entity_id);
+          if (row?.created_by) verifiedUserId = row.created_by;
+        } else if (item.entity_type === 'encounters') {
+          const row = await db.getFirstAsync<{ performed_by: string }>('SELECT performed_by FROM encounters WHERE id = ?;', item.entity_id);
+          if (row?.performed_by) verifiedUserId = row.performed_by;
+        } else if (item.entity_type === 'patients') {
+          const row = await db.getFirstAsync<{ registered_by_asha_id: string }>('SELECT registered_by_asha_id FROM patients WHERE id = ?;', item.entity_id);
+          if (row?.registered_by_asha_id) verifiedUserId = row.registered_by_asha_id;
+        } else if (item.entity_type === 'vitals' || item.entity_type === 'symptoms' || item.entity_type === 'risk_assessments') {
+          const row = await db.getFirstAsync<{ recorded_by: string }>('SELECT recorded_by FROM vitals WHERE id = ?;', item.entity_id);
+          if (row?.recorded_by) verifiedUserId = row.recorded_by;
+        }
+
+        if (verifiedUserId) {
+          await db.runAsync('UPDATE sync_queue SET user_id = ? WHERE id = ?;', verifiedUserId, item.id);
+        } else {
+          // If ownership cannot be established with certainty, quarantine as OWNER_UNRESOLVED
+          await db.runAsync("UPDATE sync_queue SET last_error = 'OWNER_UNRESOLVED: Ownership could not be established' WHERE id = ?;", item.id);
+        }
+      }
+    },
+  },
+  {
+    version: 10,
+    description: 'Ensure all local patient authentication credentials and PIN hashes are synced to Supabase',
+    up: async (db) => {
+      const rows = await db.getAllAsync<any>('SELECT * FROM patients WHERE is_deleted = 0;');
+      for (const row of rows) {
+        let demographics: any = {};
+        try {
+          demographics = JSON.parse(row.demographics);
+        } catch {
+          demographics = {};
+        }
+
+        const pinHash = row.pin_hash || demographics.pinHash;
+        const pinSalt = row.pin_salt || demographics.pinSalt;
+        const patientIdentifier = row.patient_identifier || demographics.patientIdentifier;
+
+        const updatedDemographics = {
+          ...demographics,
+          patientIdentifier: patientIdentifier || null,
+          pinHash: pinHash || null,
+          pinSalt: pinSalt || null,
+          failedAuthAttempts: row.failed_auth_attempts ?? 0,
+          lockoutUntil: row.lockout_until ?? null,
+        };
+
+        const updatedJson = JSON.stringify(updatedDemographics);
+        await db.runAsync('UPDATE patients SET demographics = ? WHERE id = ?;', updatedJson, row.id);
+
+        if (pinHash && pinSalt) {
+          await db.runAsync(
+            `INSERT OR REPLACE INTO sync_queue (entity_type, entity_id, operation, payload, user_id, status, created_at, updated_at)
+             VALUES ('patients', ?, 'update', ?, ?, 'pending', ?, ?);`,
+            row.id,
+            JSON.stringify({
+              id: row.id,
+              demographics: updatedDemographics,
+              updated_at: new Date().toISOString(),
+            }),
+            row.registered_by_asha_id || null,
+            new Date().toISOString(),
+            new Date().toISOString()
+          );
+        }
+      }
+    },
+  },
+  {
+    version: 11,
+    description: 'Add Medicine Availability, Diagnostic Coordination, and Consent Architecture tables',
+    up: async (db) => {
+      // 1. Medicines & Facility Stock
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS medicines (
+          id TEXT PRIMARY KEY,
+          generic_name TEXT NOT NULL,
+          brand_name TEXT,
+          strength TEXT NOT NULL,
+          dosage_form TEXT NOT NULL,
+          category TEXT NOT NULL,
+          therapeutic_class TEXT,
+          is_essential INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS facility_medicines (
+          id TEXT PRIMARY KEY,
+          facility_id TEXT NOT NULL,
+          medicine_id TEXT NOT NULL,
+          available_quantity INTEGER,
+          availability_status TEXT NOT NULL DEFAULT 'AVAILABLE',
+          minimum_stock_level INTEGER DEFAULT 50,
+          last_updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          source TEXT NOT NULL DEFAULT 'pharmacy_portal',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+          FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS diagnostic_tests (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          code TEXT,
+          category TEXT NOT NULL,
+          sample_type TEXT,
+          standard_turnaround_hours INTEGER NOT NULL DEFAULT 24,
+          is_common INTEGER NOT NULL DEFAULT 1,
+          description TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS facility_diagnostics (
+          id TEXT PRIMARY KEY,
+          facility_id TEXT NOT NULL,
+          test_id TEXT NOT NULL,
+          is_available INTEGER NOT NULL DEFAULT 1,
+          estimated_turnaround_hours INTEGER NOT NULL DEFAULT 24,
+          booking_required INTEGER NOT NULL DEFAULT 0,
+          price_inr REAL NOT NULL DEFAULT 0,
+          last_updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+          FOREIGN KEY (test_id) REFERENCES diagnostic_tests(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS diagnostic_orders (
+          id TEXT PRIMARY KEY,
+          patient_id TEXT NOT NULL,
+          encounter_id TEXT,
+          referral_id TEXT,
+          test_id TEXT NOT NULL,
+          test_name TEXT NOT NULL,
+          ordered_by TEXT NOT NULL,
+          ordering_facility_id TEXT NOT NULL,
+          destination_facility_id TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'ORDERED',
+          clinical_indication TEXT NOT NULL,
+          urgency TEXT NOT NULL DEFAULT 'routine',
+          scheduled_at TEXT,
+          sample_collected_at TEXT,
+          sample_collected_by TEXT,
+          results_json TEXT,
+          result_summary TEXT,
+          reported_at TEXT,
+          reported_by TEXT,
+          reviewed_by TEXT,
+          reviewed_at TEXT,
+          doctor_notes TEXT,
+          version INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          synced_at TEXT,
+          FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+          FOREIGN KEY (test_id) REFERENCES diagnostic_tests(id) ON DELETE RESTRICT,
+          FOREIGN KEY (ordering_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
+          FOREIGN KEY (destination_facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS patient_consents (
+          id TEXT PRIMARY KEY,
+          patient_id TEXT NOT NULL,
+          requester_id TEXT NOT NULL,
+          requester_role TEXT NOT NULL,
+          requester_facility_id TEXT NOT NULL,
+          purpose TEXT NOT NULL DEFAULT 'CARE',
+          resource_types TEXT NOT NULL DEFAULT '["all"]',
+          status TEXT NOT NULL DEFAULT 'GRANTED',
+          valid_from TEXT NOT NULL,
+          valid_to TEXT NOT NULL,
+          granted_at TEXT,
+          granted_by TEXT,
+          revoked_at TEXT,
+          revoked_by TEXT,
+          reason TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+          FOREIGN KEY (requester_facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+        );
+      `);
+    },
+  },
+];
+
+/**
+ * Initialize database and execute any pending schema migrations.
+ */
+export async function runMigrations(): Promise<void> {
+  try {
+    const db = await getDatabase();
+
+    // 1. Ensure master schema and tables exist
+    await db.execAsync(SCHEMA_SQL);
+
+    // 2. Ensure migrations table exists
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS _migrations (
+        version INTEGER PRIMARY KEY,
+        applied_at TEXT NOT NULL
+      );
+    `);
+
+    // 3. Fetch applied migration versions
+    const appliedRows = await db.getAllAsync<{ version: number }>(
+      'SELECT version FROM _migrations ORDER BY version ASC;'
+    );
+    const appliedVersions = new Set(appliedRows.map((r) => r.version));
+
+    // 4. Apply pending migrations sequentially
+    for (const migration of MIGRATIONS) {
+      if (!appliedVersions.has(migration.version)) {
+        logger.info(
+          'Migrations',
+          `Applying migration v${migration.version}: ${migration.description}`
+        );
+
+        try {
+          await migration.up(db);
+          await db.runAsync(
+            'INSERT OR REPLACE INTO _migrations (version, applied_at) VALUES (?, ?);',
+            migration.version,
+            new Date().toISOString()
+          );
+          logger.info('Migrations', `Migration v${migration.version} applied successfully`);
+        } catch (mErr) {
+          logger.error('Migrations', `Migration v${migration.version} failed: ${migration.description}`, {
+            error: String(mErr),
+          });
+          throw mErr;
+        }
+      }
+    }
+
+    // 5. Proactively ensure all columns exist across any pre-existing SQLite tables
+    await ensureAllTableColumnsExist(db);
+
+    // 6. Clean up stale local-only entity types from outbound sync queue (preserves local data)
+    await db.execAsync(
+      `DELETE FROM sync_queue WHERE entity_type IN ('account_patients', 'referral_status_history', 'audit_events', 'notifications_reminders', 'facilities', 'profiles');`
+    );
+  } catch (err) {
+    logger.error('Migrations', 'Error executing SQLite migrations', { error: String(err) });
+    throw err;
+  }
+}
