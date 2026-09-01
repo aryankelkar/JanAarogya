@@ -18,6 +18,7 @@ import { followupRepository } from './followupRepository';
 import { referralRepository } from './referralRepository';
 import { riskAssessmentRepository } from './riskAssessmentRepository';
 import { encounterRepository } from './encounterRepository';
+import { supabase } from '../../services/supabaseClient';
 import { CareGap, Encounter, EncounterType, Vitals } from '../../types/domain';
 import { logger } from '../../core/logger';
 
@@ -309,6 +310,31 @@ export const careGapRepository = {
     if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
     const db = await getDatabase();
     const now = new Date().toISOString();
+
+    // Verify / resolve parent patient
+    let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!localPatient) {
+      if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+        try {
+          const { data: remotePat } = await supabase
+            .from('patients')
+            .select('*')
+            .eq('id', remoteRecord.patient_id)
+            .maybeSingle();
+
+          if (remotePat) {
+            await patientRepository.applyRemoteUpdate(remotePat);
+            localPatient = { id: remotePat.id };
+          }
+        } catch (patLookupErr) {
+          logger.warn('CareGapRepository', 'Could not resolve remote parent patient for care gap', { error: String(patLookupErr) });
+        }
+      }
+      if (!localPatient) {
+        logger.warn('CareGapRepository', `Parent patient ${remoteRecord.patient_id} missing; deferring care gap insert.`);
+        return;
+      }
+    }
 
     await db.runAsync(
       `INSERT OR REPLACE INTO care_gaps (

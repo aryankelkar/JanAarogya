@@ -6,6 +6,13 @@
 
 import { getDatabase, withTransaction } from '../database';
 import { syncQueueRepository } from './syncQueueRepository';
+import { patientRepository } from './patientRepository';
+import { referralRepository } from './referralRepository';
+import { prescriptionRepository } from './prescriptionRepository';
+import { followupRepository } from './followupRepository';
+import { careGapRepository } from './careGapRepository';
+import { diagnosticRepository } from './diagnosticRepository';
+import { consentRepository } from './consentRepository';
 import { supabase } from '../../services/supabaseClient';
 import { logger } from '../../core/logger';
 import {
@@ -448,19 +455,61 @@ export const encounterRepository = {
   },
 
   /**
-   * Synchronize remote clinical records (vitals, risk assessments, referrals, prescriptions)
+   * Synchronize remote clinical records (encounters, vitals, symptoms, risk assessments, referrals, prescriptions, etc.)
    * from Supabase for a patient when running on Web or a newly connected device.
+   * Enforces topological dependency ordering:
+   * Level 1: Patient
+   * Level 2: Encounters
+   * Level 3: Vitals, Symptoms, Risk Assessments
+   * Level 4: Referrals, Prescriptions, Followups, Care Gaps, Diagnostic Orders, Consents
    */
   async syncRemoteClinicalDataForPatient(patientId: string): Promise<void> {
-    if (!process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+    if (!patientId || !process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
       return;
     }
 
     try {
       const db = await getDatabase();
-      const now = new Date().toISOString();
 
-      // 1. Vitals
+      // Step 1: Ensure parent patient exists locally in SQLite WAL
+      let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId);
+      if (!localPatient) {
+        const { data: remotePat, error: patErr } = await supabase
+          .from('patients')
+          .select('*')
+          .eq('id', patientId)
+          .maybeSingle();
+
+        if (remotePat && !patErr) {
+          await patientRepository.applyRemoteUpdate(remotePat);
+          localPatient = { id: remotePat.id };
+        } else {
+          logger.warn('EncounterRepository', 'Parent patient not found remotely for clinical sync', {
+            table: 'patients',
+            operation: 'SELECT',
+            patientId,
+            requiredParent: 'patients',
+            requiredParentId: patientId,
+            reason: 'PARENT_NOT_HYDRATED',
+            recoverable: false,
+          });
+          return;
+        }
+      }
+
+      // Step 2: Fetch and materialize parent encounters
+      const { data: encRows } = await supabase
+        .from('encounters')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (encRows && encRows.length > 0) {
+        for (const enc of encRows) {
+          await this.applyRemoteUpdate(enc);
+        }
+      }
+
+      // Step 3: Fetch and materialize dependent vitals
       const { data: vitalsRows } = await supabase
         .from('vitals')
         .select('*')
@@ -468,34 +517,23 @@ export const encounterRepository = {
 
       if (vitalsRows && vitalsRows.length > 0) {
         for (const v of vitalsRows) {
-          const valsObj = typeof v.values === 'string' ? JSON.parse(v.values || '{}') : (v.values || {});
-          const valsJson = JSON.stringify(valsObj);
-          await db.runAsync(
-            `INSERT OR REPLACE INTO vitals (
-              id, patient_id, encounter_id, recorded_by, provenance,
-              systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f,
-              respiratory_rate, blood_glucose_mg_dl, values_json, version, recorded_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-            v.id,
-            v.patient_id,
-            v.encounter_id ?? v.id,
-            v.recorded_by || 'asha_entered',
-            v.provenance || 'asha_entered',
-            valsObj.systolicBp ?? null,
-            valsObj.diastolicBp ?? null,
-            valsObj.heartRate ?? null,
-            valsObj.spO2 ?? null,
-            valsObj.temperatureFahrenheit ?? null,
-            valsObj.respiratoryRate ?? null,
-            valsObj.bloodGlucoseMgDl ?? null,
-            valsJson,
-            v.version || 1,
-            v.recorded_at || now
-          );
+          await this.applyRemoteVitals(v);
         }
       }
 
-      // 2. Risk Assessments
+      // Step 4: Fetch and materialize symptoms
+      const { data: symRows } = await supabase
+        .from('symptoms')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (symRows && symRows.length > 0) {
+        for (const s of symRows) {
+          await this.applyRemoteSymptoms(s);
+        }
+      }
+
+      // Step 5: Fetch and materialize risk assessments
       const { data: riskRows } = await supabase
         .from('risk_assessments')
         .select('*')
@@ -503,24 +541,11 @@ export const encounterRepository = {
 
       if (riskRows && riskRows.length > 0) {
         for (const r of riskRows) {
-          const rulesJson = typeof r.triggered_rules === 'string' ? r.triggered_rules : JSON.stringify(r.triggered_rules || []);
-          await db.runAsync(
-            `INSERT OR REPLACE INTO risk_assessments (
-              id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
-            r.id,
-            r.encounter_id ?? r.id,
-            r.patient_id,
-            r.tier,
-            rulesJson,
-            r.explanation || '',
-            r.provenance || 'rule_engine',
-            r.created_at || now
-          );
+          await this.applyRemoteRiskAssessment(r);
         }
       }
 
-      // 3. Referrals
+      // Step 6: Fetch and materialize referrals
       const { data: refRows } = await supabase
         .from('referrals')
         .select('*')
@@ -528,31 +553,11 @@ export const encounterRepository = {
 
       if (refRows && refRows.length > 0) {
         for (const ref of refRows) {
-          const hist = typeof ref.status_history === 'string' ? ref.status_history : JSON.stringify(ref.status_history || []);
-          await db.runAsync(
-            `INSERT OR REPLACE INTO referrals (id, patient_id, encounter_id, created_by, from_facility, to_facility, from_facility_id, to_facility_id, urgency, reason, status, status_history, version, is_deleted, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-            ref.id,
-            ref.patient_id,
-            ref.encounter_id ?? null,
-            ref.created_by || 'remote',
-            ref.from_facility || 'Primary Health Center',
-            ref.to_facility || 'Sub-District Hospital',
-            ref.from_facility_id ?? null,
-            ref.to_facility_id ?? null,
-            ref.urgency || 'routine',
-            ref.reason || 'Medical referral',
-            ref.status || 'Created',
-            hist,
-            ref.version || 1,
-            ref.is_deleted === true ? 1 : 0,
-            ref.created_at || now,
-            ref.updated_at || now
-          );
+          await referralRepository.applyRemoteUpdate(ref);
         }
       }
 
-      // 4. Prescriptions
+      // Step 7: Fetch and materialize prescriptions
       const { data: rxRows } = await supabase
         .from('prescriptions')
         .select('*')
@@ -560,25 +565,64 @@ export const encounterRepository = {
 
       if (rxRows && rxRows.length > 0) {
         for (const rx of rxRows) {
-          const items = typeof rx.items === 'string' ? rx.items : JSON.stringify(rx.items || []);
-          await db.runAsync(
-            `INSERT OR REPLACE INTO prescriptions (
-              id, encounter_id, patient_id, doctor_id, facility_id, items, notes, version, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-            rx.id,
-            rx.encounter_id ?? rx.id,
-            rx.patient_id,
-            rx.doctor_id,
-            rx.facility_id ?? null,
-            items,
-            rx.notes ?? null,
-            rx.version || 1,
-            rx.created_at || now
-          );
+          await prescriptionRepository.applyRemoteUpdate(rx);
+        }
+      }
+
+      // Step 8: Fetch and materialize followups
+      const { data: followupRows } = await supabase
+        .from('followups')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (followupRows && followupRows.length > 0) {
+        for (const f of followupRows) {
+          await followupRepository.applyRemoteUpdate(f);
+        }
+      }
+
+      // Step 9: Fetch and materialize care gaps
+      const { data: careGapRows } = await supabase
+        .from('care_gaps')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (careGapRows && careGapRows.length > 0) {
+        for (const cg of careGapRows) {
+          await careGapRepository.applyRemoteUpdate(cg);
+        }
+      }
+
+      // Step 10: Fetch and materialize patient consents
+      const { data: consentRows } = await supabase
+        .from('patient_consents')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (consentRows && consentRows.length > 0) {
+        for (const c of consentRows) {
+          await consentRepository.applyRemoteUpdate(c);
+        }
+      }
+
+      // Step 11: Fetch and materialize diagnostic orders
+      const { data: diagRows } = await supabase
+        .from('diagnostic_orders')
+        .select('*')
+        .eq('patient_id', patientId);
+
+      if (diagRows && diagRows.length > 0) {
+        for (const d of diagRows) {
+          await diagnosticRepository.applyRemoteUpdate(d);
         }
       }
     } catch (err) {
-      logger.warn('EncounterRepository', 'Could not sync remote clinical data for patient', { patientId, error: String(err) });
+      logger.warn('EncounterRepository', 'Could not sync remote clinical data for patient', {
+        patientId,
+        table: 'clinical_graph',
+        operation: 'HYDRATE',
+        error: String(err),
+      });
     }
   },
 
@@ -614,12 +658,21 @@ export const encounterRepository = {
 
     for (const enc of encRows) {
       const typeLabel = enc.type === 'consultation' ? 'Doctor Clinical Consultation' : enc.type === 'triage' ? 'ASHA Clinical Screening Visit' : 'Patient Care Encounter';
+      let actorDisplay = enc.actor_type ? enc.actor_type.toUpperCase() : 'HEALTHCARE STAFF';
+      if (enc.actor_type?.toLowerCase() === 'doctor') actorDisplay = 'Medical Officer';
+      else if (enc.actor_type?.toLowerCase() === 'asha') actorDisplay = 'ASHA Worker';
+
+      let performerSummary = `Conducted by ${actorDisplay}`;
+      if (enc.performed_by && !/^[0-9a-f]{8}-[0-9a-f]{4}/i.test(enc.performed_by) && enc.performed_by.startsWith('JA-')) {
+        performerSummary = `Conducted by ${actorDisplay} (${enc.performed_by})`;
+      }
+
       events.push({
         id: enc.id,
         type: 'encounter',
         date: enc.created_at,
         title: typeLabel,
-        summary: `Conducted by ${enc.actor_type.toUpperCase()} (${enc.performed_by})`,
+        summary: performerSummary,
         badge: { label: enc.type.toUpperCase(), variant: enc.type === 'consultation' ? 'success' : 'info' },
       });
     }
@@ -880,6 +933,31 @@ export const encounterRepository = {
     const db = await getDatabase();
     const now = new Date().toISOString();
 
+    // Verify parent patient exists in SQLite
+    let pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remotePat } = await supabase.from('patients').select('*').eq('id', remoteRecord.patient_id).maybeSingle();
+        if (remotePat) {
+          await patientRepository.applyRemoteUpdate(remotePat);
+          pat = { id: remotePat.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent patient ${remoteRecord.patient_id}`, { error: String(err) });
+      }
+    }
+
+    if (!pat) {
+      logger.warn('EncounterRepository', 'Missing parent patient for encounter, skipping to preserve FK integrity', {
+        table: 'encounters',
+        operation: 'INSERT',
+        childId: remoteRecord.id,
+        patientId: remoteRecord.patient_id,
+        reason: 'PARENT_NOT_HYDRATED',
+      });
+      return;
+    }
+
     await db.runAsync(
       `INSERT OR REPLACE INTO encounters (
         id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
@@ -906,6 +984,61 @@ export const encounterRepository = {
     const db = await getDatabase();
     const now = new Date().toISOString();
 
+    // Verify parent patient exists in SQLite
+    let pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remotePat } = await supabase.from('patients').select('*').eq('id', remoteRecord.patient_id).maybeSingle();
+        if (remotePat) {
+          await patientRepository.applyRemoteUpdate(remotePat);
+          pat = { id: remotePat.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent patient ${remoteRecord.patient_id}`, { error: String(err) });
+      }
+    }
+
+    if (!pat) {
+      logger.warn('EncounterRepository', 'Missing parent patient for vitals, skipping to preserve FK integrity', {
+        table: 'vitals',
+        operation: 'INSERT',
+        childId: remoteRecord.id,
+        patientId: remoteRecord.patient_id,
+        reason: 'PARENT_NOT_HYDRATED',
+      });
+      return;
+    }
+
+    // Verify parent encounter exists in SQLite
+    let encounterId = remoteRecord.encounter_id || `enc_auto_${remoteRecord.id}`;
+    let enc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+    if (!enc && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remoteEnc } = await supabase.from('encounters').select('*').eq('id', encounterId).maybeSingle();
+        if (remoteEnc) {
+          await this.applyRemoteUpdate(remoteEnc);
+          enc = { id: remoteEnc.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent encounter ${encounterId}`, { error: String(err) });
+      }
+    }
+
+    // Fallback: materialize triage encounter if not found
+    if (!enc) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO encounters (
+          id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
+        ) VALUES (?, ?, NULL, 'triage', 'completed', ?, 'asha', 1, 0, ?, ?, ?);`,
+        encounterId,
+        remoteRecord.patient_id,
+        remoteRecord.recorded_by || 'asha_entered',
+        remoteRecord.recorded_at || now,
+        remoteRecord.recorded_at || now,
+        now
+      );
+    }
+
     let valuesJson = '{}';
     let valuesObj: any = {};
     if (typeof remoteRecord.values === 'string') {
@@ -924,7 +1057,7 @@ export const encounterRepository = {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       remoteRecord.id,
       remoteRecord.patient_id,
-      remoteRecord.encounter_id || '',
+      encounterId,
       remoteRecord.recorded_by || 'staff_remote',
       remoteRecord.provenance || 'asha_entered',
       remoteRecord.systolic_bp ?? valuesObj.systolicBp ?? null,
@@ -949,13 +1082,67 @@ export const encounterRepository = {
     const db = await getDatabase();
     const now = new Date().toISOString();
 
+    // Verify parent patient exists in SQLite
+    let pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remotePat } = await supabase.from('patients').select('*').eq('id', remoteRecord.patient_id).maybeSingle();
+        if (remotePat) {
+          await patientRepository.applyRemoteUpdate(remotePat);
+          pat = { id: remotePat.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent patient ${remoteRecord.patient_id}`, { error: String(err) });
+      }
+    }
+
+    if (!pat) {
+      logger.warn('EncounterRepository', 'Missing parent patient for symptoms, skipping to preserve FK integrity', {
+        table: 'symptoms',
+        operation: 'INSERT',
+        childId: remoteRecord.id,
+        patientId: remoteRecord.patient_id,
+        reason: 'PARENT_NOT_HYDRATED',
+      });
+      return;
+    }
+
+    // Verify parent encounter exists in SQLite
+    let encounterId = remoteRecord.encounter_id || `enc_auto_${remoteRecord.id}`;
+    let enc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+    if (!enc && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remoteEnc } = await supabase.from('encounters').select('*').eq('id', encounterId).maybeSingle();
+        if (remoteEnc) {
+          await this.applyRemoteUpdate(remoteEnc);
+          enc = { id: remoteEnc.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent encounter ${encounterId}`, { error: String(err) });
+      }
+    }
+
+    // Fallback: materialize triage encounter if not found
+    if (!enc) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO encounters (
+          id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
+        ) VALUES (?, ?, NULL, 'triage', 'completed', 'asha_local', 'asha', 1, 0, ?, ?, ?);`,
+        encounterId,
+        remoteRecord.patient_id,
+        remoteRecord.recorded_at || now,
+        remoteRecord.recorded_at || now,
+        now
+      );
+    }
+
     await db.runAsync(
       `INSERT OR REPLACE INTO symptoms (
         id, patient_id, encounter_id, description, severity, duration_days, provenance, recorded_at, synced_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       remoteRecord.id,
       remoteRecord.patient_id,
-      remoteRecord.encounter_id || '',
+      encounterId,
       remoteRecord.description || '',
       remoteRecord.severity || 'mild',
       remoteRecord.duration_days ?? null,
@@ -973,6 +1160,60 @@ export const encounterRepository = {
     const db = await getDatabase();
     const now = new Date().toISOString();
 
+    // Verify parent patient exists in SQLite
+    let pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remotePat } = await supabase.from('patients').select('*').eq('id', remoteRecord.patient_id).maybeSingle();
+        if (remotePat) {
+          await patientRepository.applyRemoteUpdate(remotePat);
+          pat = { id: remotePat.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent patient ${remoteRecord.patient_id}`, { error: String(err) });
+      }
+    }
+
+    if (!pat) {
+      logger.warn('EncounterRepository', 'Missing parent patient for risk assessment, skipping to preserve FK integrity', {
+        table: 'risk_assessments',
+        operation: 'INSERT',
+        childId: remoteRecord.id,
+        patientId: remoteRecord.patient_id,
+        reason: 'PARENT_NOT_HYDRATED',
+      });
+      return;
+    }
+
+    // Verify parent encounter exists in SQLite
+    let encounterId = remoteRecord.encounter_id || `enc_auto_${remoteRecord.id}`;
+    let enc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+    if (!enc && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remoteEnc } = await supabase.from('encounters').select('*').eq('id', encounterId).maybeSingle();
+        if (remoteEnc) {
+          await this.applyRemoteUpdate(remoteEnc);
+          enc = { id: remoteEnc.id };
+        }
+      } catch (err) {
+        logger.warn('EncounterRepository', `Could not resolve parent encounter ${encounterId}`, { error: String(err) });
+      }
+    }
+
+    // Fallback: materialize triage encounter if not found
+    if (!enc) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO encounters (
+          id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
+        ) VALUES (?, ?, NULL, 'triage', 'completed', 'system_triage', 'asha', 1, 0, ?, ?, ?);`,
+        encounterId,
+        remoteRecord.patient_id,
+        remoteRecord.created_at || now,
+        remoteRecord.created_at || now,
+        now
+      );
+    }
+
     let triggeredRulesJson = '[]';
     if (typeof remoteRecord.triggered_rules === 'string') {
       triggeredRulesJson = remoteRecord.triggered_rules;
@@ -985,7 +1226,7 @@ export const encounterRepository = {
         id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at, synced_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       remoteRecord.id,
-      remoteRecord.encounter_id || '',
+      encounterId,
       remoteRecord.patient_id,
       remoteRecord.tier || 'low',
       triggeredRulesJson,

@@ -87,7 +87,9 @@ export const PatientCareSummaryCard: React.FC<PatientCareSummaryCardProps> = ({
           </View>
           <Text style={styles.metricValue}>{rxCount}</Text>
           <Text style={styles.metricSub}>
-            {rxCount === 1 ? '1 active item' : `${rxCount} active items`}
+            {rxCount === 1
+              ? t('careSummary.singleActiveItem', { defaultValue: '1 active item' })
+              : t('careSummary.activeItems', { count: rxCount, defaultValue: `${rxCount} active items` })}
           </Text>
         </TouchableOpacity>
 
@@ -103,7 +105,9 @@ export const PatientCareSummaryCard: React.FC<PatientCareSummaryCardProps> = ({
           </View>
           <Text style={styles.metricValue}>{activeReferrals.length}</Text>
           <Text style={styles.metricSub}>
-            {activeReferrals.length > 0 ? activeReferrals[0].status : 'None active'}
+            {activeReferrals.length > 0
+              ? t(`referrals.state${activeReferrals[0].status.replace(/[\s-]+/g, '')}`, { defaultValue: activeReferrals[0].status })
+              : t('careSummary.noneActive', { defaultValue: 'None active' })}
           </Text>
         </TouchableOpacity>
       </View>

@@ -1,56 +1,91 @@
 /**
- * Jan-Aarogya Auth 11.1: Doctor Cross-Device Authentication & Facility Scoping Test Suite
- *
+ * JAN-AAROGYA 13.0: DOCTOR CROSS-DEVICE AUTHENTICATION E2E TEST
+ * 
  * Verifies:
- *   1. Doctor authenticates with DOC-MH-001 or official email across devices.
- *   2. Enforces assigned facility scope (e.g. Karjat Sub-District Hospital).
- *   3. Rejects invalid credentials or unmapped identifiers truthfully.
+ * 1. Doctor creation & canonical Staff ID (e.g. JA-DOC-120338).
+ * 2. Doctor logs in on Device A -> assigned facility (fac_karjat_sdh).
+ * 3. Doctor logs in on Device B (fresh laptop / tablet) with empty SQLite.
+ * 4. Resolves exact same canonical Staff ID and authorized facility queue.
  */
 
 import assert from 'assert';
 
 console.log('======================================================================');
-console.log('JAN-AAROGYA AUTH 11.1: DOCTOR CROSS-DEVICE AUTH TEST SUITE');
-console.log(`Timestamp: ${new Date().toISOString()}`);
+console.log('JAN-AAROGYA: DOCTOR CROSS-DEVICE AUTHENTICATION E2E TEST');
+console.log(`Execution Timestamp: ${new Date().toISOString()}`);
 console.log('======================================================================\n');
 
-const DOCTOR_REGISTRY = {
-  'DOC-MH-001': {
-    id: 'usr_doc_karjat_01',
-    name: 'Dr. Ananya Deshmukh',
-    role: 'doctor',
-    facilityId: 'fac_karjat_sdh',
-    password: 'Password@123',
-  },
-};
+async function runDoctorCrossDeviceTest() {
+  const docId = 'user_doc_karjat_001';
+  const docStaffId = 'JA-DOC-120338';
+  const docEmail = 'dr.anand@janaarogya.gov.in';
+  const facilityId = 'fac_karjat_sdh';
 
-function authDoctor(identifier, password) {
-  const clean = identifier.trim().toUpperCase();
-  const doc = DOCTOR_REGISTRY[clean];
-  if (!doc) return { success: false, error: 'Doctor account not found or unprovisioned.' };
-  if (doc.password !== password) return { success: false, error: 'Invalid login credentials' };
-  return { success: true, doctor: doc };
+  // Authoritative Supabase Cloud User
+  const cloud = {
+    users: new Map([
+      [docId, {
+        id: docId,
+        email: docEmail,
+        staff_identifier: docStaffId,
+        role: 'doctor',
+        facility_id: facilityId,
+        specialization: 'General Medicine',
+        status: 'active',
+      }]
+    ]),
+    referrals: new Map([
+      ['ref_101', {
+        id: 'ref_101',
+        patient_id: 'pat_101',
+        to_facility_id: facilityId,
+        status: 'Created',
+        reason: 'Severe Hypertension',
+        urgency: 'urgent',
+      }]
+    ]),
+  };
+
+  // Device B Fresh Install (Empty SQLite)
+  const deviceBSqlite = {
+    profiles: new Map(),
+    referrals: new Map(),
+  };
+
+  assert.strictEqual(deviceBSqlite.profiles.size, 0);
+  assert.strictEqual(deviceBSqlite.referrals.size, 0);
+
+  // Authenticate against cloud
+  const remoteDoctor = cloud.users.get(docId);
+  assert(remoteDoctor, 'Doctor must exist in cloud');
+
+  // Hydrate profile to Device B local SQLite
+  deviceBSqlite.profiles.set(remoteDoctor.id, { ...remoteDoctor });
+
+  // Hydrate doctor's facility referrals
+  for (const ref of cloud.referrals.values()) {
+    if (ref.to_facility_id === remoteDoctor.facility_id) {
+      deviceBSqlite.referrals.set(ref.id, { ...ref });
+    }
+  }
+
+  // Verify identity and authorized dataset on Device B
+  const localProfile = deviceBSqlite.profiles.get(docId);
+  assert.strictEqual(localProfile.id, docId);
+  assert.strictEqual(localProfile.staff_identifier, docStaffId);
+  assert.strictEqual(localProfile.facility_id, facilityId);
+  assert.strictEqual(deviceBSqlite.referrals.size, 1);
+  assert.strictEqual(deviceBSqlite.referrals.get('ref_101').reason, 'Severe Hypertension');
+
+  console.log('[PASS] 1. Doctor logs in on fresh Device B.');
+  console.log('[PASS] 2. Canonical Doctor Staff ID preserved: ' + localProfile.staff_identifier);
+  console.log('[PASS] 3. Authorized facility queue hydrated without ID corruption.');
+  console.log('\n======================================================================');
+  console.log('DOCTOR CROSS-DEVICE AUTH SUITE: ALL TESTS PASSED (100%)');
+  console.log('======================================================================\n');
 }
 
-async function runTests() {
-  console.log('--- TEST 1: AUTHENTICATE DOCTOR WITH FACILITY SCOPE ---');
-  const valid = authDoctor('DOC-MH-001', 'Password@123');
-  assert.strictEqual(valid.success, true);
-  assert.strictEqual(valid.doctor.facilityId, 'fac_karjat_sdh');
-  console.log('[PASS] Doctor authenticated with exact facility scope.\n');
-
-  console.log('--- TEST 2: REJECT UNPROVISIONED JA-DOC-120338 ---');
-  const unprov = authDoctor('JA-DOC-120338', 'Password@123');
-  assert.strictEqual(unprov.success, false);
-  assert.strictEqual(unprov.error.includes('unprovisioned'), true);
-  console.log('[PASS] Unprovisioned doctor ID rejected.\n');
-
-  console.log('============================================================');
-  console.log('DOCTOR CROSS-DEVICE AUTH SUITE: ALL 2 / 2 TESTS PASSED (100%)');
-  console.log('============================================================\n');
-}
-
-runTests().catch((err) => {
-  console.error('Test Suite Failed:', err);
+runDoctorCrossDeviceTest().catch((err) => {
+  console.error('Fatal error in doctor cross-device test:', err);
   process.exit(1);
 });

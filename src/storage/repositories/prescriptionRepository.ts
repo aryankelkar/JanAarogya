@@ -6,6 +6,8 @@
 import { getDatabase, withTransaction } from '../database';
 import { syncQueueRepository } from './syncQueueRepository';
 import { Prescription, PrescriptionItem } from '../../types/domain';
+import { supabase } from '../../services/supabaseClient';
+import { logger } from '../../core/logger';
 
 interface PrescriptionRow {
   id: string;
@@ -191,6 +193,103 @@ export const prescriptionRepository = {
     const db = await getDatabase();
     const now = new Date().toISOString();
 
+    // Verify parent patient exists in SQLite
+    let pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remotePat } = await supabase.from('patients').select('*').eq('id', remoteRecord.patient_id).maybeSingle();
+        if (remotePat) {
+          const d = typeof remotePat.demographics === 'string' ? JSON.parse(remotePat.demographics) : (remotePat.demographics || {});
+          await db.runAsync(
+            `INSERT OR REPLACE INTO patients (
+              id, patient_identifier, first_name, last_name, age, gender, village, contact_number, abha_id,
+              demographics, household_id, registered_by_asha_id, primary_facility_id, assigned_asha_id,
+              pin_hash, pin_salt, failed_auth_attempts, lockout_until, version, is_deleted, created_at, updated_at, synced_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, ?);`,
+            remotePat.id,
+            remotePat.patient_identifier || d.patientIdentifier || null,
+            d.firstName || remotePat.first_name || '',
+            d.lastName || remotePat.last_name || '',
+            d.age || remotePat.age || 0,
+            d.gender || remotePat.gender || 'other',
+            d.village || remotePat.village || '',
+            d.contactNumber || remotePat.contact_number || null,
+            d.abhaId || remotePat.abha_id || null,
+            JSON.stringify(d),
+            remotePat.household_id || null,
+            remotePat.registered_by_asha_id || 'remote',
+            remotePat.primary_facility_id || null,
+            remotePat.assigned_asha_id || null,
+            d.pinHash || remotePat.pin_hash || null,
+            d.pinSalt || remotePat.pin_salt || null,
+            remotePat.version || 1,
+            remotePat.created_at || now,
+            remotePat.updated_at || now,
+            now
+          );
+          pat = { id: remotePat.id };
+        }
+      } catch (err) {
+        logger.warn('PrescriptionRepository', `Could not resolve parent patient ${remoteRecord.patient_id}`, { error: String(err) });
+      }
+    }
+
+    if (!pat) {
+      logger.warn('PrescriptionRepository', 'Missing parent patient for prescription, skipping insertion to preserve FK integrity', {
+        table: 'prescriptions',
+        operation: 'INSERT',
+        childId: remoteRecord.id,
+        patientId: remoteRecord.patient_id,
+        reason: 'PARENT_NOT_HYDRATED',
+      });
+      return null;
+    }
+
+    // Verify parent encounter exists in SQLite
+    let encounterId = remoteRecord.encounter_id || `enc_rx_${remoteRecord.id}`;
+    let enc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+    if (!enc && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+      try {
+        const { data: remoteEnc } = await supabase.from('encounters').select('*').eq('id', encounterId).maybeSingle();
+        if (remoteEnc) {
+          await db.runAsync(
+            `INSERT OR REPLACE INTO encounters (
+              id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+            remoteEnc.id,
+            remoteEnc.patient_id,
+            remoteEnc.facility_id || null,
+            remoteEnc.type || 'consultation',
+            remoteEnc.status || 'completed',
+            remoteEnc.performed_by || 'staff_remote',
+            remoteEnc.actor_type || 'doctor',
+            remoteEnc.version || 1,
+            remoteEnc.created_at || now,
+            remoteEnc.updated_at || now,
+            now
+          );
+          enc = { id: remoteEnc.id };
+        }
+      } catch (err) {
+        logger.warn('PrescriptionRepository', `Could not resolve parent encounter ${encounterId}`, { error: String(err) });
+      }
+    }
+
+    // Fallback: create encounter locally for patient if not found
+    if (!enc) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO encounters (
+          id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
+        ) VALUES (?, ?, NULL, 'consultation', 'completed', ?, 'doctor', 1, 0, ?, ?, ?);`,
+        encounterId,
+        remoteRecord.patient_id,
+        remoteRecord.doctor_id || 'doctor_remote',
+        remoteRecord.created_at || now,
+        remoteRecord.created_at || now,
+        now
+      );
+    }
+
     let itemsJson = '[]';
     if (typeof remoteRecord.items === 'string') {
       itemsJson = remoteRecord.items;
@@ -203,7 +302,7 @@ export const prescriptionRepository = {
         id, encounter_id, patient_id, doctor_id, items, notes, created_at, synced_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
       remoteRecord.id,
-      remoteRecord.encounter_id || '',
+      encounterId,
       remoteRecord.patient_id,
       remoteRecord.doctor_id || 'doctor_remote',
       itemsJson,

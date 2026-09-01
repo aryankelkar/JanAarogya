@@ -453,7 +453,7 @@ journey works seamlessly with airplane mode / connectivity disabled.
    - `CreateDoctorScreen.tsx`: 2-step Doctor onboarding with specialization, facility selector, and generated Doctor ID (`JA-DOC-XXXXXX`).
    - `CreateASHAWorkerScreen.tsx`: 2-step ASHA onboarding with cascading District ➔ Taluka ➔ Village catchment picker (`JA-ASHA-XXXXXX`).
    - `UserDetailsScreen.tsx`: Detailed staff inspection, status toggling (Active / Suspended / Deactivated), facility reassignment, and audit history.
-   - `FacilityManagementScreen.tsx`: Statewide Maharashtra healthcare facility directory with tier filtering and Add Facility modal.
+- `FacilityManagementScreen.tsx`: Statewide Maharashtra healthcare facility directory with tier filtering and Add Facility modal.
    - `CatchmentManagementScreen.tsx`: Interactive village catchment allocation console for ASHA workers.
    - `SystemHealthScreen.tsx`: Live SQLite table row counts, sync queue diagnostics, and storage verification.
    - `AuditLogScreen.tsx`: Filterable append-only audit trail viewer.
@@ -461,6 +461,45 @@ journey works seamlessly with airplane mode / connectivity disabled.
 4. **50-Scenario Acceptance Suite (`src/features/validation/adminManagement50Test.ts`)**:
    - 50/50 test scenarios passing cleanly across Admin Operations, Security Invariants, Longitudinal Workflows, Offline Resilience, and Account Lifecycles.
 
+---
 
+## Phase 14 — Centralized Multilingual Localization & Real-Device Voice Architecture
 
+**Status:** Completed
 
+**Objective:** Build a single authoritative localization and text-to-speech (TTS) voice guidance system across English, Hindi (`हिंदी`), and Marathi (`मराठी`), ensuring 100% key parity, offline persistence, clinical terminology precision, and speech playback synchronization.
+
+**Features & Components Delivered:**
+1. **Centralized Localization System (`src/localization/`)**:
+   - Canonical English schema (`en.ts`) with 100% strict key parity in Hindi (`hi.ts`) and Marathi (`mr.ts`).
+   - `languageService.ts`: SQLite/AsyncStorage persistence, dynamic runtime switching without app restart, reactive subscriber listeners.
+   - `clinicalTerminology.ts`: Standardized preservation of clinical units (mmHg, bpm, SpO2, mg/dL, °F) and clinical terms.
+   - `errorMapper.ts`: Localized clinical and network error codes.
+2. **Centralized Voice Service (`src/services/voiceService.ts`)**:
+   - Unified Expo Speech wrapper with BCP-47 locale resolution (`en` ➔ `en-IN`, `hi` ➔ `hi-IN`, `mr` ➔ `mr-IN`).
+   - Speech interruption and reentrancy locking preventing concurrent audio overlapping.
+   - Language change listener that immediately stops ongoing speech when the user switches languages.
+   - Reusable `AudioGuidanceButton.tsx` with dynamic localized labels (`Listen` / `सुनें` / `ऐका`).
+
+---
+
+## Phase 15 — Real-Device Multilingual UI Completeness, Stepper Localization & Privacy Hardening
+
+**Status:** Completed
+
+**Objective:** Forensically eliminate all hardcoded English strings, untranslated inner section cards, and technical UUID privacy leaks discovered during real-device Android field tests.
+
+**Deliverables & Hardening:**
+1. **Dictionary Parity Expansion (373 Typed Keys)**:
+   - Expanded `en.ts`, `hi.ts`, and `mr.ts` with complete keys for Profile sections, My Care snapshot, Referral search/tabs, Next Step CTA banners, and longitudinal Timeline metadata.
+2. **Screen-Level Multilingual Integration**:
+   - `ProfileScreen.tsx` & `PatientMyCareSnapshot.tsx`: Localized all section headers (`PERSONAL INFORMATION`, `MY CARE`, `PREFERENCES`, `SECURITY & PRIVACY`, `SUPPORT & ACCOUNT`, `LINKED HOUSEHOLD PROFILES`), row labels, and verified role badges.
+   - `ReferralTrackingScreen.tsx` & `ReferralCard.tsx`: Localized search placeholder, filter tabs (`Active`, `Follow-up`, `Completed`, `All`), status badges (`दर्ज हुआ`, `अस्पताल निर्देशित`, `स्वीकृत`, etc.), and audit trail toggle buttons.
+   - `ReferralStatusStepper.tsx`: Dynamic localization of all 8 lifecycle stages, step descriptions, and "CURRENT STEP" indicators.
+   - `PatientNextStepCard.tsx`: Localized urgency pill (`URGENT ACTION` ➔ `जरूरी कार्रवाई` / `तातडीची कृती`) and action CTA buttons (`View Referral Pass` ➔ `रेफरल पास देखें` / `रेफरल पास पहा`).
+   - `CareJourneyScreen.tsx`: Localized "CURRENT CARE STATUS", risk tiles, care loop status (`✓ Up to date` ➔ `✓ अद्यतित` / `✓ अद्ययावत`), and masked patient contact numbers for self-view.
+3. **Zero-UUID Technical Privacy Protection**:
+   - `encounterRepository.ts` line 666 sanitization: Replaced raw UUID string leaks (`Conducted by DOCTOR (8b3d9eed-...)`) with clean localized actor titles (`Conducted by Medical Officer` / `डॉक्टर द्वारा जांच`) or official staff identifiers (`JA-DOC-XXXXXX`).
+4. **Automated Verification**:
+   - Real-device test suite (`scripts/test_real_device_multilingual_privacy_e2e.mjs`) passing 36/36 checks.
+   - Full verification suites passing 100% across localization completeness, consistency, runtime switching, voice mapping, and core sync pipelines.

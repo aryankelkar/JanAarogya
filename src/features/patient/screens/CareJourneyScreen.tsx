@@ -233,7 +233,7 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
               <View style={styles.demographicItem}>
                 <View style={styles.labelRow}>
                   <AppIcon name="shield" size="xs" color={colors.primaryDark} />
-                  <Text style={styles.demographicLabel}>Patient ID</Text>
+                  <Text style={styles.demographicLabel}>{t('patient.myId', { defaultValue: 'Patient ID' })}</Text>
                 </View>
                 <Text style={styles.patientIdText} numberOfLines={1}>
                   {patientIdentifier}
@@ -261,7 +261,9 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
                     </Text>
                   </View>
                   <Text style={styles.demographicValue} numberOfLines={1}>
-                    {contactNumber}
+                    {currentRole === 'patient' && contactNumber.length >= 10
+                      ? `+91 ${contactNumber.replace(/\D/g, '').slice(0, 2)}*** ***${contactNumber.replace(/\D/g, '').slice(-2)}`
+                      : contactNumber}
                   </Text>
                 </View>
               ) : null}
@@ -270,7 +272,7 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
                 <View style={styles.demographicItem}>
                   <View style={styles.labelRow}>
                     <AppIcon name="user" size="xs" color={colors.textMuted} />
-                    <Text style={styles.demographicLabel}>ABHA ID</Text>
+                    <Text style={styles.demographicLabel}>{t('patient.myAbha', { defaultValue: 'ABHA ID' })}</Text>
                   </View>
                   <Text style={styles.demographicValue} numberOfLines={1}>
                     {abhaId}
@@ -293,22 +295,22 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
                 accessibilityRole="button"
               >
                 <AppIcon name="lock" size="xs" color={colors.primary} />
-                <Text style={styles.resetPinTriggerText}>Reset Patient 6-Digit PIN</Text>
+                <Text style={styles.resetPinTriggerText}>{t('careJourney.resetPin', { defaultValue: 'Reset Patient 6-Digit PIN' })}</Text>
               </TouchableOpacity>
             )}
           </Section>
 
           {/* Section 2: Care Status Summary Cards (Wide Responsive Grid) */}
           <View style={styles.careStatusCard}>
-            <Text style={styles.careStatusHeader}>CURRENT CARE STATUS</Text>
+            <Text style={styles.careStatusHeader}>{t('careJourney.currentCareStatus', { defaultValue: 'CURRENT CARE STATUS' })}</Text>
             <View style={styles.careStatusGrid}>
               <View style={styles.careStatusTile}>
-                <Text style={styles.careStatusTileLabel}>Last Visit</Text>
+                <Text style={styles.careStatusTileLabel}>{t('careJourney.lastVisit', { defaultValue: 'Last Visit' })}</Text>
                 <Text style={styles.careStatusTileValue}>{formattedLastVisit}</Text>
               </View>
 
               <View style={styles.careStatusTile}>
-                <Text style={styles.careStatusTileLabel}>Triage / Risk</Text>
+                <Text style={styles.careStatusTileLabel}>{t('careJourney.triageRisk', { defaultValue: 'Triage / Risk' })}</Text>
                 <Text
                   style={[
                     styles.careStatusTileValue,
@@ -317,31 +319,31 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
                       : { color: colors.success },
                   ]}
                 >
-                  {latestTriageEvent ? latestTriageEvent.title.replace('Clinical Triage: ', '') : 'Routine'}
+                  {latestTriageEvent ? latestTriageEvent.title.replace('Clinical Triage: ', '') : t('careJourney.routine', { defaultValue: 'Routine' })}
                 </Text>
               </View>
 
               <View style={styles.careStatusTileWide}>
-                <Text style={styles.careStatusTileLabel}>Referral Status</Text>
+                <Text style={styles.careStatusTileLabel}>{t('careJourney.referralStatus', { defaultValue: 'Referral Status' })}</Text>
                 <Text
                   style={[
                     styles.careStatusTileValue,
                     activeReferralEvent ? { color: colors.warningText } : { color: colors.textSecondary },
                   ]}
                 >
-                  {activeReferralEvent ? activeReferralEvent.title.replace('Referral (', '').replace(')', '') : 'No active referral'}
+                  {activeReferralEvent ? activeReferralEvent.title.replace('Referral (', '').replace(')', '') : t('careJourney.noActiveReferral', { defaultValue: 'No active referral' })}
                 </Text>
               </View>
 
               <View style={styles.careStatusTile}>
-                <Text style={styles.careStatusTileLabel}>Care Loop</Text>
+                <Text style={styles.careStatusTileLabel}>{t('careJourney.careLoop', { defaultValue: 'Care Loop' })}</Text>
                 <Text
                   style={[
                     styles.careStatusTileValue,
                     hasActiveGap ? { color: colors.danger } : { color: colors.success },
                   ]}
                 >
-                  {hasActiveGap ? '🔴 Overdue' : '✓ Up to date'}
+                  {hasActiveGap ? t('careJourney.overdue', { defaultValue: '🔴 Overdue' }) : t('careJourney.upToDate', { defaultValue: '✓ Up to date' })}
                 </Text>
               </View>
             </View>
@@ -375,7 +377,7 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
           <Section>
             <SectionHeader
               title={t('patient.timelineTitle', { defaultValue: 'Care Journey & Timeline' })}
-              subtitle="Longitudinal record of visits, vitals, triage & referrals"
+              subtitle={t('careJourney.longitudinalRecord', { defaultValue: 'Longitudinal record of visits, vitals, triage & referrals' })}
             />
 
             {isLoading ? (

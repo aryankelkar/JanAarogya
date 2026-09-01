@@ -9,6 +9,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { PatientCareMetrics } from '../hooks/useProfileData';
 import { colors, spacing, typography, layout } from '../../../core/theme';
@@ -26,6 +27,7 @@ export const PatientMyCareSnapshot: React.FC<PatientMyCareSnapshotProps> = ({
   onNavigateToReferrals,
   onNavigateToCareJourney,
 }) => {
+  const { t } = useTranslation();
   const formattedFollowupDate = metrics.upcomingFollowup
     ? new Date(`${metrics.upcomingFollowup.dueDate}T00:00:00`).toLocaleDateString(undefined, {
         month: 'short',
@@ -35,7 +37,7 @@ export const PatientMyCareSnapshot: React.FC<PatientMyCareSnapshotProps> = ({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.sectionHeader}>MY CARE</Text>
+      <Text style={styles.sectionHeader}>{t('profile.myCare', { defaultValue: 'MY CARE' })}</Text>
 
       <View style={styles.rowsContainer}>
         {/* 1. Upcoming Follow-up */}
@@ -44,18 +46,18 @@ export const PatientMyCareSnapshot: React.FC<PatientMyCareSnapshotProps> = ({
           onPress={onNavigateToReminders}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Upcoming follow-up appointment"
+          accessibilityLabel={t('profile.upcomingFollowup', { defaultValue: 'Upcoming Follow-up' })}
         >
           <View style={styles.rowLeft}>
             <View style={styles.iconCircle}>
               <AppIcon name="calendar" size="xs" color={colors.primaryDark} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Upcoming Follow-up</Text>
+              <Text style={styles.rowTitle}>{t('profile.upcomingFollowup', { defaultValue: 'Upcoming Follow-up' })}</Text>
               <Text style={styles.rowSubtitle} numberOfLines={1}>
                 {metrics.upcomingFollowup
-                  ? `${metrics.upcomingFollowup.instructions || 'Clinical checkup'} · ${formattedFollowupDate}`
-                  : 'No scheduled follow-ups'}
+                  ? `${metrics.upcomingFollowup.instructions || t('reminders.nextCheckup', { defaultValue: 'Clinical checkup' })} · ${formattedFollowupDate}`
+                  : t('profile.noFollowups', { defaultValue: 'No scheduled follow-ups' })}
               </Text>
             </View>
           </View>
@@ -70,18 +72,18 @@ export const PatientMyCareSnapshot: React.FC<PatientMyCareSnapshotProps> = ({
           onPress={onNavigateToReferrals}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Active hospital referrals"
+          accessibilityLabel={t('profile.activeReferrals', { defaultValue: 'Active Referrals' })}
         >
           <View style={styles.rowLeft}>
             <View style={styles.iconCircle}>
               <AppIcon name="referral" size="xs" color={colors.primaryDark} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Active Referrals</Text>
+              <Text style={styles.rowTitle}>{t('profile.activeReferrals', { defaultValue: 'Active Referrals' })}</Text>
               <Text style={styles.rowSubtitle}>
                 {metrics.activeReferralCount > 0
-                  ? `${metrics.activeReferralCount} in progress`
-                  : 'No active referrals'}
+                  ? t('profile.referralsInProgress', { count: metrics.activeReferralCount, defaultValue: `${metrics.activeReferralCount} in progress` })
+                  : t('profile.noActiveReferrals', { defaultValue: 'No active referrals' })}
               </Text>
             </View>
           </View>
@@ -96,15 +98,15 @@ export const PatientMyCareSnapshot: React.FC<PatientMyCareSnapshotProps> = ({
           onPress={onNavigateToCareJourney}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="View complete care journey"
+          accessibilityLabel={t('profile.careJourneyAndRecords', { defaultValue: 'Care Journey & Records' })}
         >
           <View style={styles.rowLeft}>
             <View style={styles.iconCircle}>
               <AppIcon name="pulse" size="xs" color={colors.primaryDark} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Care Journey & Records</Text>
-              <Text style={styles.rowSubtitle}>View verified health encounters</Text>
+              <Text style={styles.rowTitle}>{t('profile.careJourneyAndRecords', { defaultValue: 'Care Journey & Records' })}</Text>
+              <Text style={styles.rowSubtitle}>{t('profile.viewVerifiedEncounters', { defaultValue: 'View verified health encounters' })}</Text>
             </View>
           </View>
           <AppIcon name="chevron-forward" size="xs" color={colors.textSecondary} />

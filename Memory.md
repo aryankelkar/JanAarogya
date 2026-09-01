@@ -117,5 +117,32 @@
 - **Truthful Availability Invariant**: Zero fake bed numbers or medicine stocks. Live status displays truthful `"Bed availability not currently available"` and `"Medicine availability not currently available"`.
 - **25-Point Acceptance Test Suite**: Fully passing in `src/features/validation/facilityNetworkTest.ts` and `scripts/run_facility_tests.mjs`.
 
+---
 
+## 8. Multilingual Localization & Centralized Voice Architecture
 
+- **Single Canonical Dictionary Schema (`src/localization/translations/en.ts`)**:
+  - 373 typed keys covering Common, Roles, Auth, Navigation, Patient, Profile, Care Summary, Reminders, Next Step, Care Journey, Vitals, Triage, Referrals, Prescriptions, Diagnostics, Care Gaps, Sync, Admin, Safety & Consent, Accessibility, and Documents.
+  - 100% strict key parity in Hindi (`hi.ts`) and Marathi (`mr.ts`).
+- **Dynamic Localization Runtime (`languageService.ts` & `useLocalization.ts`)**:
+  - Instantaneous in-memory language switching without restarting the application.
+  - Persistent storage in SQLite (`app_settings`) and `AsyncStorage`.
+  - Subscriber bus notifying active components to trigger real-time re-renders.
+- **Centralized Text-to-Speech Voice Service (`voiceService.ts`)**:
+  - Native Expo Speech abstraction with strict BCP-47 locale routing (`en` ➔ `en-IN`, `hi` ➔ `hi-IN`, `mr` ➔ `mr-IN`).
+  - Active speech cancellation listener attached to `languageService`: when the user changes language, ongoing audio playback halts immediately.
+  - Reentrancy locking preventing audio collisions when multiple buttons are tapped in rapid succession.
+  - Audio guidance component (`AudioGuidanceButton.tsx`) dynamically translating action labels (`Listen` / `सुनें` / `ऐका`).
+
+---
+
+## 9. Real-Device Privacy & Zero-UUID Invariants
+
+- **Zero-UUID Exposure**:
+  - Raw database UUIDs (e.g. `[0-9a-f]{36}`) are strictly forbidden in user-facing UI text, clinical timeline event summaries, and referral audit cards.
+  - `encounterRepository.ts` line 666 sanitizes actor attribution into clean human-friendly titles (`Medical Officer`, `ASHA Worker`) or official staff identifiers (`JA-DOC-XXXXXX`).
+- **Patient Contact Masking**:
+  - Patient contact numbers displayed in self-view are masked (`+91 66*** ***11`) in `CareJourneyScreen.tsx` and `ProfileScreen.tsx` to prevent shoulder-surfing privacy leaks.
+- **Strict Domain Enum Separation**:
+  - Database schema, SQL migrations, API queries, PostgREST filters, FHIR resources, and audit logs remain strictly canonical ASCII (`Created`, `Routed`, `Accepted`, `Patient Reached`, `In Consultation`, `Treatment`, `Follow-up`, `Completed`).
+  - Translation occurs exclusively at the presentation boundary via `t()` and `getClinicalTerm()`.

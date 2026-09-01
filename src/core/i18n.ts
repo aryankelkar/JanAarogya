@@ -6,6 +6,9 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as Localization from 'expo-localization';
+import { en as canonicalEn } from '../localization/translations/en';
+import { hi as canonicalHi } from '../localization/translations/hi';
+import { mr as canonicalMr } from '../localization/translations/mr';
 
 export const defaultNS = 'translation';
 
@@ -729,12 +732,33 @@ export const resources = {
   },
 };
 
+export const mergedResources = {
+  en: {
+    translation: {
+      ...resources.en.translation,
+      ...canonicalEn,
+    },
+  },
+  hi: {
+    translation: {
+      ...resources.hi.translation,
+      ...canonicalHi,
+    },
+  },
+  mr: {
+    translation: {
+      ...resources.mr.translation,
+      ...canonicalMr,
+    },
+  },
+};
+
 const deviceLocales = Localization.getLocales();
 const detectedLanguage = deviceLocales?.[0]?.languageCode ?? 'en';
 const supportedLanguage = ['en', 'hi', 'mr'].includes(detectedLanguage) ? detectedLanguage : 'en';
 
 i18n.use(initReactI18next).init({
-  resources,
+  resources: mergedResources,
   lng: supportedLanguage,
   fallbackLng: 'en',
   interpolation: {

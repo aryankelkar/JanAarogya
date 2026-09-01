@@ -10,8 +10,10 @@ import { syncQueueRepository } from './syncQueueRepository';
 import { referralStatusHistoryRepository } from './referralStatusHistoryRepository';
 import { referralCommunicationRepository } from './referralCommunicationRepository';
 import { auditEventRepository } from './auditEventRepository';
+import { patientRepository } from './patientRepository';
 import { referralStateMachine } from '../../features/referral/services/referralStateMachine';
 import { Referral, ReferralStatus, ReferralStatusEntry, UserRole } from '../../types/domain';
+import { supabase } from '../../services/supabaseClient';
 import { logger } from '../../core/logger';
 
 interface ReferralRow {
@@ -779,6 +781,40 @@ export const referralRepository = {
     const statusHistoryJson = JSON.stringify(statusHistory);
     const now = new Date().toISOString();
 
+    // Verify / resolve parent patient before insert
+    let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!localPatient) {
+      if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+        try {
+          const { data: remotePat } = await supabase
+            .from('patients')
+            .select('*')
+            .eq('id', remoteRecord.patient_id)
+            .maybeSingle();
+
+          if (remotePat) {
+            await patientRepository.applyRemoteUpdate(remotePat);
+            localPatient = { id: remotePat.id };
+          }
+        } catch (patLookupErr) {
+          logger.warn('ReferralRepository', 'Could not resolve remote parent patient for referral', { error: String(patLookupErr) });
+        }
+      }
+      if (!localPatient) {
+        logger.warn('ReferralRepository', `Parent patient ${remoteRecord.patient_id} missing; deferring referral insert.`);
+        return null;
+      }
+    }
+
+    // Verify parent encounter if specified
+    let encounterId = remoteRecord.encounter_id || null;
+    if (encounterId) {
+      const localEnc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+      if (!localEnc) {
+        encounterId = null; // Safe fallback since encounter_id is nullable on referrals
+      }
+    }
+
     if (existing) {
       await db.runAsync(
         `UPDATE referrals
@@ -800,7 +836,7 @@ export const referralRepository = {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
         remoteRecord.id,
         remoteRecord.patient_id,
-        remoteRecord.encounter_id ?? null,
+        encounterId,
         remoteRecord.created_by || 'remote_import',
         remoteRecord.from_facility || '',
         remoteRecord.to_facility || '',

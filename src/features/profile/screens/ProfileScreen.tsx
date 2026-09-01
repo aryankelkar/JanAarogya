@@ -145,22 +145,22 @@ export const ProfileScreen: React.FC = () => {
           {/* ============================================================ */}
           {profile.role === 'patient' && profile.activePatient ? (
             <View style={styles.cardSection}>
-              <Text style={styles.sectionHeader}>PERSONAL INFORMATION</Text>
+              <Text style={styles.sectionHeader}>{t('profile.personalInfo', { defaultValue: 'PERSONAL INFORMATION' })}</Text>
               <View style={styles.rowsContainer}>
                 <ProfileRow
-                  label="Age & Gender"
-                  value={`${profile.activePatient.demographics.age} yrs • ${profile.activePatient.demographics.gender === 'female' ? 'Female' : 'Male'}`}
+                  label={t('profile.ageAndGender', { defaultValue: 'Age & Gender' })}
+                  value={`${profile.activePatient.demographics.age} ${t('common.years', { defaultValue: 'yrs' })} • ${profile.activePatient.demographics.gender === 'female' ? t('profile.female', { defaultValue: 'Female' }) : t('profile.male', { defaultValue: 'Male' })}`}
                   icon="nav-patients"
                 />
                 <View style={styles.divider} />
                 <ProfileRow
-                  label="Location"
+                  label={t('profile.location', { defaultValue: 'Location' })}
                   value={`${profile.activePatient.demographics.village}${profile.activePatient.demographics.district ? `, ${profile.activePatient.demographics.district}` : ''}`}
                   icon="triage"
                 />
                 <View style={styles.divider} />
                 <ProfileRow
-                  label="Registered Mobile"
+                  label={t('profile.registeredMobile', { defaultValue: 'Registered Mobile' })}
                   value={maskPhone(profile.activePatient.demographics.contactNumber)}
                   icon="edit"
                 />
@@ -168,7 +168,7 @@ export const ProfileScreen: React.FC = () => {
                   <>
                     <View style={styles.divider} />
                     <ProfileRow
-                      label="ABHA Number"
+                      label={t('profile.abhaNumber', { defaultValue: 'ABHA Number' })}
                       value={profile.activePatient.demographics.abhaId}
                       icon="shield"
                     />
@@ -225,7 +225,7 @@ export const ProfileScreen: React.FC = () => {
           {/* Linked Family Members (Patient Only) */}
           {profile.role === 'patient' && profile.linkedFamilyMembers.length > 0 ? (
             <View style={styles.cardSection}>
-              <Text style={styles.sectionHeader}>LINKED HOUSEHOLD PROFILES</Text>
+              <Text style={styles.sectionHeader}>{t('profile.linkedHouseholds', { defaultValue: 'LINKED HOUSEHOLD PROFILES' })}</Text>
               {profile.linkedFamilyMembers.map((member) => (
                 <View key={member.id} style={styles.familyRow}>
                   <View style={styles.familyLeft}>
@@ -235,11 +235,11 @@ export const ProfileScreen: React.FC = () => {
                         {member.demographics.firstName} {member.demographics.lastName}
                       </Text>
                       <Text style={styles.familyMetaText}>
-                        {member.demographics.age} yrs • {member.demographics.village}
+                        {member.demographics.age} {t('common.years', { defaultValue: 'yrs' })} • {member.demographics.village}
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.familyIdText}>{member.patientIdentifier || 'ID Pending'}</Text>
+                  <Text style={styles.familyIdText}>{member.patientIdentifier || t('profile.idPending', { defaultValue: 'ID Pending' })}</Text>
                 </View>
               ))}
             </View>
@@ -249,7 +249,7 @@ export const ProfileScreen: React.FC = () => {
           {/* 4. PREFERENCES (LANGUAGE & ACCESSIBILITY)                     */}
           {/* ============================================================ */}
           <View style={styles.cardSection}>
-            <Text style={styles.sectionHeader}>PREFERENCES</Text>
+            <Text style={styles.sectionHeader}>{t('profile.preferences', { defaultValue: 'PREFERENCES' })}</Text>
             <LanguageSwitcher compact />
           </View>
 
@@ -257,11 +257,11 @@ export const ProfileScreen: React.FC = () => {
           {/* 5. SECURITY & DATA PROTECTION                                */}
           {/* ============================================================ */}
           <View style={styles.cardSection}>
-            <Text style={styles.sectionHeader}>SECURITY & PRIVACY</Text>
+            <Text style={styles.sectionHeader}>{t('profile.securityAndPrivacy', { defaultValue: 'SECURITY & PRIVACY' })}</Text>
             <View style={styles.rowsContainer}>
               <ProfileRow
-                label="Protected Clinical Storage"
-                value="Offline Encrypted"
+                label={t('profile.protectedStorage', { defaultValue: 'Protected Clinical Storage' })}
+                value={t('profile.offlineEncrypted', { defaultValue: 'Offline Encrypted' })}
                 icon="shield"
                 iconColor={colors.success}
                 showChevron
@@ -269,8 +269,8 @@ export const ProfileScreen: React.FC = () => {
               />
               <View style={styles.divider} />
               <ProfileRow
-                label="Account Security"
-                value="Salted PIN"
+                label={t('profile.accountSecurity', { defaultValue: 'Account Security' })}
+                value={t('profile.saltedPin', { defaultValue: 'Salted PIN' })}
                 icon="check"
                 iconColor={colors.primaryDark}
                 showChevron
@@ -283,10 +283,10 @@ export const ProfileScreen: React.FC = () => {
           {/* 6. HELP & ACCOUNT ACTIONS                                    */}
           {/* ============================================================ */}
           <View style={styles.cardSection}>
-            <Text style={styles.sectionHeader}>SUPPORT & ACCOUNT</Text>
+            <Text style={styles.sectionHeader}>{t('profile.supportAndAccount', { defaultValue: 'SUPPORT & ACCOUNT' })}</Text>
             <View style={styles.rowsContainer}>
               <ProfileRow
-                label="Help & Clinical Protocol Support"
+                label={t('profile.helpSupport', { defaultValue: 'Help & Clinical Protocol Support' })}
                 icon="info"
                 showChevron
                 onPress={() => {
@@ -298,7 +298,7 @@ export const ProfileScreen: React.FC = () => {
               />
               <View style={styles.divider} />
               <ProfileRow
-                label="About JanAarogya"
+                label={t('profile.aboutApp', { defaultValue: 'About JanAarogya' })}
                 value="v3.0.0"
                 icon="hospital"
                 showChevron
@@ -306,7 +306,7 @@ export const ProfileScreen: React.FC = () => {
               />
               <View style={styles.divider} />
               <ProfileRow
-                label="Sign Out"
+                label={t('profile.signOut', { defaultValue: 'Sign Out' })}
                 icon="logout"
                 isDestructive
                 onPress={() => setIsLogoutModalVisible(true)}

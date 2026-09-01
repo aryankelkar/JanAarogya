@@ -321,7 +321,44 @@ CREATE TABLE patients (
 2. **Deterministic Multi-Clause Search**: Multi-index querying across District (`36`), Taluka, Facility Tier (`21 types`), Ownership (`government`, `local_body`, `government_aided`, `trust`, `private`), and Status (`active`, `temporarily_closed`, `inactive`).
 3. **Haversine Distance Offline Proximity**: Computes geodesic distance in kilometers and sorts ascending without requiring continuous cloud GPS network connectivity.
 4. **Referral Destination Invariant**: Inactive or temporarily closed facilities are strictly filtered out from dynamic referral options.
-5. **Truthful Resource Modeling**: Sanctioned bed capacities are reported from government gazettes; live bed occupancy and medicine inventory display `"Bed availability not currently available"` and `"Medicine availability not currently available"` rather than fabricated simulations.
 
+---
 
+## 16. Multilingual Localization, Centralized Voice & Privacy Architecture
 
+```
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                     MULTILINGUAL LOCALIZATION & VOICE SUBSYSTEM                   │
+└───────────────────────────────────────────────────────────────────────────────────┘
+                                          │
+      ┌───────────────────────────────────┴───────────────────────────────────┐
+      ▼                                                                       ▼
+┌───────────────────────────────┐                       ┌───────────────────────────────┐
+│      Language Service         │                       │      Central Voice Service    │
+│   (languageService.ts)        │                       │       (voiceService.ts)       │
+│                               │                       │                               │
+│ - SQLite / AsyncStorage state │                       │ - Expo Speech Integration     │
+│ - 373 Typed Canonical Keys    │                       │ - BCP-47 Locale Router        │
+│   (en.ts, hi.ts, mr.ts)       │                       │   (en-IN, hi-IN, mr-IN)       │
+│ - 100% Schema Parity          │──(onLanguageChange)──►│ - Active Speech Auto-Stop     │
+│ - Instant In-Memory Switching │                       │ - Atomic Speaking Mutex       │
+│ - Domain Terminology Bridge   │                       │ - AudioGuidanceButton (Listen/│
+│   (clinicalTerminology.ts)    │                       │   सुनें / ऐका)                 │
+└───────────────┬───────────────┘                       └───────────────┬───────────────┘
+                │                                                       │
+                ▼                                                       ▼
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                           PRESENTATION LAYER BOUNDARY                             │
+│                                                                                   │
+│  - UI Screens use t('key') for zero-leak localized text rendering                 │
+│  - Domain models & SQLite columns stay strictly canonical ASCII                   │
+│  - Privacy Filter: encounterRepository sanitizes raw UUIDs -> "Medical Officer"    │
+│  - Privacy Filter: CareJourneyScreen masks patient phone -> "+91 66*** ***11"     │
+└───────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Architectural Invariants:
+1. **Zero Domain Model Corruption**: Domain enums (`Created`, `Routed`, `Accepted`, `Patient Reached`, `In Consultation`, `Treatment`, `Follow-up`, `Completed`), SQLite tables, and Supabase RPC parameters remain ASCII. Localization occurs strictly at the presentation boundary via `t()` and `getClinicalTerm()`.
+2. **100% TypeScript Key Parity**: The canonical English schema (`en.ts`) acts as the single type specification. Missing keys in Hindi (`hi.ts`) or Marathi (`mr.ts`) cause immediate compilation errors during `npm run ts:check`.
+3. **Speech Interruption Guarantee**: Changing the active language immediately halts any running TTS audio stream to eliminate confusing bilingual voice overlaps.
+4. **Zero-UUID Exposure Guarantee**: Internal technical UUIDs are mathematically prohibited from patient timeline cards and referral views; human-friendly role titles (`Medical Officer`, `ASHA Worker`) or public staff IDs (`JA-DOC-XXXXXX`) are used exclusively.

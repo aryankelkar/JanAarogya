@@ -9,6 +9,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { ReferralStatus, ReferralStatusEntry } from '../types/domain';
 import { referralStateMachine } from '../features/referral/services/referralStateMachine';
 import { AppIcon } from './icons/AppIcon';
@@ -21,25 +22,28 @@ interface ReferralStatusStepperProps {
 
 interface StageItem {
   key: ReferralStatus;
-  label: string;
-  desc: string;
+  labelKey: string;
+  descKey: string;
+  defaultLabel: string;
+  defaultDesc: string;
 }
 
 const STAGES: StageItem[] = [
-  { key: 'Created', label: 'Created', desc: 'ASHA recorded initial referral' },
-  { key: 'Routed', label: 'Routed', desc: 'Routed to destination facility' },
-  { key: 'Accepted', label: 'Accepted', desc: 'Facility accepted case' },
-  { key: 'Patient Reached', label: 'Arrived', desc: 'Patient arrived at facility' },
-  { key: 'In Consultation', label: 'In Consultation', desc: 'Physician evaluating patient' },
-  { key: 'Treatment', label: 'Treatment', desc: 'Prescription & treatment recorded' },
-  { key: 'Follow-up', label: 'Follow-up', desc: 'Follow-up scheduled with village ASHA' },
-  { key: 'Completed', label: 'Completed', desc: 'Care loop closed and completed' },
+  { key: 'Created', labelKey: 'referrals.stateCreated', descKey: 'referrals.stateCreatedDesc', defaultLabel: 'Created', defaultDesc: 'ASHA recorded initial referral' },
+  { key: 'Routed', labelKey: 'referrals.stateRouted', descKey: 'referrals.stateRoutedDesc', defaultLabel: 'Routed', defaultDesc: 'Routed to destination facility' },
+  { key: 'Accepted', labelKey: 'referrals.stateAccepted', descKey: 'referrals.stateAcceptedDesc', defaultLabel: 'Accepted', defaultDesc: 'Facility accepted case' },
+  { key: 'Patient Reached', labelKey: 'referrals.stateArrived', descKey: 'referrals.stateArrivedDesc', defaultLabel: 'Arrived', defaultDesc: 'Patient arrived at facility' },
+  { key: 'In Consultation', labelKey: 'referrals.stateInConsultation', descKey: 'referrals.stateInConsultationDesc', defaultLabel: 'In Consultation', defaultDesc: 'Physician evaluating patient' },
+  { key: 'Treatment', labelKey: 'referrals.stateTreatment', descKey: 'referrals.stateTreatmentDesc', defaultLabel: 'Treatment', defaultDesc: 'Prescription & treatment recorded' },
+  { key: 'Follow-up', labelKey: 'referrals.stateFollowup', descKey: 'referrals.stateFollowupDesc', defaultLabel: 'Follow-up', defaultDesc: 'Follow-up scheduled with village ASHA' },
+  { key: 'Completed', labelKey: 'referrals.stateCompleted', descKey: 'referrals.stateCompletedDesc', defaultLabel: 'Completed', defaultDesc: 'Care loop closed and completed' },
 ];
 
 export const ReferralStatusStepper: React.FC<ReferralStatusStepperProps> = ({
   currentStatus,
   statusHistory = [],
 }) => {
+  const { t } = useTranslation();
   const currentIdx = referralStateMachine.getStepIndex(currentStatus);
 
   const getEntryForStage = (stageKey: ReferralStatus) => {
@@ -68,11 +72,12 @@ export const ReferralStatusStepper: React.FC<ReferralStatusStepperProps> = ({
             const timeStr = entry?.timestamp
               ? new Date(entry.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
               : '';
+            const localizedLabel = t(stg.labelKey as any, { defaultValue: stg.defaultLabel });
 
             return (
               <View key={stg.key} style={styles.completedChip}>
                 <AppIcon name="check" size="xs" color={colors.success} />
-                <Text style={styles.completedChipText}>{stg.label}</Text>
+                <Text style={styles.completedChipText}>{localizedLabel}</Text>
                 {timeStr ? <Text style={styles.completedTimeText}>{timeStr}</Text> : null}
               </View>
             );
@@ -86,18 +91,26 @@ export const ReferralStatusStepper: React.FC<ReferralStatusStepperProps> = ({
           <View style={styles.activeDotPulse}>
             <View style={styles.activeDotInner} />
           </View>
-          <Text style={styles.currentStageTitle}>{currentStage.label}</Text>
+          <Text style={styles.currentStageTitle}>
+            {t(currentStage.labelKey as any, { defaultValue: currentStage.defaultLabel })}
+          </Text>
           <View style={styles.currentBadge}>
-            <Text style={styles.currentBadgeText}>CURRENT STEP</Text>
+            <Text style={styles.currentBadgeText}>
+              {t('referrals.currentStep', { defaultValue: 'CURRENT STEP' })}
+            </Text>
           </View>
         </View>
 
-        <Text style={styles.currentStageDesc}>{currentStage.desc}</Text>
+        <Text style={styles.currentStageDesc}>
+          {t(currentStage.descKey as any, { defaultValue: currentStage.defaultDesc })}
+        </Text>
 
         {formattedTime ? (
           <View style={styles.timestampRow}>
             <AppIcon name="time" size="xs" color={colors.textMuted} />
-            <Text style={styles.timestampText}>Updated: {formattedTime}</Text>
+            <Text style={styles.timestampText}>
+              {t('referrals.updated', { defaultValue: 'Updated' })}: {formattedTime}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -105,10 +118,12 @@ export const ReferralStatusStepper: React.FC<ReferralStatusStepperProps> = ({
       {/* 3. Muted Future Stages Indicator */}
       {currentIdx < STAGES.length - 1 && (
         <View style={styles.futureStagesRow}>
-          <Text style={styles.futureLabel}>Upcoming:</Text>
+          <Text style={styles.futureLabel}>
+            {t('referrals.tabFollowup', { defaultValue: 'Upcoming' })}:
+          </Text>
           {STAGES.slice(currentIdx + 1).map((stg, i) => (
             <Text key={stg.key} style={styles.futureStageText}>
-              {stg.label}
+              {t(stg.labelKey as any, { defaultValue: stg.defaultLabel })}
               {i < STAGES.length - currentIdx - 2 ? ' → ' : ''}
             </Text>
           ))}

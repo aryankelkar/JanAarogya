@@ -9,6 +9,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { UserRole } from '../../../types/domain';
@@ -35,6 +36,8 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
   secondaryTag,
   onCopyIdentifier,
 }) => {
+  const { t } = useTranslation();
+
   const getRoleIcon = () => {
     switch (role) {
       case 'doctor':
@@ -48,6 +51,8 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
         return 'nav-patients';
     }
   };
+
+  const localizedRoleTitle = t(`roles.${role}`, { defaultValue: roleTitle });
 
   return (
     <View style={styles.card}>
@@ -64,11 +69,11 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
               {displayName}
             </Text>
             {isVerified ? (
-              <StatusBadge label="VERIFIED" variant="success" size="sm" />
+              <StatusBadge label={t('profile.verified', { defaultValue: 'VERIFIED' })} variant="success" size="sm" />
             ) : null}
           </View>
 
-          <Text style={styles.roleText}>{roleTitle}</Text>
+          <Text style={styles.roleText}>{localizedRoleTitle}</Text>
 
           {/* Context & Identifier Tags Row */}
           <View style={styles.tagsRow}>
@@ -79,10 +84,10 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
                 activeOpacity={onCopyIdentifier ? 0.7 : 1}
                 disabled={!onCopyIdentifier}
                 accessibilityRole={onCopyIdentifier ? 'button' : 'text'}
-                accessibilityLabel={`Identifier ${identifier}`}
+                accessibilityLabel={`${t('patient.myId', { defaultValue: 'ID' })} ${identifier}`}
               >
                 <Text style={styles.identifierLabel}>
-                  {role === 'patient' ? 'ID: ' : 'ID: '}
+                  {t('patient.myId', { defaultValue: 'ID' })}:{' '}
                   <Text style={styles.identifierValue}>{identifier}</Text>
                 </Text>
               </TouchableOpacity>

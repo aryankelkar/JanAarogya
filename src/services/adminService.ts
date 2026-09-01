@@ -520,4 +520,61 @@ export const adminService = {
       };
     }
   },
+
+  /**
+   * Permanently delete a Doctor or ASHA worker's staff account and profile data.
+   * Cleans up local SQLite profile cache, purges remote Supabase users & profiles if online,
+   * and records an audit log.
+   */
+  async deleteStaff(targetUserId: string, reason: string = 'Administrative Staff Removal'): Promise<AdminServiceResult<void>> {
+    const isOnline = useSessionStore.getState().isOnline;
+    const currentAdminId = useSessionStore.getState().userId || 'admin_user';
+
+    try {
+      logger.info('AdminService', `Administrator deleting staff account: ${targetUserId}...`);
+
+      const targetProfile = await profileRepository.getById(targetUserId);
+      const staffIdentifier = targetProfile?.staffIdentifier || targetUserId;
+      const staffName = targetProfile?.name || 'Staff User';
+      const staffRole = targetProfile?.role || 'doctor';
+
+      // 1. Delete on remote Supabase if online
+      if (isOnline) {
+        try {
+          await supabase.from('users').delete().eq('id', targetUserId);
+          await supabase.from('profiles').delete().eq('id', targetUserId);
+        } catch (remoteErr) {
+          logger.warn('AdminService', 'Notice during remote staff deletion', { error: String(remoteErr) });
+        }
+      }
+
+      // 2. Cascade delete in local SQLite profile cache
+      await profileRepository.delete(targetUserId);
+
+      // 3. Log tamper-evident audit event
+      await auditEventRepository.logEvent({
+        actorId: currentAdminId,
+        actorRole: 'admin',
+        eventType: staffRole === 'doctor' ? 'ADMIN_DELETED_DOCTOR' : 'ADMIN_DELETED_ASHA',
+        entityType: 'profiles',
+        entityId: targetUserId,
+        metadata: {
+          staffIdentifier,
+          staffName,
+          role: staffRole,
+          reason,
+          deletedAt: new Date().toISOString(),
+        },
+      });
+
+      logger.info('AdminService', `Staff ${staffName} (${staffIdentifier}) deleted by administrator.`);
+      return { success: true };
+    } catch (err) {
+      logger.error('AdminService', 'Staff deletion error', { error: String(err) });
+      return {
+        success: false,
+        error: String(err),
+      };
+    }
+  },
 };

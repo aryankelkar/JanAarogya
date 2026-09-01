@@ -227,6 +227,48 @@ export const UserDetailsScreen: React.FC = () => {
     );
   };
 
+  const handleDeleteStaff = async () => {
+    if (!profile) return;
+
+    const roleLabel = profile.role === 'doctor' ? 'Doctor' : profile.role === 'asha' ? 'ASHA Worker' : 'Staff Member';
+
+    Alert.alert(
+      `Permanently Delete ${roleLabel}?`,
+      `Are you sure you want to permanently delete the account and profile for ${profile.name} (${profile.staffIdentifier || profile.id})?\n\nThis will remove them from the active staff directory and purge their local and remote account records. This action is irreversible and recorded in the audit trail.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: `Delete ${roleLabel}`,
+          style: 'destructive',
+          onPress: async () => {
+            setIsUpdating(true);
+            try {
+              const res = await adminService.deleteStaff(profile.id);
+              if (res.success) {
+                Alert.alert(
+                  'Staff Record Deleted',
+                  `${roleLabel} ${profile.name} has been removed from Jan-Aarogya.`,
+                  [
+                    {
+                      text: 'OK',
+                      onPress: () => navigation.goBack(),
+                    },
+                  ]
+                );
+              } else {
+                Alert.alert('Deletion Failed', res.error || 'Could not delete staff account.');
+              }
+            } catch (err) {
+              Alert.alert('Error', String(err));
+            } finally {
+              setIsUpdating(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <AppShell>
       <AppHeader
@@ -505,6 +547,39 @@ export const UserDetailsScreen: React.FC = () => {
                 )}
               </View>
             </Section>
+
+            {/* Danger Zone: Permanent Staff Removal */}
+            {profile.role !== 'admin' && (
+              <Section>
+                <SectionHeader
+                  title="Danger Zone"
+                  subtitle="Permanent staff removal from directory"
+                />
+                <View style={styles.dangerCard}>
+                  <View style={styles.dangerHeader}>
+                    <AppIcon name="warning" size="sm" color={colors.danger} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.dangerTitle}>
+                        {profile.role === 'doctor' ? 'Delete Doctor Account' : 'Delete ASHA Account'}
+                      </Text>
+                      <Text style={styles.dangerSub}>
+                        Permanently remove this staff profile and credentials from the system registry. This administrative action is logged in the audit trail.
+                      </Text>
+                    </View>
+                  </View>
+
+                  <AppButton
+                    title={profile.role === 'doctor' ? 'Delete Doctor Account' : 'Delete ASHA Account'}
+                    variant="outline"
+                    size="md"
+                    onPress={handleDeleteStaff}
+                    isLoading={isUpdating}
+                    style={styles.deleteButton}
+                    textStyle={{ color: colors.danger }}
+                  />
+                </View>
+              </Section>
+            )}
 
             {/* Audit Log for this Staff */}
             <Section>

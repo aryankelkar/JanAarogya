@@ -88,79 +88,66 @@ disappear.
 - Not translating all ancillary/secondary screens — full localization is narrowed to the active demo path screens (Auth, Registration, Timeline, Triage, Referral, Prescriptions)
 - Not implementing maps/bed-availability/medicine-availability in MVP (depends on external data sources of uncertain reliability)
 
-## 7. MVP Scope (Hackathon Demo Target)
+## 7. MVP Scope (Production-Hardened System)
 
-1. Offline-First Sync (record → triage → referral → follow-up locally; sync
-   when connectivity returns; proven via standalone APK with offline toggle)
-2. Multilingual & Health-Literacy Support on Demo Path (local-language UI in English, Hindi, Marathi for core journey screens; voice output via TTS)
-3. AI-Assisted Triage & Risk Prioritization (rule-based, offline-capable,
-   transparent rule-of-thumb thresholds adapted from WHO/IMCI guidelines)
-4. Teleconsultation (text + store-and-forward for MVP; audio/video deferred)
-5. Digital Patient Records / My Care Journey
-6. Closed-Loop Referral Tracking (Created → Accepted → Patient Reached →
-   Consulted → Treatment → Follow-up → Completed)
-7. Care-Gap & Follow-up Detection (missed appointments, pending referrals,
-   pending follow-ups)
+1. **Offline-First Sync Engine**: Local SQLite with Write-Ahead Logging (WAL) + version-aware FIFO queue + 5-second automatic background sync with cloud Supabase authority.
+2. **Production Multilingual Localization & Voice**: 100% parity across English, Hindi (`हिंदी`), and Marathi (`मराठी`) with 373 typed canonical keys, offline persistence, and centralized text-to-speech (TTS) voice guidance.
+3. **AI-Assisted Triage & Risk Prioritization**: Rule-based, offline-capable, transparent rule-of-thumb thresholds adapted from WHO/IMCI guidelines.
+4. **Teleconsultation & Clinical Intake**: Structured clinical consultation, referral triage, and store-and-forward clinical messaging.
+5. **Digital Patient Records & Care Journey**: Longitudinal timeline feed of visits, vitals, triage flags, prescriptions, and referrals with zero technical UUID leakage.
+6. **Closed-Loop Referral Tracking**: Strict 8-stage finite state machine (`Created` ➔ `Routed` ➔ `Accepted` ➔ `Patient Reached` ➔ `In Consultation` ➔ `Treatment` ➔ `Follow-up` ➔ `Completed`) with immutable audit trails.
+7. **Care-Gap & Follow-up Detection**: Proactive identification of missed checkups, stalled referrals (> 3 days), and overdue triage reviews.
+8. **Healthcare Staff & Network Administration**: In-app administrative console for provisioning Doctors (`JA-DOC-XXXXXX`), ASHA Workers (`JA-ASHA-XXXXXX`), and managing statewide 36-district Maharashtra facility hierarchies.
 
 ## 8. Future Features (Phase 2 / Phase 3+)
 
-- AI Queue Management
-- Audio/video teleconsultation via a vendor SDK
-- Diagnostic coordination (scheduling + linking results)
+- Audio/video teleconsultation via a vendor SDK (WebRTC)
+- Live IoT diagnostic device Bluetooth integration (pulse oximeters, ECG, BP monitors)
 - Household health view (maternal/child/chronic follow-ups at household level)
-- Medicine availability lookup
-- Nearby facility & bed availability (maps-based)
-- Vaccination & medicine refill reminders (beyond MVP care-gap basics)
-- AI-assisted emergency escalation (beyond MVP's rule-based triggers)
-- AI-assisted doctor case summary (LLM-based, clearly labeled as generated)
-- Public Health / Facility Quality Dashboard
-- Facility performance monitoring
-- Resource availability overview
-- ABDM/FHIR interoperability
+- Live pharmacy inventory & ward-level bed telemetry integration
+- Real-time ambulance tracking & GPS emergency dispatch integration
+- ABDM / NDHM Milestone 1–3 certification with national health ID (ABHA) gateway
 
 ## 9. Functional Requirements
 
-**Patient / ASHA**
-- Register a patient with essential demographic + health information, offline
-- Record vitals and symptoms during a visit
-- View own (or assisted) care journey: consultations, prescriptions, referrals,
-  follow-ups
-- Create a referral from a triage/consultation outcome
-- View referral status
-- Receive appointment/follow-up reminders
-- Use the app in a selected local language
+**Patient / Assisted Citizen**
+- Register with essential demographic information offline with secret 6-digit PIN.
+- Dual-identifier login via Patient ID (`JA-RG-XXXXXX`) or Registered Mobile Number (`+91XXXXXXXXXX`).
+- Disambiguate multi-member households sharing a single family mobile number.
+- Access longitudinal Care Journey: visits, prescriptions, referrals, follow-up schedule.
+- Listen to spoken audio explanations of medical guidance in Hindi, Marathi, or English.
+- View active referral pass and track hospital progression.
 
-**Doctor**
-- View a patient's relevant history before/during consultation
-- Conduct a consultation (text-based for MVP; store-and-forward when patient
-  is offline at time of doctor's review)
-- Write and share a digital prescription
-- Update referral status (accept, mark consulted, mark treated)
-- Schedule a follow-up
-- See patients flagged as high-risk by the triage engine, with the reasons
-  shown
+**ASHA Worker**
+- Enroll village catchment patients offline and assign permanent Patient IDs.
+- Record clinical vitals and symptoms with instant decision support.
+- Create hospital referrals to appropriate tier facilities across Maharashtra.
+- Resolve flagged care gaps and conduct household follow-ups.
+- Reset patient 6-digit PINs in person on the field device.
 
-**System**
-- Queue all writes made offline and sync them when connectivity returns
-- Detect and surface sync failures/conflicts rather than silently dropping data
-- Detect care gaps (missed follow-up, referral with no movement) and surface
-  them to the relevant ASHA worker/doctor
+**Doctor / Medical Officer**
+- Review referred patient's complete longitudinal history prior to consultation.
+- Perform clinical intake, acknowledge physical patient arrival, and advance referral state.
+- Write digital prescriptions (Rx) and order diagnostic laboratory/radiology investigations.
+- Schedule village ASHA follow-up home visits and close the referral loop.
+
+**Administrator**
+- Provision staff accounts (`JA-DOC-XXXXXX`, `JA-ASHA-XXXXXX`, `JA-ADM-XXXXXX`) via secure serverless Edge Functions.
+- Map and manage public healthcare facilities across all 36 districts and 6 administrative divisions.
+- Allocate village catchments and inspect system health diagnostics without patient chart privacy breaches.
+
+**System Engine**
+- Automatic 5-second background synchronization scheduler with reentrancy protection and offline durability.
+- Single source of truth: PostgreSQL master on cloud, SQLite working store locally.
+- Strict data privacy: Zero raw hex UUIDs or unmasked personal numbers exposed in patient-facing UI.
 
 ## 10. Non-Functional Requirements
 
-- **Offline-first:** the seven MVP features above must be usable with zero
-  connectivity, except the final hand-off to a doctor/specialist that requires
-  sync
-- **Performance:** usable on low-end Android devices common in rural
-  deployments; avoid loading unbounded datasets into memory
-- **Security:** health data is sensitive; local storage must be protected,
-  transmission encrypted, access role-restricted (see Rules.md §Security)
-- **Accessibility:** large touch targets, high contrast, minimal reliance on
-  color alone, simple language, scalable text
-- **Multilingual:** English, Hindi, and Marathi at MVP; architecture must not
-  require rewrites to add more languages
-- **Reliability of sync:** no silent data loss; conflicts are surfaced, not
-  auto-resolved invisibly, for clinically meaningful fields
+- **Offline-First Durability**: 100% of core clinical and registration workflows operate with zero internet connectivity using SQLite WAL mode.
+- **Multilingual UI & Voice**: Full UI translation across English, Hindi, and Marathi with 373 typed keys, zero fallback leaks, and localized text-to-speech audio guidance (`en-IN`, `hi-IN`, `mr-IN`).
+- **Privacy & Security**: Zero plaintext PIN storage (salted SHA-256 with 1,000 iterative rounds), rate-limited authentication, zero service-role keys in client bundles, and complete raw UUID redaction from patient view.
+- **Performance**: Instantaneous 0ms screen rendering from local SQLite on low-to-mid-range Android devices, with asynchronous cloud freshness verification.
+- **Interoperability**: Strict domain enum canonicalization (ASCII database models) with translation at the presentation boundary.
 
 ## 11. User Stories (representative, not exhaustive)
 

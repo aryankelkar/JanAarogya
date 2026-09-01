@@ -29,14 +29,19 @@ CREATE TABLE IF NOT EXISTS public.facilities (
 
 -- Profiles
 CREATE TABLE IF NOT EXISTS public.profiles (
-  id TEXT PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role TEXT NOT NULL DEFAULT 'patient',
   name TEXT NOT NULL,
+  email TEXT,
   phone TEXT,
+  staff_identifier TEXT,
+  specialization TEXT,
   facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
   assigned_catchment TEXT,
   assigned_block TEXT,
   administrative_scope TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -72,7 +77,7 @@ CREATE TABLE IF NOT EXISTS public.patients (
 -- Account Patients (Shared Family Phone)
 CREATE TABLE IF NOT EXISTS public.account_patients (
   id TEXT PRIMARY KEY,
-  account_id TEXT NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  account_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
   relationship TEXT NOT NULL CHECK (relationship IN ('self', 'spouse', 'child', 'parent', 'dependent', 'other')),
   is_primary BOOLEAN NOT NULL DEFAULT FALSE,

@@ -830,22 +830,25 @@ export const patientRepository = {
     }
 
     const dAny = (demographics || {}) as any;
-    const patientIdentifier: string =
+    const patientIdentifier: string | null =
       remoteRecord.patient_identifier ||
       dAny.patientIdentifier ||
       dAny.patient_identifier ||
-      generatePatientIdentifier();
+      existing?.patientIdentifier ||
+      null;
 
     const pinHash: string | null =
       remoteRecord.pin_hash ||
       dAny.pinHash ||
       dAny.pin_hash ||
+      existing?.pinHash ||
       null;
 
     const pinSalt: string | null =
       remoteRecord.pin_salt ||
       dAny.pinSalt ||
       dAny.pin_salt ||
+      existing?.pinSalt ||
       null;
 
     const demographicsJson = JSON.stringify(demographics);

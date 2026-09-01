@@ -19,6 +19,8 @@ import { encounterRepository } from '../../storage/repositories/encounterReposit
 import { prescriptionRepository } from '../../storage/repositories/prescriptionRepository';
 import { followupRepository } from '../../storage/repositories/followupRepository';
 import { careGapRepository } from '../../storage/repositories/careGapRepository';
+import { diagnosticRepository } from '../../storage/repositories/diagnosticRepository';
+import { consentRepository } from '../../storage/repositories/consentRepository';
 import { profileRepository } from '../../storage/repositories/profileRepository';
 import { useSessionStore } from '../../core/sessionStore';
 import { logger } from '../../core/logger';
@@ -990,10 +992,13 @@ export const syncEngine = {
       'encounters',
       'vitals',
       'symptoms',
-      'referrals',
+      'risk_assessments',
       'prescriptions',
+      'referrals',
+      'diagnostic_orders',
       'followups',
       'care_gaps',
+      'patient_consents',
     ];
 
     for (const table of tablesToPull) {
@@ -1002,12 +1007,14 @@ export const syncEngine = {
 
         // Only filter by watermark if a valid cursor exists
         if (lastWatermarkCursor) {
-          if (['patients', 'encounters', 'referrals', 'followups', 'users'].includes(table)) {
+          if (['patients', 'encounters', 'referrals', 'followups', 'users', 'diagnostic_orders', 'patient_consents'].includes(table)) {
             query = query.gt('updated_at', lastWatermarkCursor);
           } else if (['vitals', 'symptoms'].includes(table)) {
             query = query.gt('recorded_at', lastWatermarkCursor);
-          } else if (table === 'prescriptions') {
+          } else if (['prescriptions', 'risk_assessments'].includes(table)) {
             query = query.gt('created_at', lastWatermarkCursor);
+          } else if (table === 'care_gaps') {
+            query = query.gt('detected_at', lastWatermarkCursor);
           }
         }
 
@@ -1019,9 +1026,6 @@ export const syncEngine = {
           if (table === 'patients') {
             await patientRepository.applyRemoteUpdate(row);
             totalPulled++;
-          } else if (table === 'referrals') {
-            await referralRepository.applyRemoteUpdate(row);
-            totalPulled++;
           } else if (table === 'encounters') {
             await encounterRepository.applyRemoteUpdate(row);
             totalPulled++;
@@ -1031,14 +1035,26 @@ export const syncEngine = {
           } else if (table === 'symptoms') {
             await encounterRepository.applyRemoteSymptoms(row);
             totalPulled++;
+          } else if (table === 'risk_assessments') {
+            await encounterRepository.applyRemoteRiskAssessment(row);
+            totalPulled++;
           } else if (table === 'prescriptions') {
             await prescriptionRepository.applyRemoteUpdate(row);
+            totalPulled++;
+          } else if (table === 'referrals') {
+            await referralRepository.applyRemoteUpdate(row);
+            totalPulled++;
+          } else if (table === 'diagnostic_orders') {
+            await diagnosticRepository.applyRemoteUpdate(row);
             totalPulled++;
           } else if (table === 'followups') {
             await followupRepository.applyRemoteUpdate(row);
             totalPulled++;
           } else if (table === 'care_gaps') {
             await careGapRepository.applyRemoteUpdate(row);
+            totalPulled++;
+          } else if (table === 'patient_consents') {
+            await consentRepository.applyRemoteUpdate(row);
             totalPulled++;
           } else if (table === 'users') {
             await profileRepository.applyRemoteUpdate(row);

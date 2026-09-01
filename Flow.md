@@ -252,3 +252,33 @@
    - Evaluates patient location and referring tier.
    - Excludes inactive, under-construction, or temporarily closed facilities.
    - Returns eligible secondary and tertiary facilities for structured clinical transfer.
+
+---
+
+### Workflow J: Multilingual Language Switching & Voice Guidance Flow
+1. **Trigger Screen**: `LanguageSwitcher` in `ProfileScreen.tsx` or `AppHeader.tsx`.
+2. **Execution Sequence**:
+   - User selects language (`en` ➔ English, `hi` ➔ `हिंदी`, `mr` ➔ `मराठी`).
+   - `languageService.setLanguage(lang)` updates in-memory locale and persists to SQLite (`app_settings`) and `AsyncStorage`.
+   - `languageService` dispatches subscriber notification to `useLocalization` hooks.
+   - `voiceService` onLanguageChange listener halts any currently active TTS audio to prevent bilingual audio collision.
+   - UI re-renders instantaneously with 0ms delay and zero layout shifting.
+3. **Spoken Audio Guidance Flow (`AudioGuidanceButton.tsx`)**:
+   - User taps audio guidance button on `PatientNextStepCard` or `TimelineEventCard`.
+   - Component requests `voiceService.speak(textToSpeak)`.
+   - `voiceService` resolves BCP-47 locale (`hi-IN` / `mr-IN` / `en-IN`), checks mutex lock, and invokes `ExpoSpeech.speak()`.
+   - Button renders pulsing audio state; second tap invokes `voiceService.stop()` for immediate interruption.
+
+---
+
+### Workflow K: Longitudinal Care Journey & Privacy Sanitization Flow
+1. **Timeline Aggregation (`encounterRepository.getCareJourneyTimeline(patientId)`)**:
+   - Local SQLite queries fetch Encounters, Vitals, Symptoms, Prescriptions, Diagnostics, and Referrals.
+   - Aggregates events into reverse-chronological array.
+2. **Performer Sanitization & Privacy Shield**:
+   - Line 666 inspects `enc.performed_by` and `enc.actor_type`.
+   - Raw UUIDs (`[0-9a-f]{36}`) are strictly filtered out; summary formatted as `"Conducted by Medical Officer"` or `"Conducted by ASHA Worker"`.
+   - Official staff identifiers (`JA-DOC-XXXXXX`) are preserved.
+3. **Presentation & Demographics Privacy**:
+   - `CareJourneyScreen.tsx` renders patient header with masked contact number (`+91 66*** ***11`) for patient self-view.
+   - `TimelineEventCard` renders localized event titles, badges, and compact `AudioGuidanceButton`.

@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { NextStep } from '../types/domain';
 import { AppIcon } from './icons/AppIcon';
 import { AppButton } from './AppButton';
+import { AudioGuidanceButton } from './AudioGuidanceButton';
 import { colors, spacing, typography, layout } from '../core/theme';
 
 interface PatientNextStepCardProps {
@@ -116,23 +117,30 @@ export const PatientNextStepCard: React.FC<PatientNextStepCardProps> = ({
           </View>
         </View>
 
-        {nextStep.overdueText ? (
-          <View
-            style={[
-              styles.timingBadge,
-              nextStep.overdueText.includes('overdue') && styles.timingBadgeOverdue,
-            ]}
-          >
-            <Text
+        <View style={styles.headerRightActions}>
+          {nextStep.overdueText ? (
+            <View
               style={[
-                styles.timingText,
-                nextStep.overdueText.includes('overdue') && styles.timingTextOverdue,
+                styles.timingBadge,
+                nextStep.overdueText.includes('overdue') && styles.timingBadgeOverdue,
               ]}
             >
-              {nextStep.overdueText}
-            </Text>
-          </View>
-        ) : null}
+              <Text
+                style={[
+                  styles.timingText,
+                  nextStep.overdueText.includes('overdue') && styles.timingTextOverdue,
+                ]}
+              >
+                {nextStep.overdueText}
+              </Text>
+            </View>
+          ) : null}
+
+          <AudioGuidanceButton
+            textToSpeak={`${nextStep.title}. ${nextStep.facilityName ? nextStep.facilityName + '. ' : ''}${nextStep.explanation}`}
+            compact
+          />
+        </View>
       </View>
 
       {/* Main Title (WHAT) */}
@@ -167,7 +175,13 @@ export const PatientNextStepCard: React.FC<PatientNextStepCardProps> = ({
       {/* Single Dominant Action CTA */}
       <View style={styles.ctaRow}>
         <AppButton
-          title={nextStep.actionTitle || t('nextStep.viewDetails', { defaultValue: 'View Details' })}
+          title={
+            nextStep.actionTitle === 'View Referral Pass'
+              ? t('reminders.viewReferralPass', { defaultValue: 'View Referral Pass' })
+              : nextStep.actionTitle === 'View Health Record'
+              ? t('nextStep.viewHealthSummary', { defaultValue: 'View Health Record' })
+              : nextStep.actionTitle || t('common.viewDetails', { defaultValue: 'View Details' })
+          }
           variant={isEmergency ? 'danger' : 'primary'}
           size="lg"
           onPress={() => onActionPress && onActionPress(nextStep)}
@@ -206,6 +220,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: spacing.xs,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   badgeRow: {
     flexDirection: 'row',

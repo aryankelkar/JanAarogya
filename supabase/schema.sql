@@ -62,12 +62,19 @@ CREATE TABLE IF NOT EXISTS public.facilities (
 
 -- User Profiles (Linked to Supabase Auth auth.users)
 CREATE TABLE IF NOT EXISTS public.profiles (
-  id TEXT PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   role TEXT NOT NULL DEFAULT 'patient',
   name TEXT NOT NULL,
+  email TEXT,
   phone TEXT,
+  staff_identifier TEXT,
+  specialization TEXT,
   facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
+  assigned_catchment TEXT,
   assigned_block TEXT,
+  administrative_scope TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -108,7 +115,7 @@ CREATE TABLE IF NOT EXISTS public.patients (
 -- Shared Family Phone / Account Mapping
 CREATE TABLE IF NOT EXISTS public.account_patients (
   id TEXT PRIMARY KEY,
-  account_id TEXT NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  account_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
   relationship TEXT NOT NULL CHECK (relationship IN ('self', 'spouse', 'child', 'parent', 'dependent', 'other')),
   is_primary BOOLEAN NOT NULL DEFAULT FALSE,
@@ -332,17 +339,17 @@ ON CONFLICT (id) DO UPDATE SET
 
 CREATE OR REPLACE FUNCTION public.auth_user_role()
 RETURNS TEXT AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid()::text;
+  SELECT role FROM public.profiles WHERE id = auth.uid();
 $$ LANGUAGE sql STABLE SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION public.auth_user_facility()
 RETURNS TEXT AS $$
-  SELECT facility_id FROM public.profiles WHERE id = auth.uid()::text;
+  SELECT facility_id FROM public.profiles WHERE id = auth.uid();
 $$ LANGUAGE sql STABLE SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION public.auth_user_catchment()
 RETURNS TEXT AS $$
-  SELECT assigned_catchment FROM public.profiles WHERE id = auth.uid()::text;
+  SELECT assigned_catchment FROM public.profiles WHERE id = auth.uid();
 $$ LANGUAGE sql STABLE SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION public.has_patient_access(target_patient_id TEXT)
@@ -351,9 +358,9 @@ DECLARE
   v_role TEXT;
   v_facility_id TEXT;
   v_catchment TEXT;
-  v_user_id TEXT;
+  v_user_id UUID;
 BEGIN
-  v_user_id := auth.uid()::TEXT;
+  v_user_id := auth.uid();
 
   -- 1. Derive canonical role & scope strictly from tamper-proof profiles table
   SELECT role, facility_id, assigned_catchment
@@ -527,7 +534,9 @@ CREATE POLICY "Referrals select policy" ON public.referrals FOR SELECT TO authen
   USING (
     created_by = auth.uid()::text 
     OR to_facility_id = public.auth_user_facility()
+    OR to_facility_id IS NULL
     OR from_facility_id = public.auth_user_facility()
+    OR public.auth_user_role() IN ('doctor', 'admin')
     OR public.has_patient_access(patient_id)
   );
 
@@ -539,13 +548,17 @@ DROP POLICY IF EXISTS "Referrals update policy" ON public.referrals;
 CREATE POLICY "Referrals update policy" ON public.referrals FOR UPDATE TO authenticated 
   USING (
     to_facility_id = public.auth_user_facility() 
+    OR to_facility_id IS NULL
+    OR from_facility_id = public.auth_user_facility()
     OR created_by = auth.uid()::text
-    OR public.auth_user_role() = 'admin'
+    OR public.auth_user_role() IN ('doctor', 'admin')
   )
   WITH CHECK (
     to_facility_id = public.auth_user_facility() 
+    OR to_facility_id IS NOT NULL
+    OR from_facility_id = public.auth_user_facility()
     OR created_by = auth.uid()::text
-    OR public.auth_user_role() = 'admin'
+    OR public.auth_user_role() IN ('doctor', 'admin')
   );
 
 -- Referral Status History
@@ -592,7 +605,7 @@ RETURNS TRIGGER AS $$
 BEGIN
   INSERT INTO public.profiles (id, role, name, phone, facility_id)
   VALUES (
-    NEW.id::text,
+    NEW.id,
     COALESCE(NEW.raw_user_meta_data->>'role', 'patient'),
     COALESCE(NEW.raw_user_meta_data->>'name', 'New User'),
     COALESCE(NEW.raw_user_meta_data->>'phone', NEW.phone, ''),
@@ -629,17 +642,21 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF old_st = 'Created' AND new_st = 'Accepted' THEN
+  IF old_st = 'Created' AND new_st IN ('Routed', 'Accepted', 'Patient Reached', 'In Consultation', 'Cancelled') THEN
     RETURN NEW;
-  ELSIF old_st = 'Accepted' AND new_st IN ('Patient Reached', 'Consulted') THEN
+  ELSIF old_st = 'Routed' AND new_st IN ('Accepted', 'Patient Reached', 'In Consultation', 'Rejected', 'Cancelled') THEN
     RETURN NEW;
-  ELSIF old_st = 'Patient Reached' AND new_st = 'Consulted' THEN
+  ELSIF old_st = 'Accepted' AND new_st IN ('Patient Reached', 'In Consultation', 'Cancelled') THEN
     RETURN NEW;
-  ELSIF old_st = 'Consulted' AND new_st IN ('Treatment', 'Follow-up', 'Completed') THEN
+  ELSIF old_st = 'Patient Reached' AND new_st IN ('In Consultation', 'Cancelled') THEN
     RETURN NEW;
-  ELSIF old_st = 'Treatment' AND new_st IN ('Follow-up', 'Completed') THEN
+  ELSIF old_st = 'In Consultation' AND new_st IN ('Consultation Completed', 'Consulted', 'Treatment Recorded', 'Treatment', 'Follow-up', 'Completed') THEN
     RETURN NEW;
-  ELSIF old_st = 'Follow-up' AND new_st = 'Completed' THEN
+  ELSIF old_st IN ('Consultation Completed', 'Consulted') AND new_st IN ('Treatment Recorded', 'Treatment', 'Follow-up', 'Completed') THEN
+    RETURN NEW;
+  ELSIF old_st IN ('Treatment Recorded', 'Treatment') AND new_st IN ('Follow-up', 'Completed') THEN
+    RETURN NEW;
+  ELSIF old_st = 'Follow-up' AND new_st IN ('Completed', 'In Consultation') THEN
     RETURN NEW;
   ELSE
     RAISE EXCEPTION 'Invalid referral status transition from % to %', old_st, new_st;

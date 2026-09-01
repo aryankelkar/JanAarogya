@@ -5,7 +5,10 @@
 
 import { getDatabase, withTransaction } from '../database';
 import { syncQueueRepository } from './syncQueueRepository';
+import { patientRepository } from './patientRepository';
 import { Followup, FollowupStatus } from '../../types/domain';
+import { supabase } from '../../services/supabaseClient';
+import { logger } from '../../core/logger';
 
 interface FollowupRow {
   id: string;
@@ -183,13 +186,47 @@ export const followupRepository = {
     const db = await getDatabase();
     const now = new Date().toISOString();
 
+    // Verify / resolve parent patient
+    let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!localPatient) {
+      if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+        try {
+          const { data: remotePat } = await supabase
+            .from('patients')
+            .select('*')
+            .eq('id', remoteRecord.patient_id)
+            .maybeSingle();
+
+          if (remotePat) {
+            await patientRepository.applyRemoteUpdate(remotePat);
+            localPatient = { id: remotePat.id };
+          }
+        } catch (patLookupErr) {
+          logger.warn('FollowupRepository', 'Could not resolve remote parent patient for followup', { error: String(patLookupErr) });
+        }
+      }
+      if (!localPatient) {
+        logger.warn('FollowupRepository', `Parent patient ${remoteRecord.patient_id} missing; deferring followup insert.`);
+        return;
+      }
+    }
+
+    // Verify parent referral if specified
+    let referralId = remoteRecord.referral_id || null;
+    if (referralId) {
+      const localRef = await db.getFirstAsync<{ id: string }>(`SELECT id FROM referrals WHERE id = ?;`, referralId);
+      if (!localRef) {
+        referralId = null; // Nullable on followups schema
+      }
+    }
+
     await db.runAsync(
       `INSERT OR REPLACE INTO followups (
         id, patient_id, referral_id, due_date, status, instructions, created_at, updated_at, synced_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       remoteRecord.id,
       remoteRecord.patient_id,
-      remoteRecord.referral_id || null,
+      referralId,
       remoteRecord.due_date || now.split('T')[0],
       remoteRecord.status || 'pending',
       remoteRecord.instructions || null,

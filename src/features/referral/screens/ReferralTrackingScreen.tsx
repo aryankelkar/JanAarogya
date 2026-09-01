@@ -204,7 +204,7 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
       {/* Control Bar: Search & Filter Tabs */}
       <View style={styles.filterSection}>
         <SearchBar
-          placeholder="Search patient, referral ID, facility..."
+          placeholder={t('referrals.searchPlaceholder', { defaultValue: 'Search patient, referral ID, facility...' })}
           value={searchQuery}
           onChangeText={setSearchQuery}
           containerStyle={{ marginBottom: spacing.xs }}
@@ -216,10 +216,10 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
           contentContainerStyle={styles.filterTabsScroll}
         >
           {[
-            { key: 'active', label: `Active (${activeList.length})` },
-            { key: 'follow_up', label: `Follow-up (${followUpList.length})` },
-            { key: 'completed', label: `Completed (${completedList.length})` },
-            { key: 'all', label: `All (${referrals.length})` },
+            { key: 'active', label: `${t('referrals.tabActive', { defaultValue: 'Active' })} (${activeList.length})` },
+            { key: 'follow_up', label: `${t('referrals.tabFollowup', { defaultValue: 'Follow-up' })} (${followUpList.length})` },
+            { key: 'completed', label: `${t('referrals.tabCompleted', { defaultValue: 'Completed' })} (${completedList.length})` },
+            { key: 'all', label: `${t('referrals.tabAll', { defaultValue: 'All' })} (${referrals.length})` },
           ].map((tab) => {
             const isActive = activeFilter === tab.key;
             return (

@@ -183,4 +183,19 @@ Any AI-generated content (a risk-engine flag, later an AI case summary) is:
   - `SystemHealthScreen`: SQLite table row metrics, sync queue diagnostics, and storage verification.
   - `AuditLogScreen`: Searchable, filterable append-only audit trail with JSON metadata inspector.
 
-
+### Multilingual UI & Voice Design Specifications
+- **Script Harmony**: Uniform font metrics and line heights across Latin and Devanagari scripts to prevent vertical layout shifting during runtime language switching between English, Hindi (`हिंदी`), and Marathi (`मराठी`).
+- **Dynamic Action Button Labels**: Action buttons and banners dynamically reflect current localization state (e.g. `URGENT ACTION` ➔ `जरूरी कार्रवाई` / `तातडीची कृती`, `View Referral Pass` ➔ `रेफरल पास देखें` / `रेफरल पास पहा`).
+- **AudioGuidanceButton (`AudioGuidanceButton.tsx`)**:
+  - Compact circular or pill button with audio waveform / speaker icon and dynamic label (`Listen` / `सुनें` / `ऐका`).
+  - Active audio pulse indicator during speech output.
+  - Tapping toggles between play and instant stop.
+  - Automatically cancels playback when the user toggles application language.
+- **ReferralStatusStepper (`ReferralStatusStepper.tsx`)**:
+  - Three-tier visual progression:
+    1. *Completed Chips*: Green checkmark chips with timestamp for past milestones.
+    2. *Current State Card*: Prominent card with active pulsing cyan/blue dot, large localized stage name (`अस्पताल निर्देशित`, `स्वीकृत`, `मरीज पहुँचा`, etc.), step description, and `CURRENT STEP` badge.
+    3. *Upcoming Progression*: Muted arrow-delimited sequence indicating remaining hospital milestones.
+- **Privacy-Preserving Card Headers**:
+  - Care Journey timeline cards display clean clinical designations (`Conducted by Medical Officer` / `डॉक्टर द्वारा जांच` or `JA-DOC-XXXXXX`) with 0 raw hex UUIDs.
+  - Patient contact numbers in self-view are masked (`+91 66*** ***11`).

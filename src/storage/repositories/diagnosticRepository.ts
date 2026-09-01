@@ -405,4 +405,85 @@ export const diagnosticRepository = {
       syncedAt: r.synced_at,
     }));
   },
+
+  /**
+   * Apply remote inbound diagnostic order row from Supabase into local SQLite WAL.
+   */
+  async applyRemoteUpdate(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    // Verify parent patient exists in SQLite
+    const pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat) return;
+
+    // Ensure test_id exists in diagnostic_tests
+    const testId = remoteRecord.test_id || 'test_generic';
+    const testRow = await db.getFirstAsync<{ id: string }>(`SELECT id FROM diagnostic_tests WHERE id = ?;`, testId);
+    if (!testRow) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO diagnostic_tests (id, name, category, standard_turnaround_hours, is_common, description)
+         VALUES (?, ?, 'laboratory', 24, 1, 'Standard Diagnostic Investigation');`,
+        testId,
+        remoteRecord.test_name || 'Laboratory Test'
+      );
+    }
+
+    // Verify parent encounter if present
+    let encounterId = remoteRecord.encounter_id || null;
+    if (encounterId) {
+      const enc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+      if (!enc) encounterId = null;
+    }
+
+    // Verify parent referral if present
+    let referralId = remoteRecord.referral_id || null;
+    if (referralId) {
+      const ref = await db.getFirstAsync<{ id: string }>(`SELECT id FROM referrals WHERE id = ?;`, referralId);
+      if (!ref) referralId = null;
+    }
+
+    const resultsJson = typeof remoteRecord.results_json === 'string'
+      ? remoteRecord.results_json
+      : remoteRecord.results_json
+        ? JSON.stringify(remoteRecord.results_json)
+        : null;
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO diagnostic_orders (
+        id, patient_id, encounter_id, referral_id, test_id, test_name, ordered_by,
+        ordering_facility_id, destination_facility_id, status, clinical_indication, urgency,
+        scheduled_at, sample_collected_at, sample_collected_by, results_json, result_summary,
+        reported_at, reported_by, reviewed_by, reviewed_at, doctor_notes, version,
+        created_at, updated_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.patient_id,
+      encounterId,
+      referralId,
+      remoteRecord.test_id || 'test_generic',
+      remoteRecord.test_name || 'Laboratory Test',
+      remoteRecord.ordered_by || 'staff_remote',
+      remoteRecord.ordering_facility_id || 'fac_karjat_sdh',
+      remoteRecord.destination_facility_id || 'fac_karjat_sdh',
+      remoteRecord.status || 'ORDERED',
+      remoteRecord.clinical_indication || 'Clinical investigation',
+      remoteRecord.urgency || 'routine',
+      remoteRecord.scheduled_at || null,
+      remoteRecord.sample_collected_at || null,
+      remoteRecord.sample_collected_by || null,
+      resultsJson,
+      remoteRecord.result_summary || null,
+      remoteRecord.reported_at || null,
+      remoteRecord.reported_by || null,
+      remoteRecord.reviewed_by || null,
+      remoteRecord.reviewed_at || null,
+      remoteRecord.doctor_notes || null,
+      remoteRecord.version || 1,
+      remoteRecord.created_at || now,
+      remoteRecord.updated_at || now,
+      now
+    );
+  },
 };

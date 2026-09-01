@@ -91,7 +91,7 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
           ) : null}
         </View>
         <StatusBadge
-          label={referral.status}
+          label={t(`referrals.state${referral.status.replace(/[\s-]+/g, '')}`, { defaultValue: referral.status })}
           variant={getStatusVariant(referral.status)}
           size="sm"
         />
@@ -117,7 +117,7 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
           {allowedNext.slice(0, 2).map((nextStatus) => (
             <AppButton
               key={nextStatus}
-              title={`Advance to: ${nextStatus}`}
+              title={`Advance to: ${t(`referrals.state${nextStatus.replace(/[\s-]+/g, '')}`, { defaultValue: nextStatus })}`}
               size="sm"
               onPress={() => onUpdateStatus(referral, nextStatus)}
               isLoading={isUpdating}
@@ -133,7 +133,7 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
         onPress={() => setShowTechnicalAudit((prev) => !prev)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel="Toggle technical audit trail"
+        accessibilityLabel={t('referrals.toggleAuditTrail', { defaultValue: 'Toggle audit trail' })}
       >
         <AppIcon
           name={showTechnicalAudit ? 'chevron-up' : 'chevron-down'}
@@ -143,8 +143,10 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
         />
         <Text style={styles.historyToggleText}>
           {showTechnicalAudit
-            ? 'Hide Technical Audit Trail'
-            : `View Audit Trail (${referral.statusHistory?.length || 0} events)`}
+            ? t('referrals.toggleAuditTrail', { defaultValue: 'Hide Audit Trail' })
+            : (referral.statusHistory?.length || 0) === 1
+            ? t('referrals.auditTrailSingle', { defaultValue: 'View Audit Trail (1 event)' })
+            : t('referrals.viewAuditTrail', { count: referral.statusHistory?.length || 0, defaultValue: `View Audit Trail (${referral.statusHistory?.length || 0} events)` })}
         </Text>
       </TouchableOpacity>
 
@@ -158,18 +160,23 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
               hour: '2-digit',
               minute: '2-digit',
             });
-            const roleLabel = entry.role ? entry.role.toUpperCase() : 'STAFF';
+            const roleLabel = entry.role ? t(`roles.${entry.role}`, { defaultValue: entry.role.toUpperCase() }) : 'Staff';
+            const actorDisplay = entry.changedBy && entry.changedBy.startsWith('JA-')
+              ? `${roleLabel} (${entry.changedBy})`
+              : roleLabel;
 
             return (
               <View key={`${entry.status}-${idx}`} style={styles.historyItem}>
                 <View style={styles.historyDot} />
                 <View style={styles.historyContent}>
                   <View style={styles.historyTitleRow}>
-                    <Text style={styles.historyStatus}>{entry.status}</Text>
+                    <Text style={styles.historyStatus}>
+                      {t(`referrals.state${entry.status.replace(/[\s-]+/g, '')}`, { defaultValue: entry.status })}
+                    </Text>
                     <Text style={styles.historyTime}>{timeStr}</Text>
                   </View>
                   <Text style={styles.historyActor}>
-                    Updated by {roleLabel} ({entry.changedBy.length > 15 ? entry.changedBy.slice(0, 10) + '...' : entry.changedBy})
+                    {t('referrals.updated', { defaultValue: 'Updated' })}: {actorDisplay}
                   </Text>
                   {entry.notes ? (
                     <Text style={styles.historyNotes}>{entry.notes}</Text>

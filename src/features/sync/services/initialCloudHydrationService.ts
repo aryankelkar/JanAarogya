@@ -5,10 +5,7 @@
  */
 
 import { syncEngine } from '../syncEngine';
-import { referralRepository } from '../../../storage/repositories/referralRepository';
 import { encounterRepository } from '../../../storage/repositories/encounterRepository';
-import { prescriptionRepository } from '../../../storage/repositories/prescriptionRepository';
-import { supabase } from '../../../services/supabaseClient';
 import { logger } from '../../../core/logger';
 import { UserRole } from '../../../types/domain';
 
@@ -76,47 +73,10 @@ export const initialCloudHydrationService = {
       // 2. Role-specific hydration
       let targetedCount = 0;
       if (params.role === 'patient' && params.patientId) {
-        // Hydrate all patient encounters, vitals, prescriptions, referrals directly
+        // Hydrate full authorized patient clinical graph in topological dependency order
         try {
-          const { data: encRows } = await supabase.from('encounters').select('*').eq('patient_id', params.patientId);
-          if (encRows) {
-            for (const r of encRows) {
-              await encounterRepository.applyRemoteUpdate(r);
-              targetedCount++;
-            }
-          }
-
-          const { data: vitRows } = await supabase.from('vitals').select('*').eq('patient_id', params.patientId);
-          if (vitRows) {
-            for (const r of vitRows) {
-              await encounterRepository.applyRemoteVitals(r);
-              targetedCount++;
-            }
-          }
-
-          const { data: symRows } = await supabase.from('symptoms').select('*').eq('patient_id', params.patientId);
-          if (symRows) {
-            for (const r of symRows) {
-              await encounterRepository.applyRemoteSymptoms(r);
-              targetedCount++;
-            }
-          }
-
-          const { data: rxRows } = await supabase.from('prescriptions').select('*').eq('patient_id', params.patientId);
-          if (rxRows) {
-            for (const r of rxRows) {
-              await prescriptionRepository.applyRemoteUpdate(r);
-              targetedCount++;
-            }
-          }
-
-          const { data: refRows } = await supabase.from('referrals').select('*').eq('patient_id', params.patientId);
-          if (refRows) {
-            for (const r of refRows) {
-              await referralRepository.applyRemoteUpdate(r);
-              targetedCount++;
-            }
-          }
+          await encounterRepository.syncRemoteClinicalDataForPatient(params.patientId);
+          targetedCount++;
         } catch (patErr) {
           logger.warn('CloudHydration', 'Targeted patient hydration notice', { error: String(patErr) });
         }

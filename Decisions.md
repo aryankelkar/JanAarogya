@@ -771,6 +771,78 @@ A scalable, verified statewide reference network was required across all 36 Maha
 ### Status
 Accepted
 
+---
+
+## Decision: Centralized Production Multilingual Localization Architecture (373 Typed Keys, 100% Parity)
+
+### Date
+2026-08-31
+
+### Context
+A unified multilingual user experience was required across English, Hindi (`हिंदी`), and Marathi (`मराठी`) for rural patients, ASHA field workers, and medical officers without creating parallel translation libraries, ad-hoc string tables, or hardcoded screen fallbacks, while preserving canonical ASCII database enums and FHIR clinical standards.
+
+### Decision
+1. **Single Canonical English Source of Truth (`src/localization/translations/en.ts`)**:
+   - 373 typed keys defined under structured namespaces (`common`, `roles`, `auth`, `navigation`, `patient`, `profile`, `careSummary`, `reminders`, `nextStep`, `careJourney`, `vitals`, `triage`, `referrals`, `prescriptions`, `diagnostics`, `careGaps`, `sync`, `admin`, `safetyAndConsent`, `accessibility`, `documents`).
+   - Strict TypeScript schema enforcement (`TranslationSchema = typeof en`) guaranteeing 100% key parity across `hi.ts` and `mr.ts`.
+2. **Dynamic Runtime Switching & Offline Persistence (`languageService.ts`)**:
+   - Instant in-memory language switching without restarting the app or re-rendering entire navigation stacks.
+   - Persistent storage in SQLite (`app_settings`) and `AsyncStorage`.
+   - Observer pattern notifying listening UI hooks (`useLocalization.ts`).
+3. **Presentation-Boundary Separation**:
+   - SQLite tables, PostgREST API queries, and domain enum values (`Created`, `Routed`, `Accepted`, `Patient Reached`, `In Consultation`, `Treatment`, `Follow-up`, `Completed`) remain strictly canonical ASCII.
+   - Translation occurs exclusively at the presentation boundary via `t()`, `getClinicalTerm()`, and `mapErrorToMessage()`.
+
+### Status
+Accepted
+
+---
+
+## Decision: Centralized Text-to-Speech (TTS) Voice Service & Language-Switch Interruption
+
+### Date
+2026-08-31
+
+### Context
+Low-literacy rural patients require audible spoken guidance for complex triage alerts, emergency actions, and medication schedules. A centralized voice abstraction was required to avoid fragmented speech libraries, coordinate locale-specific speech engines, prevent audio overlapping, and halt speech when the user switches languages.
+
+### Decision
+1. **Authoritative Centralized Voice Service (`src/services/voiceService.ts`)**:
+   - Single abstraction wrapping `expo-speech` with robust BCP-47 locale resolution (`en` ➔ `en-IN`, `hi` ➔ `hi-IN`, `mr` ➔ `mr-IN`).
+   - Legacy audio services (`speechService.ts`) converted to thin compatibility delegates forwarding to `voiceService`.
+2. **Active Speech Interruption on Language Switch**:
+   - `voiceService` registers an active listener with `languageService`. If audio is playing when a user selects a different language, ongoing speech is immediately cancelled to prevent cross-language audio confusion.
+3. **Reentrancy Locking & Audio Collision Prevention**:
+   - An internal atomic speaking flag cancels existing speech before beginning a new phrase.
+4. **Reusable AudioGuidanceButton Component (`AudioGuidanceButton.tsx`)**:
+   - Embedded across `PatientNextStepCard`, `TimelineEventCard`, and clinical guides with dynamic localized labels (`Listen` / `सुनें` / `ऐका`).
+
+### Status
+Accepted
+
+---
+
+## Decision: Zero-UUID Technical Exposure & Patient Privacy Masking
+
+### Date
+2026-08-31
+
+### Context
+Real-device field testing revealed technical identifier leakage where internal Supabase Auth UUIDs (e.g. `8b3d9eed-4e59-4592-9e99-77b6f80539d3`) were rendered directly to patients in timeline event summaries (`Conducted by DOCTOR (UUID)`). Additionally, shoulder-surfing privacy required contact number masking.
+
+### Decision
+1. **Performer Display Sanitization (`encounterRepository.ts`)**:
+   - Line 666 timeline summary generator sanitizes `performed_by` UUIDs. Raw hex UUID patterns (`[0-9a-f]{36}`) are filtered out and replaced with clean localized human-readable actor titles (`Medical Officer`, `ASHA Worker`).
+   - If `performed_by` matches an official human-readable staff identifier (e.g. `JA-DOC-XXXXXX`), it is preserved for provenance.
+2. **Patient Phone Number Self-View Masking**:
+   - Patient contact numbers displayed in self-view are masked (`+91 66*** ***11`) in `CareJourneyScreen.tsx` and `ProfileScreen.tsx`, while clinicians with legitimate care obligations see full contact information for emergency contact.
+3. **Automated Verification**:
+   - Dedicated regex scanner in `test_real_device_multilingual_privacy_e2e.mjs` verifying zero UUID leaks across all rendered timeline cards.
+
+### Status
+Accepted
+
+
 
 
 

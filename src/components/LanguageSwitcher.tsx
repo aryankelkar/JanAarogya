@@ -6,11 +6,12 @@
 
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import { useLocalization } from '../localization';
+import { SupportedLanguage } from '../localization/types';
 import { colors, spacing, typography, layout } from '../core/theme';
 import { logger } from '../core/logger';
 
-const LANGUAGES = [
+const LANGUAGES: { code: SupportedLanguage; label: string; native: string }[] = [
   { code: 'en', label: 'English', native: 'English' },
   { code: 'hi', label: 'Hindi', native: 'हिंदी' },
   { code: 'mr', label: 'Marathi', native: 'मराठी' },
@@ -21,12 +22,11 @@ interface LanguageSwitcherProps {
 }
 
 export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ compact = false }) => {
-  const { i18n } = useTranslation();
-  const currentLang = i18n.language || 'en';
+  const { currentLanguage, setLanguage } = useLocalization();
 
-  const handleLanguageChange = (langCode: string) => {
+  const handleLanguageChange = (langCode: SupportedLanguage) => {
     logger.info('LanguageSwitcher', `Changing language to: ${langCode}`);
-    i18n.changeLanguage(langCode);
+    setLanguage(langCode);
   };
 
   return (
@@ -34,7 +34,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ compact = fa
       {!compact && <Text style={styles.label}>Language / भाषा / भाषा निवडा</Text>}
       <View style={styles.buttonRow}>
         {LANGUAGES.map((lang) => {
-          const isActive = currentLang.startsWith(lang.code);
+          const isActive = currentLanguage.startsWith(lang.code);
           return (
             <TouchableOpacity
               key={lang.code}

@@ -48,7 +48,8 @@ function mapRowToProfile(row: ProfileRow): Profile {
 
 export type ProfileChangeEvent =
   | { type: 'upserted'; profile: Profile }
-  | { type: 'status_changed'; profileId: string; status: 'active' | 'suspended' | 'deactivated' };
+  | { type: 'status_changed'; profileId: string; status: 'active' | 'suspended' | 'deactivated' }
+  | { type: 'deleted'; profileId: string };
 
 type ProfileChangeListener = (event: ProfileChangeEvent) => void;
 const globalProfileListeners: Set<ProfileChangeListener> = new Set();
@@ -341,6 +342,15 @@ export const profileRepository = {
     if (updated) {
       emitProfileEvent({ type: 'upserted', profile: updated });
     }
+  },
+
+  /**
+   * Delete a profile from local SQLite cache.
+   */
+  async delete(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync('DELETE FROM profiles WHERE id = ?;', id);
+    emitProfileEvent({ type: 'deleted', profileId: id });
   },
 };
 

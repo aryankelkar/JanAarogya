@@ -13,9 +13,9 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import { useLocalization } from '../localization';
 import { AppIcon } from './icons/AppIcon';
-import { speechService } from '../features/audio/services/speechService';
+import { voiceService } from '../services/voiceService';
 import { colors, spacing, typography, layout } from '../core/theme';
 
 interface AudioGuidanceButtonProps {
@@ -31,28 +31,29 @@ export const AudioGuidanceButton: React.FC<AudioGuidanceButtonProps> = ({
   compact = false,
   style,
 }) => {
-  const { t } = useTranslation();
+  const { t, currentLanguage } = useLocalization();
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const defaultLabel = t('accessibility.listen', { defaultValue: 'Listen (Audio)' });
+  const defaultLabel = t('accessibility.listen', { defaultValue: 'Listen' });
   const activeLabel = label || defaultLabel;
 
   useEffect(() => {
     return () => {
-      speechService.stop();
+      voiceService.stop();
     };
   }, []);
 
   const handleToggle = async () => {
     if (isPlaying) {
-      await speechService.stop();
+      await voiceService.stop();
       setIsPlaying(false);
     } else {
       setIsPlaying(true);
-      await speechService.speak(textToSpeak);
-      setTimeout(() => {
-        setIsPlaying(false);
-      }, Math.max(4000, textToSpeak.length * 70));
+      await voiceService.speak(textToSpeak, {
+        language: currentLanguage,
+        onDone: () => setIsPlaying(false),
+        onError: () => setIsPlaying(false),
+      });
     }
   };
 
@@ -68,7 +69,9 @@ export const AudioGuidanceButton: React.FC<AudioGuidanceButtonProps> = ({
       activeOpacity={0.7}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       accessibilityLabel={
-        isPlaying ? 'Stop audio explanation' : 'Listen to audio explanation'
+        isPlaying
+          ? t('accessibility.stopAudio', { defaultValue: 'Stop audio explanation' })
+          : t('accessibility.listenAudio', { defaultValue: 'Listen to audio explanation' })
       }
       accessibilityRole="button"
     >
@@ -98,40 +101,39 @@ const styles = StyleSheet.create({
   button: {
     minHeight: layout.minTouchTarget, // 48dp touch target
     borderRadius: layout.borderRadiusPill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-  },
-  buttonCompact: {
-    minHeight: 36,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: spacing.xxs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderWidth: 1.5,
+    gap: spacing.xs,
   },
   buttonIdle: {
     backgroundColor: colors.surfaceSubtle,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.border,
   },
   buttonPlaying: {
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primary,
+    backgroundColor: colors.primarySubtle,
+    borderColor: colors.primaryDark,
+  },
+  buttonCompact: {
+    minHeight: 36,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
   },
   icon: {
-    marginRight: spacing.xs,
+    marginRight: 2,
   },
   text: {
     ...typography.captionBold,
-    fontSize: 12,
+    fontSize: 13,
   },
   textIdle: {
     color: colors.textPrimary,
   },
   textPlaying: {
     color: colors.primaryDark,
-    fontWeight: '700',
   },
   textCompact: {
     fontSize: 11,

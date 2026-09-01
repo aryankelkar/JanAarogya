@@ -240,4 +240,46 @@ export const consentRepository = {
       updatedAt: r.updated_at,
     }));
   },
+
+  /**
+   * Apply remote inbound patient consent row from Supabase into local SQLite WAL.
+   */
+  async applyRemoteUpdate(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    // Verify parent patient exists in SQLite
+    const pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
+    if (!pat) return;
+
+    const resourceTypes = typeof remoteRecord.resource_types === 'string'
+      ? remoteRecord.resource_types
+      : JSON.stringify(remoteRecord.resource_types || ['all']);
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO patient_consents (
+        id, patient_id, requester_id, requester_role, requester_facility_id, purpose,
+        resource_types, status, valid_from, valid_to, granted_at, granted_by,
+        revoked_at, revoked_by, reason, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.patient_id,
+      remoteRecord.requester_id || 'remote_requester',
+      remoteRecord.requester_role || 'doctor',
+      remoteRecord.requester_facility_id || null,
+      remoteRecord.purpose || 'CARE',
+      resourceTypes,
+      remoteRecord.status || 'GRANTED',
+      remoteRecord.valid_from || now,
+      remoteRecord.valid_to || now,
+      remoteRecord.granted_at || now,
+      remoteRecord.granted_by || null,
+      remoteRecord.revoked_at || null,
+      remoteRecord.revoked_by || null,
+      remoteRecord.reason || null,
+      remoteRecord.created_at || now,
+      remoteRecord.updated_at || now
+    );
+  },
 };
