@@ -199,9 +199,18 @@ export const ChemistDispensingScreen: React.FC = () => {
 
       // Refresh fulfillment data
       await loadPrescriptionData();
-    } catch (err) {
+    } catch (err: any) {
       logger.error('ChemistDispensingScreen', 'Dispense error', { error: String(err) });
-      Alert.alert('Dispensing Error', String(err));
+      const errMsg = String(err?.message || err || '');
+      const userFriendlyMsg =
+        errMsg.toLowerCase().includes('insufficient') || errMsg.toLowerCase().includes('stock')
+          ? 'Not enough stock available in pharmacy.'
+          : errMsg.toLowerCase().includes('already') || errMsg.toLowerCase().includes('dispensed')
+          ? 'This prescription has already been fully dispensed.'
+          : errMsg.toLowerCase().includes('authoriz') || errMsg.toLowerCase().includes('permission')
+          ? 'You are not authorized to dispense from this facility.'
+          : 'Dispensing couldn\'t be completed. Please try again.';
+      Alert.alert('Dispensing Incomplete', userFriendlyMsg);
     } finally {
       setIsDispensingMap((prev) => ({ ...prev, [itemIndex]: false }));
     }

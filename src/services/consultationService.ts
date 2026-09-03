@@ -343,18 +343,20 @@ export const consultationService = {
           };
         }
 
-        // C.0. Settle Prior Pending Follow-ups for this referral (early completion supported)
+        // C.0. Settle only prior due/overdue follow-ups for this referral (future follow-ups dueDate > now remain pending)
         const priorPendingFollowups = await txDb.getAllAsync<{ id: string }>(
-          `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending';`,
-          referralId
+          `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
+          referralId,
+          now
         );
         if (priorPendingFollowups.length > 0) {
           await txDb.runAsync(
             `UPDATE followups
              SET status = 'completed', updated_at = ?
-             WHERE referral_id = ? AND status = 'pending';`,
+             WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
             now,
-            referralId
+            referralId,
+            now
           );
           for (const pf of priorPendingFollowups) {
             await syncQueueRepository.enqueue(

@@ -44,6 +44,7 @@ export interface ReferralAction {
     | 'RECORD_TREATMENT'
     | 'SCHEDULE_FOLLOW_UP'
     | 'COMPLETE_CARE'
+    | 'VIEW_SUMMARY'
     | 'CANCEL';
   label: string;
   targetStatus: ReferralStatus;
@@ -222,6 +223,18 @@ export const referralStateMachine = {
             label: 'Mark Care Completed',
             targetStatus: 'Completed',
             isPrimary: false,
+            variant: 'outline',
+          },
+        ];
+      }
+
+      if (status === 'Completed') {
+        return [
+          {
+            type: 'VIEW_SUMMARY',
+            label: 'View Care Summary',
+            targetStatus: 'Completed',
+            isPrimary: true,
             variant: 'outline',
           },
         ];

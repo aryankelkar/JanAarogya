@@ -16,6 +16,8 @@ import { WritePrescriptionScreen } from '../../features/prescription/screens/Wri
 import { TeleconsultationScreen } from '../../features/consultation/screens/TeleconsultationScreen';
 import { ReferralTrackingScreen } from '../../features/referral/screens/ReferralTrackingScreen';
 import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
+import { FacilityMatchScreen, FacilityMatchScreenParams } from '../../features/facilities/screens/FacilityMatchScreen';
+import { FacilityDetailScreen, FacilityDetailScreenParams } from '../../features/facilities/screens/FacilityDetailScreen';
 import { AppIcon } from '../../components/icons/AppIcon';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { colors, typography } from '../theme';
@@ -28,6 +30,8 @@ export type DoctorStackParamList = {
   ConsultationWorkspace: { referral: Referral; patient: Patient };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
+  FacilityMatch: FacilityMatchScreenParams;
+  FacilityDetail: FacilityDetailScreenParams;
 };
 
 export type DoctorReferralTrackingStackParamList = {
@@ -36,6 +40,8 @@ export type DoctorReferralTrackingStackParamList = {
   ConsultationWorkspace: { referral: Referral; patient: Patient };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
+  FacilityMatch: FacilityMatchScreenParams;
+  FacilityDetail: FacilityDetailScreenParams;
 };
 
 const Stack = createNativeStackNavigator<DoctorStackParamList>();
@@ -113,6 +119,9 @@ function DoctorConsultStackNavigator() {
           />
         )}
       </Stack.Screen>
+
+      <Stack.Screen name="FacilityMatch" component={FacilityMatchScreen} />
+      <Stack.Screen name="FacilityDetail" component={FacilityDetailScreen} />
     </Stack.Navigator>
   );
 }
@@ -192,6 +201,9 @@ function DoctorReferralTrackingStackNavigator() {
           />
         )}
       </TrackingStack.Screen>
+
+      <TrackingStack.Screen name="FacilityMatch" component={FacilityMatchScreen} />
+      <TrackingStack.Screen name="FacilityDetail" component={FacilityDetailScreen} />
     </TrackingStack.Navigator>
   );
 }

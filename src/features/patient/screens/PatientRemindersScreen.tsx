@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useFocusEffect } from '@react-navigation/native';
 import { AppShell } from '../../../components/layout/AppShell';
 import { AppHeader } from '../../../components/layout/AppHeader';
 import { ScreenContainer } from '../../../components/layout/ScreenContainer';
@@ -26,6 +27,7 @@ import {
   followupRepository,
   clinicalDocumentRepository,
   referralRepository,
+  encounterRepository,
 } from '../../../storage';
 import { dispensingRepository } from '../../../storage/repositories/dispensingRepository';
 import { Prescription, Patient, Followup, ClinicalDocument, NextStep, Referral, PharmacyFulfillment } from '../../../types/domain';
@@ -46,6 +48,7 @@ export const PatientRemindersScreen: React.FC = () => {
   const [isViewerVisible, setIsViewerVisible] = useState(false);
   const [fulfillmentMap, setFulfillmentMap] = useState<Record<string, PharmacyFulfillment>>({});
   const [upcomingFollowups, setUpcomingFollowups] = useState<Followup[]>([]);
+  const [overdueFollowups, setOverdueFollowups] = useState<Followup[]>([]);
   const [completedFollowups, setCompletedFollowups] = useState<Followup[]>([]);
   const [activeReferrals, setActiveReferrals] = useState<Referral[]>([]);
   const [nextStep, setNextStep] = useState<NextStep | null>(null);
@@ -59,6 +62,7 @@ export const PatientRemindersScreen: React.FC = () => {
       setDocumentsMap({});
       setFulfillmentMap({});
       setUpcomingFollowups([]);
+      setOverdueFollowups([]);
       setCompletedFollowups([]);
       setActiveReferrals([]);
       setNextStep(null);
@@ -68,6 +72,11 @@ export const PatientRemindersScreen: React.FC = () => {
     }
 
     try {
+      // If online, refresh remote clinical & dispensing records for the patient
+      if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+        await encounterRepository.syncRemoteClinicalDataForPatient(effectivePatientId).catch(() => {});
+      }
+
       const [patient, rxList, followups, docList, refs, step] = await Promise.all([
         patientRepository.getById(effectivePatientId),
         prescriptionRepository.getByPatientId(effectivePatientId),
@@ -97,7 +106,9 @@ export const PatientRemindersScreen: React.FC = () => {
       setPrescriptions(rxList);
       setDocumentsMap(docMap);
       setFulfillmentMap(fulMap);
-      setUpcomingFollowups(followups.filter((f) => f.status === 'pending'));
+      const nowMs = Date.now();
+      setUpcomingFollowups(followups.filter((f) => f.status === 'pending' && new Date(f.dueDate).getTime() >= nowMs));
+      setOverdueFollowups(followups.filter((f) => f.status === 'pending' && new Date(f.dueDate).getTime() < nowMs));
       setCompletedFollowups(followups.filter((f) => f.status === 'completed'));
       setActiveReferrals(refs.filter((r) => r.status !== 'Completed' && r.status !== 'Cancelled'));
       setNextStep(step);
@@ -108,6 +119,12 @@ export const PatientRemindersScreen: React.FC = () => {
       setIsRefreshing(false);
     }
   }, [effectivePatientId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadReminders();
+    }, [loadReminders])
+  );
 
   useEffect(() => {
     loadReminders();
@@ -180,7 +197,30 @@ export const PatientRemindersScreen: React.FC = () => {
         />
 
         {/* Real Scheduled Upcoming Follow-up Checkup or Completed Care Banner */}
-        {upcomingFollowups.length > 0 ? (
+        {overdueFollowups.length > 0 ? (
+          <Section style={[styles.bannerSection, { backgroundColor: colors.dangerBg, borderColor: colors.danger }]}>
+            <View style={styles.bannerRow}>
+              <View style={[styles.bannerIconCircle, { backgroundColor: colors.surface }]}>
+                <AppIcon name="danger" size="md" color={colors.danger} />
+              </View>
+              <View style={styles.bannerInfo}>
+                <Text style={[styles.bannerTitle, { color: colors.danger }]}>
+                  {t('reminders.followupOverdue', { defaultValue: 'Clinical Follow-Up Overdue' })}
+                </Text>
+                <Text style={styles.bannerSubtitle}>
+                  {t('reminders.followupOverdueDesc', {
+                    defaultValue: `Was due on ${new Date(overdueFollowups[0].dueDate).toLocaleDateString()} • Please visit your clinic`,
+                  })}
+                </Text>
+              </View>
+              <StatusBadge
+                label={t('common.overdue', { defaultValue: 'OVERDUE' })}
+                variant="error"
+                size="sm"
+              />
+            </View>
+          </Section>
+        ) : upcomingFollowups.length > 0 ? (
           <Section style={styles.bannerSection}>
             <View style={styles.bannerRow}>
               <View style={styles.bannerIconCircle}>
@@ -193,7 +233,7 @@ export const PatientRemindersScreen: React.FC = () => {
                 <Text style={styles.bannerSubtitle}>
                   {upcomingFollowups[0].instructions ||
                     t('reminders.checkupDue', {
-                      defaultValue: `Due on ${new Date(upcomingFollowups[0].dueDate).toLocaleDateString()}`,
+                      defaultValue: `Scheduled for ${new Date(upcomingFollowups[0].dueDate).toLocaleDateString()}`,
                     })}
                 </Text>
               </View>
@@ -216,7 +256,7 @@ export const PatientRemindersScreen: React.FC = () => {
                 </Text>
                 <Text style={styles.bannerSubtitle}>
                   {t('reminders.followupCompletedDesc', {
-                    defaultValue: `Scheduled for ${new Date(completedFollowups[0].dueDate).toLocaleDateString()} • Care completed early`,
+                    defaultValue: `Completed on ${new Date(completedFollowups[0].updatedAt || completedFollowups[0].createdAt).toLocaleDateString()}`,
                   })}
                 </Text>
               </View>
@@ -263,9 +303,21 @@ export const PatientRemindersScreen: React.FC = () => {
 
               {rx.items.map((item, index) => {
                 const ful = fulfillmentMap[rx.id];
-                const fulItem = ful?.items?.find((f) => f.itemIndex === index);
-                const isDispensed = fulItem?.status === 'DISPENSED';
-                const isPartial = fulItem?.status === 'PARTIALLY_DISPENSED';
+                const fulItem = ful?.items?.find(
+                  (f) =>
+                    Number(f.itemIndex) === Number(index) ||
+                    (f.medicineName && item.medicineName && f.medicineName.toLowerCase() === item.medicineName.toLowerCase()) ||
+                    ((ful?.items?.length === 1 && rx.items.length === 1))
+                );
+                const isDispensed =
+                  fulItem?.status === 'DISPENSED' ||
+                  (ful?.overallStatus === 'DISPENSED' && (ful?.items?.length === 1 || fulItem?.status !== 'PENDING')) ||
+                  (fulItem && fulItem.quantityDispensed >= fulItem.quantityPrescribed && fulItem.quantityDispensed > 0);
+                const isPartial =
+                  !isDispensed &&
+                  (fulItem?.status === 'PARTIALLY_DISPENSED' ||
+                    ful?.overallStatus === 'PARTIALLY_DISPENSED' ||
+                    (fulItem && fulItem.quantityDispensed > 0));
 
                 return (
                   <View

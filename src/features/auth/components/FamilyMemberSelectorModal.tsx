@@ -115,7 +115,7 @@ export const FamilyMemberSelectorModal: React.FC<FamilyMemberSelectorModalProps>
                   <View style={styles.idChipRow}>
                     <Text style={styles.idChipLabel}>PATIENT ID:</Text>
                     <Text style={styles.idChipValue}>
-                      {selectedPatient.patientIdentifier || selectedPatient.id.slice(0, 10)}
+                      {selectedPatient.patientIdentifier || (selectedPatient.id?.startsWith("pat_") ? "JA-PAT-" + selectedPatient.id.replace("pat_", "").substring(0, 6).toUpperCase() : "JA-PAT-PENDING")}
                     </Text>
                   </View>
                 </View>

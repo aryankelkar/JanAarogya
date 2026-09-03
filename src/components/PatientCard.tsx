@@ -35,7 +35,7 @@ export const PatientCard: React.FC<PatientCardProps> = ({
   const gender = String(d.gender || (patient as any)?.gender || 'other').trim();
   const genderLabel = gender ? (gender.charAt(0).toUpperCase() + gender.slice(1)) : 'Other';
   const village = d.village || (patient as any)?.village || 'Village';
-  const patientId = patient?.patientIdentifier || (patient?.id ? patient.id.slice(0, 10) : 'ID Pending');
+  const patientId = patient?.patientIdentifier || (patient?.id?.startsWith('pat_') ? 'JA-PAT-' + patient.id.replace('pat_', '').substring(0, 6).toUpperCase() : 'JA-PAT-PENDING');
 
   const initials = `${fName.charAt(0) || 'P'}${lName.charAt(0) || ''}`.toUpperCase();
 

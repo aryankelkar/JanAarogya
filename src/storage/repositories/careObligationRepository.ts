@@ -22,6 +22,45 @@ import { prescriptionRepository } from './prescriptionRepository';
 import { patientRepository } from './patientRepository';
 import { logger } from '../../core/logger';
 
+/**
+ * Helper to compute fulfillment status directly from SQLite to avoid repository cycles.
+ */
+async function getRxFulfillmentStatus(rx: any): Promise<'PENDING' | 'PARTIALLY_DISPENSED' | 'DISPENSED'> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{ item_index: number; total_dispensed: number }>(
+    `SELECT item_index, SUM(quantity_dispensed) as total_dispensed 
+     FROM dispensing_records 
+     WHERE prescription_id = ? 
+     GROUP BY item_index`,
+    rx.id
+  );
+  const items = rx.items || [];
+  if (items.length === 0) return 'DISPENSED';
+
+  const dispMap = new Map<number, number>();
+  for (const r of rows) dispMap.set(r.item_index, r.total_dispensed || 0);
+
+  let allDispensed = true;
+  let someDispensed = false;
+
+  items.forEach((item: any, idx: number) => {
+    const dispensed = dispMap.get(idx) || 0;
+    const prescribed = item.quantity || (item.durationDays ? item.durationDays * 2 : 10);
+    if (dispensed >= prescribed && dispensed > 0) {
+      someDispensed = true;
+    } else if (dispensed > 0) {
+      someDispensed = true;
+      allDispensed = false;
+    } else {
+      allDispensed = false;
+    }
+  });
+
+  if (allDispensed) return 'DISPENSED';
+  if (someDispensed) return 'PARTIALLY_DISPENSED';
+  return 'PENDING';
+}
+
 export const careObligationRepository = {
   /**
    * Aggregate all active care obligations for a specific patient.
@@ -184,8 +223,57 @@ export const careObligationRepository = {
         });
       }
 
-      // 5. Evaluate Active Prescriptions & Chronic Care
+      // 5. Evaluate Active Prescriptions & Medication Dispensing Fulfillment
       const activeRx = await prescriptionRepository.getByPatient(patientId);
+      for (const rx of activeRx) {
+        const overallStatus = await getRxFulfillmentStatus(rx);
+
+        if (overallStatus === 'PENDING') {
+          obligations.push({
+            id: `obl_rx_disp_${rx.id}`,
+            patientId,
+            type: 'MEDICATION_ADHERENCE',
+            status: 'PENDING',
+            clinicalUrgency: 'routine',
+            priority: 48,
+            title: 'Collect Prescribed Medication',
+            description: 'Prescription issued by doctor. Collect medicines from the hospital pharmacy.',
+            dueAt: rx.createdAt,
+            facilityId: rx.facilityId,
+            assignedRole: 'patient',
+            sourceEntity: 'prescriptions',
+            sourceEntityId: rx.id,
+            actionType: 'collect_medicine',
+            actionRoute: 'PatientReminders',
+            metadata: { prescriptionId: rx.id, status: 'PENDING' },
+            createdAt: rx.createdAt,
+            updatedAt: rx.createdAt,
+          });
+        } else if (overallStatus === 'PARTIALLY_DISPENSED') {
+          obligations.push({
+            id: `obl_rx_disp_${rx.id}`,
+            patientId,
+            type: 'MEDICATION_ADHERENCE',
+            status: 'IN_PROGRESS',
+            clinicalUrgency: 'routine',
+            priority: 46,
+            title: 'Collect Remaining Medication',
+            description: 'Some prescribed medicines were dispensed. Collect the remaining medication from pharmacy.',
+            dueAt: rx.createdAt,
+            facilityId: rx.facilityId,
+            assignedRole: 'patient',
+            sourceEntity: 'prescriptions',
+            sourceEntityId: rx.id,
+            actionType: 'collect_medicine',
+            actionRoute: 'PatientReminders',
+            metadata: { prescriptionId: rx.id, status: 'PARTIALLY_DISPENSED' },
+            createdAt: rx.createdAt,
+            updatedAt: rx.createdAt,
+          });
+        }
+        // When overallStatus === 'DISPENSED': No collection obligation generated!
+      }
+
       const latestVitalsRows = await db.getAllAsync<any>(
         'SELECT * FROM vitals WHERE patient_id = ? ORDER BY recorded_at DESC LIMIT 1;',
         patientId

@@ -16,6 +16,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
+  BackHandler,
   Text,
   StyleSheet,
   TouchableOpacity,
@@ -211,6 +212,15 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
   };
 
   // Handle Safe Back Navigation
+  useEffect(() => {
+    const onBackPress = () => {
+      handleSafeBack();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [assessment, diagnosis, customDiagnosisInput, treatmentPlan, medications]);
+
   const handleSafeBack = () => {
     if (assessment || diagnosis || customDiagnosisInput || treatmentPlan || medications.length > 0) {
       setLeaveModalVisible(true);

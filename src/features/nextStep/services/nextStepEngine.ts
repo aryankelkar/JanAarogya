@@ -118,6 +118,12 @@ export const nextStepEngine = {
         actionTitle = 'View Referral Pass';
       } else if (primaryObligation.type === 'DIAGNOSTIC') {
         actionTitle = 'View Lab Order';
+      } else if (primaryObligation.type === 'MEDICATION_ADHERENCE' || primaryObligation.type === 'MEDICATION_REVIEW') {
+        actionTitle = primaryObligation.status === 'IN_PROGRESS' ? 'Collect Remaining Medicine' : 'Collect Medicine';
+        actionRoute = 'Reminders';
+      } else if (primaryObligation.type === 'FOLLOW_UP') {
+        actionTitle = primaryObligation.status === 'OVERDUE' ? 'Follow up with Care Team' : 'View Visit Details';
+        actionRoute = 'Reminders';
       } else {
         actionTitle = 'View Care Plan';
       }

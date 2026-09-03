@@ -133,7 +133,7 @@ export const EditPatientModal: React.FC<EditPatientModalProps> = ({
     }
   };
 
-  const patientIdentifier = patient?.patientIdentifier || (patient?.id ? patient.id.slice(0, 10) : 'ID Pending');
+  const patientIdentifier = patient?.patientIdentifier || (patient?.id?.startsWith('pat_') ? 'JA-PAT-' + patient.id.replace('pat_', '').substring(0, 6).toUpperCase() : 'JA-PAT-PENDING');
 
   return (
     <KeyboardAwareModal

@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   sizeSm: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },

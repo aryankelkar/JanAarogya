@@ -304,7 +304,7 @@ export const TeleconsultationScreen: React.FC<TeleconsultationScreenProps> = ({
                   <Text style={styles.videoFeedLabel}>
                     {currentRole === 'doctor' ? fullName : doctorName}
                   </Text>
-                  <Text style={styles.videoFeedSub}>Live HD Video Stream</Text>
+                  <Text style={styles.videoFeedSub}>Audio & Case Tele-Triage (Integration Shell)</Text>
                 </View>
               ) : (
                 <View style={styles.videoDisconnectedView}>

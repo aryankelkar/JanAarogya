@@ -13,6 +13,7 @@ import { followupRepository } from './followupRepository';
 import { getVitalsByPatient } from './helpers/vitalsQueryHelper';
 import { materializeRemoteCareGap } from './helpers/careGapMaterializationHelper';
 import { diagnosticRepository } from './diagnosticRepository';
+import { dispensingRepository } from './dispensingRepository';
 import { consentRepository } from './consentRepository';
 import { supabase } from '../../services/supabaseClient';
 import { logger } from '../../core/logger';
@@ -420,19 +421,38 @@ export const encounterRepository = {
     try {
       const db = await getDatabase();
 
+      // Step 0: Ensure baseline reference datasets (facilities and medicines) are seeded in SQLite
+      try {
+        const facCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
+        if (!facCount || facCount.count < 50) {
+          const { facilityRepository } = await import('./facilityRepository');
+          await facilityRepository.seedDefaultFacilities();
+        }
+        const { medicineRepository } = await import('./medicineRepository');
+        await medicineRepository.seedBaseline();
+      } catch (seedErr) {
+        logger.warn('EncounterRepository', 'Non-blocking reference baseline check notice', { error: String(seedErr) });
+      }
+
       // Step 1: Ensure parent patient exists locally in SQLite WAL
       let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId);
       if (!localPatient) {
-        const { data: remotePat, error: patErr } = await supabase
-          .from('patients')
-          .select('*')
-          .eq('id', patientId)
-          .maybeSingle();
+        try {
+          const { data: remotePat, error: patErr } = await supabase
+            .from('patients')
+            .select('*')
+            .eq('id', patientId)
+            .maybeSingle();
 
-        if (remotePat && !patErr) {
-          await patientRepository.applyRemoteUpdate(remotePat);
-          localPatient = { id: remotePat.id };
-        } else {
+          if (remotePat && !patErr) {
+            await patientRepository.applyRemoteUpdate(remotePat);
+            localPatient = { id: remotePat.id };
+          }
+        } catch (patErr) {
+          logger.warn('EncounterRepository', 'Parent patient hydration error', { patientId, error: String(patErr) });
+        }
+
+        if (!localPatient) {
           logger.warn('EncounterRepository', 'Parent patient not found remotely for clinical sync', {
             table: 'patients',
             operation: 'SELECT',
@@ -447,128 +467,183 @@ export const encounterRepository = {
       }
 
       // Step 2: Fetch and materialize parent encounters
-      const { data: encRows } = await supabase
-        .from('encounters')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: encRows } = await supabase
+          .from('encounters')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (encRows && encRows.length > 0) {
-        for (const enc of encRows) {
-          await this.applyRemoteUpdate(enc);
+        if (encRows && encRows.length > 0) {
+          for (const enc of encRows) {
+            await this.applyRemoteUpdate(enc);
+          }
         }
+      } catch (encErr) {
+        logger.warn('EncounterRepository', 'Could not sync encounters for patient', { patientId, table: 'encounters', error: String(encErr) });
       }
 
       // Step 3: Fetch and materialize dependent vitals
-      const { data: vitalsRows } = await supabase
-        .from('vitals')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: vitalsRows } = await supabase
+          .from('vitals')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (vitalsRows && vitalsRows.length > 0) {
-        for (const v of vitalsRows) {
-          await this.applyRemoteVitals(v);
+        if (vitalsRows && vitalsRows.length > 0) {
+          for (const v of vitalsRows) {
+            await this.applyRemoteVitals(v);
+          }
         }
+      } catch (vitalsErr) {
+        logger.warn('EncounterRepository', 'Could not sync vitals for patient', { patientId, table: 'vitals', error: String(vitalsErr) });
       }
 
       // Step 4: Fetch and materialize symptoms
-      const { data: symRows } = await supabase
-        .from('symptoms')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: symRows } = await supabase
+          .from('symptoms')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (symRows && symRows.length > 0) {
-        for (const s of symRows) {
-          await this.applyRemoteSymptoms(s);
+        if (symRows && symRows.length > 0) {
+          for (const s of symRows) {
+            await this.applyRemoteSymptoms(s);
+          }
         }
+      } catch (symErr) {
+        logger.warn('EncounterRepository', 'Could not sync symptoms for patient', { patientId, table: 'symptoms', error: String(symErr) });
       }
 
       // Step 5: Fetch and materialize risk assessments
-      const { data: riskRows } = await supabase
-        .from('risk_assessments')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: riskRows } = await supabase
+          .from('risk_assessments')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (riskRows && riskRows.length > 0) {
-        for (const r of riskRows) {
-          await this.applyRemoteRiskAssessment(r);
+        if (riskRows && riskRows.length > 0) {
+          for (const r of riskRows) {
+            await this.applyRemoteRiskAssessment(r);
+          }
         }
+      } catch (riskErr) {
+        logger.warn('EncounterRepository', 'Could not sync risk assessments for patient', { patientId, table: 'risk_assessments', error: String(riskErr) });
       }
 
       // Step 6: Fetch and materialize referrals
-      const { data: refRows } = await supabase
-        .from('referrals')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: refRows } = await supabase
+          .from('referrals')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (refRows && refRows.length > 0) {
-        for (const ref of refRows) {
-          await referralRepository.applyRemoteUpdate(ref);
+        if (refRows && refRows.length > 0) {
+          for (const ref of refRows) {
+            await referralRepository.applyRemoteUpdate(ref);
+          }
         }
+      } catch (refErr) {
+        logger.warn('EncounterRepository', 'Could not sync referrals for patient', { patientId, table: 'referrals', error: String(refErr) });
       }
 
       // Step 7: Fetch and materialize prescriptions
-      const { data: rxRows } = await supabase
-        .from('prescriptions')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: rxRows } = await supabase
+          .from('prescriptions')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (rxRows && rxRows.length > 0) {
-        for (const rx of rxRows) {
-          await prescriptionRepository.applyRemoteUpdate(rx);
+        if (rxRows && rxRows.length > 0) {
+          for (const rx of rxRows) {
+            await prescriptionRepository.applyRemoteUpdate(rx);
+          }
         }
+      } catch (rxErr) {
+        logger.warn('EncounterRepository', 'Could not sync prescriptions for patient', { patientId, table: 'prescriptions', error: String(rxErr) });
       }
 
       // Step 8: Fetch and materialize followups
-      const { data: followupRows } = await supabase
-        .from('followups')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: followupRows } = await supabase
+          .from('followups')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (followupRows && followupRows.length > 0) {
-        for (const f of followupRows) {
-          await followupRepository.applyRemoteUpdate(f);
+        if (followupRows && followupRows.length > 0) {
+          for (const f of followupRows) {
+            await followupRepository.applyRemoteUpdate(f);
+          }
         }
+      } catch (fupErr) {
+        logger.warn('EncounterRepository', 'Could not sync followups for patient', { patientId, table: 'followups', error: String(fupErr) });
       }
 
       // Step 9: Fetch and materialize care gaps
-      const { data: careGapRows } = await supabase
-        .from('care_gaps')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: careGapRows } = await supabase
+          .from('care_gaps')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (careGapRows && careGapRows.length > 0) {
-        for (const cg of careGapRows) {
-          await materializeRemoteCareGap(cg);
+        if (careGapRows && careGapRows.length > 0) {
+          for (const cg of careGapRows) {
+            await materializeRemoteCareGap(cg);
+          }
         }
+      } catch (cgErr) {
+        logger.warn('EncounterRepository', 'Could not sync care gaps for patient', { patientId, table: 'care_gaps', error: String(cgErr) });
       }
 
-      // Step 10: Fetch and materialize patient consents
-      const { data: consentRows } = await supabase
-        .from('patient_consents')
-        .select('*')
-        .eq('patient_id', patientId);
+      // Step 10: Fetch and materialize patient consents (if remote table exists)
+      try {
+        const { data: consentRows, error: consentErr } = await supabase
+          .from('patient_consents')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (consentRows && consentRows.length > 0) {
-        for (const c of consentRows) {
-          await consentRepository.applyRemoteUpdate(c);
+        if (!consentErr && consentRows && consentRows.length > 0) {
+          for (const c of consentRows) {
+            await consentRepository.applyRemoteUpdate(c);
+          }
         }
+      } catch (consentErr) {
+        // Non-blocking
       }
 
       // Step 11: Fetch and materialize diagnostic orders
-      const { data: diagRows } = await supabase
-        .from('diagnostic_orders')
-        .select('*')
-        .eq('patient_id', patientId);
+      try {
+        const { data: diagRows } = await supabase
+          .from('diagnostic_orders')
+          .select('*')
+          .eq('patient_id', patientId);
 
-      if (diagRows && diagRows.length > 0) {
-        for (const d of diagRows) {
-          await diagnosticRepository.applyRemoteUpdate(d);
+        if (diagRows && diagRows.length > 0) {
+          for (const d of diagRows) {
+            await diagnosticRepository.applyRemoteUpdate(d);
+          }
         }
+      } catch (diagErr) {
+        logger.warn('EncounterRepository', 'Could not sync diagnostic orders for patient', { patientId, table: 'diagnostic_orders', error: String(diagErr) });
+      }
+
+      // Step 12: Fetch and materialize dispensing records
+      try {
+        const { data: dispRows } = await supabase
+          .from('dispensing_records')
+          .select('*')
+          .eq('patient_id', patientId);
+
+        if (dispRows && dispRows.length > 0) {
+          for (const dr of dispRows) {
+            await dispensingRepository.applyRemoteUpdate(dr);
+          }
+        }
+      } catch (dispErr) {
+        logger.warn('EncounterRepository', 'Could not sync dispensing records for patient', { patientId, table: 'dispensing_records', error: String(dispErr) });
       }
     } catch (err) {
-      logger.warn('EncounterRepository', 'Could not sync remote clinical data for patient', {
+      logger.warn('EncounterRepository', 'Could not complete clinical sync cycle for patient', {
         patientId,
-        table: 'clinical_graph',
         operation: 'HYDRATE',
         error: String(err),
       });
@@ -755,15 +830,42 @@ export const encounterRepository = {
       }
 
       const attachedDoc = docByRx.get(rx.id);
+      const fulfillment = await dispensingRepository.getPrescriptionFulfillment(rx.id).catch(() => null);
+
+      let statusBadgeLabel = 'To Collect';
+      let statusVariant: 'success' | 'info' | 'warning' | 'error' = 'warning';
+      let fulfillmentSummary = ' · Awaiting pharmacy collection';
+
+      if (fulfillment) {
+        if (fulfillment.overallStatus === 'DISPENSED') {
+          statusBadgeLabel = 'Dispensed';
+          statusVariant = 'success';
+          fulfillmentSummary = ' · All medicines dispensed at pharmacy';
+        } else if (fulfillment.overallStatus === 'PARTIALLY_DISPENSED') {
+          statusBadgeLabel = 'Partially Given';
+          statusVariant = 'info';
+          fulfillmentSummary = ' · Partially dispensed at pharmacy';
+        } else {
+          statusBadgeLabel = 'To Collect';
+          statusVariant = 'warning';
+          fulfillmentSummary = ' · Awaiting pharmacy collection';
+        }
+      }
+
+      if (attachedDoc) {
+        statusBadgeLabel = `${statusBadgeLabel} + Photo`;
+      }
 
       events.push({
         id: rx.id,
         type: 'prescription',
         date: rx.created_at,
         title: 'Digital Prescription Issued',
-        summary: `${itemCount} medication(s) prescribed.${rx.notes ? ' Advice: ' + rx.notes : ''}${attachedDoc ? ' · 📎 Supporting document attached' : ''}`,
-        details: attachedDoc ? { documentId: attachedDoc.id, hasDocument: true } : undefined,
-        badge: { label: attachedDoc ? 'Rx + Photo' : 'Active Rx', variant: 'success' },
+        summary: `${itemCount} medication(s) prescribed${fulfillmentSummary}.${rx.notes ? ' Advice: ' + rx.notes : ''}${attachedDoc ? ' · 📎 Supporting document attached' : ''}`,
+        details: attachedDoc
+          ? { documentId: attachedDoc.id, hasDocument: true, fulfillmentStatus: fulfillment?.overallStatus || 'PENDING' }
+          : { fulfillmentStatus: fulfillment?.overallStatus || 'PENDING' },
+        badge: { label: statusBadgeLabel, variant: statusVariant },
       });
     }
 

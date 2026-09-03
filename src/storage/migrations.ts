@@ -735,6 +735,19 @@ export async function runMigrations(): Promise<void> {
     await db.execAsync(
       `DELETE FROM sync_queue WHERE entity_type IN ('account_patients', 'referral_status_history', 'audit_events', 'notifications_reminders', 'facilities', 'profiles');`
     );
+
+    // 8. Ensure essential reference data (Facilities & Medicines) baseline is seeded in SQLite
+    try {
+      const { facilityRepository } = await import('./repositories/facilityRepository');
+      const facCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
+      if (!facCount || facCount.count < 100) {
+        await facilityRepository.seedDefaultFacilities();
+      }
+      const { medicineRepository } = await import('./repositories/medicineRepository');
+      await medicineRepository.seedBaseline();
+    } catch (refSeedErr) {
+      logger.warn('Migrations', 'Reference data baseline seeding notice', { error: String(refSeedErr) });
+    }
   } catch (err) {
     logger.error('Migrations', 'Error executing SQLite migrations', { error: String(err) });
     throw err;

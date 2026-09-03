@@ -36,7 +36,7 @@ import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { CareGapCard } from '../../../components/CareGapCard';
-import { careGapRepository, CareGapsFilterCategory } from '../../../storage';
+import { careGapRepository, patientRepository, CareGapsFilterCategory } from '../../../storage';
 import {
   DetectedCareGap,
   PatientCareGapsSummary,
@@ -138,38 +138,33 @@ export const CareGapsWorklistScreen: React.FC<CareGapsWorklistScreenProps> = ({
     loadCareGaps();
   };
 
-  const handleTakeAction = (gap: DetectedCareGap, summary: PatientCareGapsSummary) => {
-    const mockPatient: Patient = {
-      id: summary.patientId,
-      demographics: {
-        firstName: summary.patientName.split(' ')[0] || 'Patient',
-        lastName: summary.patientName.split(' ').slice(1).join(' ') || '',
-        age: summary.patientAge,
-        gender: summary.patientGender,
-        village: summary.patientVillage,
-      },
-      registeredByAshaId: assignedAshaId || 'asha_local',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+  const handleTakeAction = async (gap: DetectedCareGap, summary: PatientCareGapsSummary) => {
+    let patient = await patientRepository.getById(summary.patientId);
+    if (!patient) {
+      Alert.alert(
+        t('common.error', { defaultValue: 'Error' }),
+        t('careGaps.patientNotFound', { defaultValue: 'Could not locate patient record.' })
+      );
+      return;
+    }
 
     if (gap.recommendedActionType === 'record_followup' || gap.recommendedActionType === 'record_visit') {
       if (onSelectPatientForVisit) {
-        onSelectPatientForVisit(mockPatient);
+        onSelectPatientForVisit(patient);
       } else if (onSelectPatientForJourney) {
-        onSelectPatientForJourney(mockPatient);
+        onSelectPatientForJourney(patient);
       }
     } else if (gap.recommendedActionType === 'open_referral') {
       if (onSelectPatientForReferral) {
-        onSelectPatientForReferral(mockPatient);
+        onSelectPatientForReferral(patient);
       } else if (onSelectPatientForJourney) {
-        onSelectPatientForJourney(mockPatient);
+        onSelectPatientForJourney(patient);
       }
     } else {
       if (onSelectPatientForJourney) {
-        onSelectPatientForJourney(mockPatient);
+        onSelectPatientForJourney(patient);
       } else if (onSelectPatientForVisit) {
-        onSelectPatientForVisit(mockPatient);
+        onSelectPatientForVisit(patient);
       }
     }
   };
@@ -304,28 +299,12 @@ export const CareGapsWorklistScreen: React.FC<CareGapsWorklistScreenProps> = ({
               <Text style={styles.emptyTitle}>
                 {searchQuery
                   ? 'No patients found'
-                  : activeFilter === 'visits'
-                  ? 'No missed visits'
-                  : activeFilter === 'followups'
-                  ? 'No overdue follow-ups'
-                  : activeFilter === 'stalled'
-                  ? 'No stalled referrals'
-                  : activeFilter === 'high'
-                  ? 'No high-priority patients'
-                  : 'No active care gaps'}
+                  : 'No patients currently need follow-up.'}
               </Text>
               <Text style={styles.emptyDesc}>
                 {searchQuery
                   ? 'Try a different name, ID, village, or indication.'
-                  : activeFilter === 'visits'
-                  ? 'All scheduled visits are currently within schedule.'
-                  : activeFilter === 'followups'
-                  ? 'All clinician-requested follow-ups are currently within schedule.'
-                  : activeFilter === 'stalled'
-                  ? 'All active referrals are progressing within expected timeframes.'
-                  : activeFilter === 'high'
-                  ? 'No emergency, urgent, or high-risk care gaps currently require attention.'
-                  : 'All scheduled visits, follow-ups, referrals, and triage actions are currently up to date.'}
+                  : 'New care gaps will appear here when action is required.'}
               </Text>
 
               {/* Contextual Action Button */}

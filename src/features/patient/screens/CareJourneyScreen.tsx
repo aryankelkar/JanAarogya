@@ -182,8 +182,17 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
   // Derived Care Status Summary
   const lastVisitEvent = timelineEvents.find((e) => e.type === 'vitals' || e.type === 'encounter');
   const latestTriageEvent = timelineEvents.find((e) => e.type === 'triage');
-  const activeReferralEvent = timelineEvents.find((e) => e.type === 'referral');
-  const hasActiveGap = patientGaps.length > 0;
+  const activeReferralEvent = timelineEvents.find(
+    (e) =>
+      e.type === 'referral' &&
+      e.badge?.label !== 'Completed' &&
+      e.badge?.label !== 'Cancelled' &&
+      e.badge?.label !== 'Rejected'
+  );
+  const completedReferralEvent = !activeReferralEvent
+    ? timelineEvents.find((e) => e.type === 'referral' && e.badge?.label === 'Completed')
+    : undefined;
+  const hasActiveGap = patientGaps.some((g) => !g.resolvedAt);
 
   const formattedLastVisit = lastVisitEvent
     ? new Date(lastVisitEvent.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -328,10 +337,18 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
                 <Text
                   style={[
                     styles.careStatusTileValue,
-                    activeReferralEvent ? { color: colors.warningText } : { color: colors.textSecondary },
+                    activeReferralEvent
+                      ? { color: colors.warningText }
+                      : completedReferralEvent
+                      ? { color: colors.successText }
+                      : { color: colors.textSecondary },
                   ]}
                 >
-                  {activeReferralEvent ? activeReferralEvent.title.replace('Referral (', '').replace(')', '') : t('careJourney.noActiveReferral', { defaultValue: 'No active referral' })}
+                  {activeReferralEvent
+                    ? activeReferralEvent.title.replace('Referral (', '').replace(')', '')
+                    : completedReferralEvent
+                    ? t('careJourney.referralCompleted', { defaultValue: '✓ Care Completed' })
+                    : t('careJourney.noActiveReferral', { defaultValue: 'No active referral' })}
                 </Text>
               </View>
 

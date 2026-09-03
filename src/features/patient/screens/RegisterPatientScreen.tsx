@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
+  BackHandler,
   Text,
   StyleSheet,
   TouchableOpacity,
@@ -319,6 +320,15 @@ export const RegisterPatientScreen: React.FC<RegisterPatientScreenProps> = ({
       setIsSaving(false);
     }
   };
+
+  useEffect(() => {
+    const onBackPress = () => {
+      handleBackOrCancel();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [currentStep, firstName, lastName, age]);
 
   const handleBackOrCancel = () => {
     if (currentStep === 4) {
@@ -728,7 +738,7 @@ export const RegisterPatientScreen: React.FC<RegisterPatientScreenProps> = ({
                       <AppIcon name="user" size="xs" color={isAbhaMatch ? colors.danger : colors.textSecondary} />
                       <View style={{ flex: 1, marginLeft: spacing.xs }}>
                         <Text style={[styles.duplicateMatchText, isAbhaMatch && { color: colors.danger, fontWeight: '700' }]}>
-                          {match.demographics.firstName} {match.demographics.lastName} ({match.demographics.age}y, {match.demographics.gender}) · ID: {match.patientIdentifier || match.id.slice(0, 8)}
+                          {match.demographics.firstName} {match.demographics.lastName} ({match.demographics.age}y, {match.demographics.gender}) · ID: {match.patientIdentifier || "JA-PAT-PENDING"}
                         </Text>
                         {match.demographics.abhaId ? (
                           <Text style={{ fontSize: 11, color: colors.textSecondary }}>

@@ -82,7 +82,7 @@ export const SecurityPrivacyModal: React.FC<SecurityPrivacyModalProps> = ({
                 <Text style={styles.featureTitle}>Encrypted Cloud Sync</Text>
               </View>
               <Text style={styles.featureBody}>
-                When internet connectivity is available, queued records sync seamlessly over encrypted channels with PostgreSQL Row-Level Security.
+                When internet connectivity is available, queued records sync seamlessly over secure encrypted channels with strict health authority access controls.
               </Text>
             </View>
           </ScrollView>

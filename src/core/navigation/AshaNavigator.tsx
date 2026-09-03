@@ -16,6 +16,8 @@ import { RecordVitalsScreen } from '../../features/patient/screens/RecordVitalsS
 import { CreateReferralScreen } from '../../features/referral/screens/CreateReferralScreen';
 import { CareGapsWorklistScreen } from '../../features/careGaps/screens/CareGapsWorklistScreen';
 import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
+import { FacilityMatchScreen, FacilityMatchScreenParams } from '../../features/facilities/screens/FacilityMatchScreen';
+import { FacilityDetailScreen, FacilityDetailScreenParams } from '../../features/facilities/screens/FacilityDetailScreen';
 import { AppIcon } from '../../components/icons/AppIcon';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { colors, typography } from '../theme';
@@ -27,6 +29,8 @@ export type AshaPatientStackParamList = {
   CareJourneyDetail: { patient: Patient };
   RecordVitalsDetail: { patient: Patient };
   CreateReferralDetail: { patient: Patient };
+  FacilityMatch: FacilityMatchScreenParams;
+  FacilityDetail: FacilityDetailScreenParams;
 };
 
 const Stack = createNativeStackNavigator<AshaPatientStackParamList>();
@@ -80,6 +84,9 @@ function AshaPatientStackNavigator({ navigation }: any) {
           />
         )}
       </Stack.Screen>
+
+      <Stack.Screen name="FacilityMatch" component={FacilityMatchScreen} />
+      <Stack.Screen name="FacilityDetail" component={FacilityDetailScreen} />
     </Stack.Navigator>
   );
 }

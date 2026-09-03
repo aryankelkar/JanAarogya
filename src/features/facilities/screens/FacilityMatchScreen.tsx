@@ -52,6 +52,7 @@ export const FacilityMatchScreen: React.FC = () => {
 
   const {
     careNeedId,
+    patientId,
     patientName,
     originLatitude,
     originLongitude,
@@ -68,14 +69,28 @@ export const FacilityMatchScreen: React.FC = () => {
       await facilityCapabilityRepository.seedInitialCapabilities();
       await facilityCapacityRepository.seedInitialCapacity();
 
-      // Load Care Need
-      const cn = await careNeedRepository.getCareNeedById(careNeedId);
+      // Load Care Need or synthesize general browse care need
+      const fetchedCn = careNeedId ? await careNeedRepository.getCareNeedById(careNeedId) : null;
+      const cn: CareNeed = fetchedCn || {
+        id: 'cn_general_browse',
+        patientId: patientId || 'pat_browse',
+        urgency: 'routine',
+        careLevel: 'SECONDARY',
+        requiredService: 'MEDICINE',
+        requiredSpecialty: 'GENERAL_MEDICINE',
+        inpatientRequired: false,
+        requiredBedType: 'GENERAL_BED',
+        oxygenRequired: false,
+        ventilatorRequired: false,
+        dialysisRequired: false,
+        emergencyRequired: false,
+        diagnosticRequirements: [],
+        notes: 'Hospital bed and capacity directory',
+        createdBy: 'system',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
       setCareNeed(cn);
-
-      if (!cn) {
-        setLoading(false);
-        return;
-      }
 
       // Load facilities, capabilities, capacities
       const [facList, capList, capacityList] = await Promise.all([
@@ -231,13 +246,23 @@ export const FacilityMatchScreen: React.FC = () => {
           >
             <Text style={styles.detailsButtonText}>View details</Text>
           </TouchableOpacity>
-          <AppButton
-            title="Route referral"
-            onPress={() => handleSelectFacility(item)}
-            variant={isRecommended ? 'primary' : 'secondary'}
-            size="sm"
-            style={styles.routeButton}
-          />
+          {careNeedId && careNeedId !== 'cn_general_browse' ? (
+            <AppButton
+              title="Route referral"
+              onPress={() => handleSelectFacility(item)}
+              variant={isRecommended ? 'primary' : 'secondary'}
+              size="sm"
+              style={styles.routeButton}
+            />
+          ) : (
+            <AppButton
+              title="View beds"
+              onPress={() => handleViewDetails(item)}
+              variant={isRecommended ? 'primary' : 'outline'}
+              size="sm"
+              style={styles.routeButton}
+            />
+          )}
         </View>
       </View>
     );
@@ -246,9 +271,9 @@ export const FacilityMatchScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <AppHeader
-        title="Suitable facilities"
-        subtitle={patientName ? `Care need for ${patientName}` : 'Capacity-aware matching'}
-        onBack={() => navigation.goBack()}
+        title={careNeedId && careNeedId !== 'cn_general_browse' ? 'Suitable facilities' : 'Hospital Bed Availability'}
+        subtitle={patientName ? `Care need for ${patientName}` : 'Live bed capacity & facility capabilities'}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
       />
 
       <ScreenContainer scrollable={false} style={styles.screenContent}>

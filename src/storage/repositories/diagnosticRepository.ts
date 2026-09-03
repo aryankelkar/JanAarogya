@@ -465,8 +465,9 @@ export const diagnosticRepository = {
       remoteRecord.test_id || 'test_generic',
       remoteRecord.test_name || 'Laboratory Test',
       remoteRecord.ordered_by || 'staff_remote',
-      remoteRecord.ordering_facility_id || 'fac_karjat_sdh',
-      remoteRecord.destination_facility_id || 'fac_karjat_sdh',
+      // Verify ordering and destination facilities exist in SQLite
+      (await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, remoteRecord.ordering_facility_id || 'fac_karjat_sdh')) ? (remoteRecord.ordering_facility_id || 'fac_karjat_sdh') : null,
+      (await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, remoteRecord.destination_facility_id || 'fac_karjat_sdh')) ? (remoteRecord.destination_facility_id || 'fac_karjat_sdh') : null,
       remoteRecord.status || 'ORDERED',
       remoteRecord.clinical_indication || 'Clinical investigation',
       remoteRecord.urgency || 'routine',

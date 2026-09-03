@@ -13,6 +13,9 @@ import { CareJourneyScreen } from '../../features/patient/screens/CareJourneyScr
 import { ReferralTrackingScreen } from '../../features/referral/screens/ReferralTrackingScreen';
 import { PatientRemindersScreen } from '../../features/patient/screens/PatientRemindersScreen';
 import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { FacilityMatchScreen } from '../../features/facilities/screens/FacilityMatchScreen';
+import { FacilityDetailScreen } from '../../features/facilities/screens/FacilityDetailScreen';
 import { UnlinkedPatientScreen } from '../../features/patient/components/UnlinkedPatientScreen';
 import { FamilyMemberSelector } from '../../features/patient/components/FamilyMemberSelector';
 import { accountPatientRepository, patientRepository } from '../../storage';
@@ -100,6 +103,18 @@ function PatientCareJourneyTab() {
 import { useResponsive } from '../responsive';
 import { DesktopNavbar, NavItem } from '../../components/layout/DesktopNavbar';
 
+
+const FacilityStack = createNativeStackNavigator();
+
+function PatientFacilityStackNavigator() {
+  return (
+    <FacilityStack.Navigator screenOptions={{ headerShown: false }}>
+      <FacilityStack.Screen name="FacilityList" component={FacilityMatchScreen} />
+      <FacilityStack.Screen name="FacilityDetail" component={FacilityDetailScreen} />
+    </FacilityStack.Navigator>
+  );
+}
+
 export const PatientNavigator = () => {
   const { t } = useTranslation();
   const { isMobile } = useResponsive();
@@ -174,6 +189,18 @@ export const PatientNavigator = () => {
           ),
         }}
       />
+      <Tab.Screen
+        name="Facilities"
+        component={PatientFacilityStackNavigator}
+        options={{
+          title: t('navigation.facilities', { defaultValue: 'Hospitals & Beds' }),
+          tabBarLabel: t('navigation.facilities', { defaultValue: 'Hospitals' }),
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name="medical" size="md" color={color} focused={focused} />
+          ),
+        }}
+      />
+
       <Tab.Screen
         name="Referrals"
         component={ReferralTrackingScreen}

@@ -825,6 +825,48 @@ export const referralRepository = {
       }
     }
 
+    // Verify / resolve from_facility_id
+    let fromFacilityId = remoteRecord.from_facility_id ?? null;
+    if (fromFacilityId) {
+      let localFac = await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, fromFacilityId);
+      if (!localFac && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+        try {
+          const { data: remoteFac } = await supabase.from('facilities').select('*').eq('id', fromFacilityId).maybeSingle();
+          if (remoteFac) {
+            const { facilityRepository } = await import('./facilityRepository');
+            await facilityRepository.upsert(remoteFac);
+            localFac = { id: remoteFac.id };
+          }
+        } catch (facErr) {
+          logger.warn('ReferralRepository', `Could not resolve remote facility ${fromFacilityId}`, { error: String(facErr) });
+        }
+      }
+      if (!localFac) {
+        fromFacilityId = null; // Safe fallback since from_facility_id is nullable ON DELETE SET NULL
+      }
+    }
+
+    // Verify / resolve to_facility_id
+    let toFacilityId = remoteRecord.to_facility_id ?? null;
+    if (toFacilityId) {
+      let localFac = await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, toFacilityId);
+      if (!localFac && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+        try {
+          const { data: remoteFac } = await supabase.from('facilities').select('*').eq('id', toFacilityId).maybeSingle();
+          if (remoteFac) {
+            const { facilityRepository } = await import('./facilityRepository');
+            await facilityRepository.upsert(remoteFac);
+            localFac = { id: remoteFac.id };
+          }
+        } catch (facErr) {
+          logger.warn('ReferralRepository', `Could not resolve remote facility ${toFacilityId}`, { error: String(facErr) });
+        }
+      }
+      if (!localFac) {
+        toFacilityId = null; // Safe fallback since to_facility_id is nullable ON DELETE SET NULL
+      }
+    }
+
     if (existing) {
       await db.runAsync(
         `UPDATE referrals
@@ -850,8 +892,8 @@ export const referralRepository = {
         remoteRecord.created_by || 'remote_import',
         remoteRecord.from_facility || '',
         remoteRecord.to_facility || '',
-        remoteRecord.from_facility_id ?? null,
-        remoteRecord.to_facility_id ?? null,
+        fromFacilityId,
+        toFacilityId,
         remoteRecord.urgency || 'routine',
         remoteRecord.reason || '',
         remoteRecord.status || 'Created',

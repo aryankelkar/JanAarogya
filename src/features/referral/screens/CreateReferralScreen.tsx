@@ -12,6 +12,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
+  BackHandler,
   Text,
   StyleSheet,
   TouchableOpacity,
@@ -21,6 +22,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
 import { AppHeader } from '../../../components/layout/AppHeader';
 import { KeyboardAwareFormScreen } from '../../../components/layout/KeyboardAwareFormScreen';
 import { KeyboardAwareActionFooter } from '../../../components/layout/KeyboardAwareActionFooter';
@@ -59,6 +61,7 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
   onCancel,
 }) => {
   const { t } = useTranslation();
+  const navigation = useNavigation<any>();
   const currentUserId = useSessionStore((state) => state.userId) || 'asha_local_user';
   const currentRole = useSessionStore((state) => state.currentRole) || 'asha';
   const sourceFacilityId = useSessionStore((state) => state.facilityId) || 'fac_local_sc';
@@ -199,7 +202,7 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
 
       Alert.alert(
         '✓ Referral Created & Routed',
-        `Destination: ${destinationName}\nPriority: ${urgency.toUpperCase()}\nReferral ID: ${referral.id.slice(0, 8)}\n\n🟢 Saved on device.\n${isOnline ? '✓ Syncing with hospital queue.' : '🟠 Will sync when connection is available.'}`,
+        `Destination: ${destinationName}\nPriority: ${urgency.toUpperCase()}\nReferral ID: ${referral.id.startsWith("ref_") ? "REF-" + referral.id.replace("ref_", "").substring(0, 6).toUpperCase() : "REF-" + referral.id.substring(0, 6).toUpperCase()}\n\n🟢 Saved on device.\n${isOnline ? '✓ Syncing with hospital queue.' : '🟠 Will sync when connection is available.'}`,
         [{ text: 'Done', onPress: onCreated }]
       );
     } catch (err) {
@@ -209,6 +212,15 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
       setIsSaving(false);
     }
   };
+
+  useEffect(() => {
+    const onBackPress = () => {
+      handleBackOrCancel();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [selectedFacility, urgency, clinicalNotes, selectedReasons]);
 
   const handleBackOrCancel = () => {
     const isDirty = selectedReasons.length > 0 || clinicalNotes.trim().length > 0;
@@ -276,7 +288,7 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
                 {patient.demographics.age} yrs · {patient.demographics.gender} · {patientLocation}
               </Text>
               <Text style={styles.patientIdText}>
-                ID: {patient.patientIdentifier || patient.id.slice(0, 10)}
+                ID: {patient.patientIdentifier || "JA-PAT-PENDING"}
               </Text>
             </View>
           </View>
@@ -289,6 +301,24 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
                 <Text style={styles.sectionTitle}>1. Destination Healthcare Facility</Text>
                 <Text style={styles.sectionSub}>Recommended tiered hospital based on patient catchment</Text>
               </View>
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primarySubtle, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.primary }}
+                onPress={() => {
+                  navigation.navigate('FacilityMatch', {
+                    careNeedId: 'care_need_urgent',
+                    patientId: patient.id,
+                    patientName: `${patient.demographics.firstName} ${patient.demographics.lastName}`,
+                    onSelectFacility: (facId: string, facName: string) => {
+                      const found = availableFacilities.find((f) => f.id === facId);
+                      if (found) setSelectedFacility(found);
+                      else setSelectedFacility({ id: facId, name: facName, type: 'SUB_DISTRICT_HOSPITAL', district: patient.demographics.district, taluka: patient.demographics.taluka } as any);
+                    },
+                  });
+                }}
+              >
+                <AppIcon name="medical" size="xs" color={colors.primary} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary, marginLeft: 4 }}>Check Beds</Text>
+              </TouchableOpacity>
             </View>
 
             {/* Selected Facility Card */}

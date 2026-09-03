@@ -17,6 +17,7 @@ export type RootStackParamList = {
 export type PatientTabParamList = {
   CareJourney: undefined;
   Referrals: undefined;
+  Facilities: undefined;
   Reminders: undefined;
   Profile: undefined;
 };

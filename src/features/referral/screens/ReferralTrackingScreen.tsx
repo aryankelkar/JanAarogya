@@ -6,7 +6,7 @@
  * Aligned with Architecture.md §10, PRD.md §10, and Doctor Referral 4.0 Specs.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -124,23 +124,41 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
     }
   }, [currentRole, effectivePatientId, facilityId]);
 
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isFetchingRef = useRef<boolean>(false);
+
+  const triggerDebouncedLoad = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      if (!isFetchingRef.current) {
+        isFetchingRef.current = true;
+        loadReferrals().finally(() => {
+          isFetchingRef.current = false;
+        });
+      }
+    }, 250);
+  }, [loadReferrals]);
+
   useEffect(() => {
     loadReferrals();
 
     const unsubReferrals = referralRepository.subscribe(() => {
-      logger.info('ReferralTrackingScreen', 'Referral change event received, refreshing list');
-      loadReferrals();
+      logger.info('ReferralTrackingScreen', 'Referral change event received, coalescing refresh');
+      triggerDebouncedLoad();
     });
 
     const unsubPatients = patientRepository.subscribe(() => {
-      loadReferrals();
+      triggerDebouncedLoad();
     });
 
     return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       unsubReferrals();
       unsubPatients();
     };
-  }, [loadReferrals]);
+  }, [loadReferrals, triggerDebouncedLoad]);
 
   const onRefresh = () => {
     setIsRefreshing(true);
