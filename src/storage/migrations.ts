@@ -141,6 +141,12 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'referrals', 'reason', 'TEXT');
   await ensureColumnExists(db, 'referrals', 'status', "TEXT DEFAULT 'Created'");
   await ensureColumnExists(db, 'referrals', 'status_history', "TEXT DEFAULT '[]'");
+  await ensureColumnExists(db, 'referrals', 'care_need_id', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'accepted_by', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'accepted_at', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'redirected_by', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'redirected_at', 'TEXT');
+  await ensureColumnExists(db, 'referrals', 'redirect_reason', 'TEXT');
   await ensureColumnExists(db, 'referrals', 'version', 'INTEGER DEFAULT 1');
   await ensureColumnExists(db, 'referrals', 'is_deleted', 'INTEGER DEFAULT 0');
   await ensureColumnExists(db, 'referrals', 'created_at', 'TEXT');
@@ -641,6 +647,24 @@ const MIGRATIONS: Migration[] = [
       await ensureAllTableColumnsExist(db);
     },
   },
+  {
+    version: 15,
+    description: 'Add Capacity-Aware Closed-Loop Referral schema (care_needs, facility_capabilities, facility_capacity) and extend referrals table',
+    up: async (db) => {
+      await ensureColumnExists(db, 'referrals', 'care_need_id', 'TEXT');
+      await ensureColumnExists(db, 'referrals', 'accepted_by', 'TEXT');
+      await ensureColumnExists(db, 'referrals', 'accepted_at', 'TEXT');
+      await ensureColumnExists(db, 'referrals', 'redirected_by', 'TEXT');
+      await ensureColumnExists(db, 'referrals', 'redirected_at', 'TEXT');
+      await ensureColumnExists(db, 'referrals', 'redirect_reason', 'TEXT');
+      await ensureAllTableColumnsExist(db);
+      try {
+        await db.execAsync('CREATE INDEX IF NOT EXISTS idx_referrals_care_need ON referrals(care_need_id);');
+      } catch (e) {
+        logger.warn('Migrations', 'Notice creating idx_referrals_care_need index in v15', { error: String(e) });
+      }
+    },
+  },
 ];
 
 /**
@@ -650,7 +674,11 @@ export async function runMigrations(): Promise<void> {
   try {
     const db = await getDatabase();
 
-    // 1. Ensure master schema and tables exist
+    // 1. Proactively ensure all columns exist across any pre-existing SQLite tables
+    // BEFORE running SCHEMA_SQL to ensure table upgrades are in place
+    await ensureAllTableColumnsExist(db);
+
+    // 2. Ensure master schema and tables exist
     await db.execAsync(SCHEMA_SQL);
     await ensureAllTableColumnsExist(db);
 
@@ -696,7 +724,14 @@ export async function runMigrations(): Promise<void> {
     // 5. Proactively ensure all columns exist across any pre-existing SQLite tables
     await ensureAllTableColumnsExist(db);
 
-    // 6. Clean up stale local-only entity types from outbound sync queue (preserves local data)
+    // 6. Ensure idx_referrals_care_need index exists safely
+    try {
+      await db.execAsync('CREATE INDEX IF NOT EXISTS idx_referrals_care_need ON referrals(care_need_id);');
+    } catch (idxErr) {
+      logger.warn('Migrations', 'Could not create idx_referrals_care_need index', { error: String(idxErr) });
+    }
+
+    // 7. Clean up stale local-only entity types from outbound sync queue (preserves local data)
     await db.execAsync(
       `DELETE FROM sync_queue WHERE entity_type IN ('account_patients', 'referral_status_history', 'audit_events', 'notifications_reminders', 'facilities', 'profiles');`
     );

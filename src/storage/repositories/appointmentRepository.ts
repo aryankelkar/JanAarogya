@@ -490,4 +490,65 @@ export const appointmentRepository = {
     );
     return row ? mapRowToAppointment(row) : null;
   },
+
+  /**
+   * Apply incoming appointment from Supabase inbound pull.
+   * Performs parent validation, foreign key resolution, version checking, and idempotent SQLite upsert.
+   */
+  async applyRemoteUpdate(remoteRecord: any): Promise<void> {
+    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    // Verify parent patient exists in SQLite
+    const pat = await db.getFirstAsync<{ id: string }>('SELECT id FROM patients WHERE id = ?;', remoteRecord.patient_id);
+    if (!pat) return;
+
+    // Verify facility exists or fallback
+    const facId = remoteRecord.facility_id || 'fac_karjat_sdh';
+
+    // Verify parent encounter if present
+    let encounterId = remoteRecord.encounter_id || null;
+    if (encounterId) {
+      const enc = await db.getFirstAsync<{ id: string }>('SELECT id FROM encounters WHERE id = ?;', encounterId);
+      if (!enc) encounterId = null;
+    }
+
+    // Verify parent referral if present
+    let referralId = remoteRecord.referral_id || null;
+    if (referralId) {
+      const ref = await db.getFirstAsync<{ id: string }>('SELECT id FROM referrals WHERE id = ?;', referralId);
+      if (!ref) referralId = null;
+    }
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO appointments (
+        id, patient_id, facility_id, doctor_id, encounter_id, referral_id,
+        department, appointment_type, status, scheduled_at, checked_in_at,
+        called_at, consultation_started_at, completed_at, notes,
+        queue_number, estimated_wait_minutes, version, created_at, updated_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      remoteRecord.id,
+      remoteRecord.patient_id,
+      facId,
+      remoteRecord.doctor_id || null,
+      encounterId,
+      referralId,
+      remoteRecord.department || 'General Medicine',
+      remoteRecord.appointment_type || 'ROUTINE',
+      remoteRecord.status || 'SCHEDULED',
+      remoteRecord.scheduled_at || now,
+      remoteRecord.checked_in_at || null,
+      remoteRecord.called_at || null,
+      remoteRecord.consultation_started_at || null,
+      remoteRecord.completed_at || null,
+      remoteRecord.notes || null,
+      remoteRecord.queue_number || null,
+      remoteRecord.estimated_wait_minutes || null,
+      remoteRecord.version || 1,
+      remoteRecord.created_at || now,
+      remoteRecord.updated_at || now,
+      now
+    );
+  },
 };

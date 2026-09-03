@@ -288,6 +288,12 @@ CREATE TABLE IF NOT EXISTS referrals (
   reason TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'Created',
   status_history TEXT NOT NULL DEFAULT '[]',
+  care_need_id TEXT,
+  accepted_by TEXT,
+  accepted_at TEXT,
+  redirected_by TEXT,
+  redirected_at TEXT,
+  redirect_reason TEXT,
   version INTEGER NOT NULL DEFAULT 1,
   is_deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -730,5 +736,92 @@ CREATE INDEX IF NOT EXISTS idx_appointments_sched ON appointments(scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_care_obligations_pat ON care_obligations(patient_id);
 CREATE INDEX IF NOT EXISTS idx_care_obligations_urgency ON care_obligations(clinical_urgency, priority);
 CREATE INDEX IF NOT EXISTS idx_referral_comm_ref ON referral_communications(referral_id);
+
+-- Capacity-Aware Closed-Loop Referral & Facility Navigation Tables
+CREATE TABLE IF NOT EXISTS facility_capabilities (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL,
+  capability_type TEXT NOT NULL,
+  capability_code TEXT NOT NULL,
+  available INTEGER NOT NULL DEFAULT 1,
+  source_url TEXT,
+  source_date TEXT,
+  verified_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+  UNIQUE(facility_id, capability_code)
+);
+
+CREATE TABLE IF NOT EXISTS facility_capacity (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL,
+  capacity_type TEXT NOT NULL,
+  total INTEGER NOT NULL DEFAULT 0,
+  occupied INTEGER NOT NULL DEFAULT 0,
+  reserved INTEGER NOT NULL DEFAULT 0,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  reported_available INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'UNKNOWN',
+  receiving_status TEXT NOT NULL DEFAULT 'UNKNOWN',
+  reported_at TEXT NOT NULL,
+  reported_by TEXT,
+  source TEXT NOT NULL DEFAULT 'facility_staff',
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+  UNIQUE(facility_id, capacity_type)
+);
+
+CREATE TABLE IF NOT EXISTS facility_capacity_updates (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL,
+  capacity_type TEXT NOT NULL,
+  previous_value INTEGER NOT NULL,
+  new_value INTEGER NOT NULL,
+  reported_by TEXT NOT NULL,
+  reported_at TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS care_needs (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL,
+  encounter_id TEXT,
+  referral_id TEXT,
+  urgency TEXT NOT NULL DEFAULT 'routine',
+  care_level TEXT NOT NULL DEFAULT 'SECONDARY',
+  required_service TEXT NOT NULL,
+  required_specialty TEXT NOT NULL,
+  inpatient_required INTEGER NOT NULL DEFAULT 0,
+  required_bed_type TEXT NOT NULL DEFAULT 'NONE',
+  oxygen_required INTEGER NOT NULL DEFAULT 0,
+  ventilator_required INTEGER NOT NULL DEFAULT 0,
+  dialysis_required INTEGER NOT NULL DEFAULT 0,
+  emergency_required INTEGER NOT NULL DEFAULT 0,
+  diagnostic_requirements TEXT DEFAULT '[]',
+  notes TEXT,
+  created_by TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+  FOREIGN KEY (encounter_id) REFERENCES encounters(id) ON DELETE SET NULL,
+  FOREIGN KEY (referral_id) REFERENCES referrals(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_facility_cap_facility ON facility_capabilities(facility_id);
+CREATE INDEX IF NOT EXISTS idx_facility_cap_code ON facility_capabilities(capability_code);
+CREATE INDEX IF NOT EXISTS idx_facility_capacity_fac ON facility_capacity(facility_id);
+CREATE INDEX IF NOT EXISTS idx_facility_capacity_type ON facility_capacity(capacity_type);
+CREATE INDEX IF NOT EXISTS idx_facility_capacity_rep ON facility_capacity(reported_at);
+CREATE INDEX IF NOT EXISTS idx_care_needs_patient ON care_needs(patient_id);
+CREATE INDEX IF NOT EXISTS idx_care_needs_encounter ON care_needs(encounter_id);
+CREATE INDEX IF NOT EXISTS idx_care_needs_urgency ON care_needs(urgency);
+
 `;
 

@@ -32,7 +32,13 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-localization",
-      "expo-asset"
-    ]
+      "expo-asset",
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "58eef3d1-3da1-4682-902d-b16deb8ab9f5"
+      }
+    }
   }
 }

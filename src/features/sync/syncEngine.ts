@@ -30,6 +30,10 @@ import { consentRepository } from '../../storage/repositories/consentRepository'
 import { profileRepository } from '../../storage/repositories/profileRepository';
 import { medicineRepository } from '../../storage/repositories/medicineRepository';
 import { dispensingRepository } from '../../storage/repositories/dispensingRepository';
+import { appointmentRepository } from '../../storage/repositories/appointmentRepository';
+import { careNeedRepository } from '../../storage/repositories/careNeedRepository';
+import { facilityCapabilityRepository } from '../../storage/repositories/facilityCapabilityRepository';
+import { facilityCapacityRepository } from '../../storage/repositories/facilityCapacityRepository';
 import { useSessionStore } from '../../core/sessionStore';
 import { logger } from '../../core/logger';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -70,7 +74,10 @@ const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
   patients: 10,
   facility_medicines: 15,
   encounters: 20,
+  facility_capabilities: 12,
+  facility_capacity: 14,
   appointments: 22,
+  care_needs: 28,
   patient_consents: 25,
   vitals: 30,
   symptoms: 30,
@@ -103,6 +110,12 @@ export const REFERRAL_REMOTE_COLUMNS = [
   'reason',
   'status',
   'status_history',
+  'care_need_id',
+  'accepted_by',
+  'accepted_at',
+  'redirected_by',
+  'redirected_at',
+  'redirect_reason',
   'version',
   'created_at',
   'updated_at',
@@ -128,6 +141,12 @@ const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
   followups: ['id', 'patient_id', 'due_date', 'referral_id', 'status', 'instructions', 'created_at', 'updated_at'],
   care_gaps: ['id', 'patient_id', 'type', 'description', 'detected_at', 'resolved_at'],
   consultation_messages: ['id', 'patient_id', 'sender_id', 'sender_role', 'content', 'created_at'],
+  care_needs: ['id', 'patient_id', 'encounter_id', 'referral_id', 'urgency', 'care_level', 'required_service', 'required_specialty', 'inpatient_required', 'required_bed_type', 'oxygen_required', 'ventilator_required', 'dialysis_required', 'emergency_required', 'diagnostic_requirements', 'notes', 'created_by', 'version', 'created_at', 'updated_at'],
+  facility_capabilities: ['id', 'facility_id', 'capability_type', 'capability_code', 'available', 'source_url', 'source_date', 'verified_at', 'version', 'created_at', 'updated_at'],
+  facility_capacity: ['id', 'facility_id', 'capacity_type', 'total', 'occupied', 'reserved', 'blocked', 'reported_available', 'status', 'receiving_status', 'reported_at', 'reported_by', 'source', 'version', 'created_at', 'updated_at'],
+
+  appointments: ['id', 'patient_id', 'facility_id', 'doctor_id', 'encounter_id', 'referral_id', 'department', 'appointment_type', 'status', 'scheduled_at', 'checked_in_at', 'called_at', 'consultation_started_at', 'completed_at', 'notes', 'queue_number', 'estimated_wait_minutes', 'version', 'created_at', 'updated_at'],
+
 };
 
 /**
@@ -497,6 +516,10 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
   }
 
   return sanitized;
+}
+
+export function serializeAppointmentForSync(payload: Record<string, any>): Record<string, any> {
+  return sanitizeRemotePayload('appointments', payload);
 }
 
 export const syncEngine = {
@@ -1395,6 +1418,10 @@ export const syncEngine = {
       'medicine_stock_transactions',
       'referrals',
       'diagnostic_orders',
+      'appointments',
+      'care_needs',
+      'facility_capabilities',
+      'facility_capacity',
       'followups',
       'care_gaps',
       'patient_consents',
@@ -1457,6 +1484,10 @@ export const syncEngine = {
             else if (table === 'prescriptions') await prescriptionRepository.applyRemoteUpdate(row);
             else if (table === 'referrals') await referralRepository.applyRemoteUpdate(row);
             else if (table === 'diagnostic_orders') await diagnosticRepository.applyRemoteUpdate(row);
+            else if (table === 'appointments') await appointmentRepository.applyRemoteUpdate(row);
+            else if (table === 'care_needs') await careNeedRepository.applyRemoteUpdate(row);
+            else if (table === 'facility_capabilities') await facilityCapabilityRepository.applyRemoteUpdate(row);
+            else if (table === 'facility_capacity') await facilityCapacityRepository.applyRemoteUpdate(row);
             else if (table === 'followups') await followupRepository.applyRemoteUpdate(row);
             else if (table === 'care_gaps') await careGapRepository.applyRemoteUpdate(row);
             else if (table === 'patient_consents') await consentRepository.applyRemoteUpdate(row);

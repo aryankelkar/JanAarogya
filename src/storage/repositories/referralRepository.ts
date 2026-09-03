@@ -22,6 +22,11 @@ interface ReferralRow {
   encounter_id: string | null;
   created_by: string;
   accepted_by?: string | null;
+  accepted_at?: string | null;
+  care_need_id?: string | null;
+  redirected_by?: string | null;
+  redirected_at?: string | null;
+  redirect_reason?: string | null;
   from_facility: string;
   to_facility: string;
   from_facility_id: string | null;
@@ -70,6 +75,11 @@ function mapRowToReferral(row: ReferralRow): Referral {
     encounterId: row.encounter_id ?? undefined,
     createdBy: row.created_by,
     acceptedBy: row.accepted_by ?? undefined,
+    acceptedAt: row.accepted_at ?? undefined,
+    careNeedId: row.care_need_id ?? undefined,
+    redirectedBy: row.redirected_by ?? undefined,
+    redirectedAt: row.redirected_at ?? undefined,
+    redirectReason: row.redirect_reason ?? undefined,
     fromFacility: row.from_facility,
     toFacility: row.to_facility,
     fromFacilityId: row.from_facility_id ?? undefined,
@@ -1117,5 +1127,103 @@ export const referralRepository = {
 
     const rows = await db.getAllAsync<ReferralRow>(sql, ...queryParams);
     return rows.map(mapRowToReferral);
+  },
+
+  /**
+   * Redirect a referral to an alternative facility.
+   * Preserves original referral ID, patient ID, and originating ASHA (created_by).
+   * Records redirect actor and clinical reason in audit history.
+   */
+  async redirectReferral(params: {
+    id: string;
+    newDestinationFacilityId: string;
+    newDestinationFacilityName: string;
+    redirectedBy: string;
+    redirectReason: string;
+    careNeedId?: string;
+  }): Promise<{ success: boolean; referral?: Referral; error?: string }> {
+    const existing = await this.getById(params.id);
+    if (!existing) return { success: false, error: `Referral ${params.id} not found.` };
+
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+    const newVersion = (existing.version || 1) + 1;
+
+    const historyEntry: ReferralStatusEntry = {
+      status: 'Routed',
+      previousStatus: existing.status,
+      changedBy: params.redirectedBy,
+      role: 'doctor',
+      facilityId: params.newDestinationFacilityId,
+      timestamp: now,
+      notes: `Referral redirected to ${params.newDestinationFacilityName}. Reason: ${params.redirectReason}`,
+    };
+
+    const updatedHistory = [...existing.statusHistory, historyEntry];
+    const updatedHistoryJson = JSON.stringify(updatedHistory);
+    const finalCareNeedId = params.careNeedId || existing.careNeedId || null;
+
+    await withTransaction(async () => {
+      await db.runAsync(
+        `UPDATE referrals SET
+          to_facility = ?,
+          to_facility_id = ?,
+          status = 'Routed',
+          status_history = ?,
+          redirected_by = ?,
+          redirected_at = ?,
+          redirect_reason = ?,
+          care_need_id = COALESCE(?, care_need_id),
+          version = ?,
+          updated_at = ?
+        WHERE id = ?;`,
+        params.newDestinationFacilityName,
+        params.newDestinationFacilityId,
+        updatedHistoryJson,
+        params.redirectedBy,
+        now,
+        params.redirectReason,
+        finalCareNeedId,
+        newVersion,
+        now,
+        params.id
+      );
+
+      await auditEventRepository.logEvent({
+        eventType: 'REFERRAL_REDIRECTED',
+        entityType: 'referrals',
+        entityId: params.id,
+        actorId: params.redirectedBy,
+        actorRole: 'doctor',
+        facilityId: params.newDestinationFacilityId,
+        metadata: {
+          previousDestination: existing.toFacility,
+          newDestination: params.newDestinationFacilityName,
+          reason: params.redirectReason,
+        },
+      });
+
+      await syncQueueRepository.enqueue({
+        entityType: 'referrals',
+        entityId: params.id,
+        operation: 'update',
+        payload: {
+          id: params.id,
+          to_facility: params.newDestinationFacilityName,
+          to_facility_id: params.newDestinationFacilityId,
+          status: 'Routed',
+          status_history: updatedHistory,
+          redirected_by: params.redirectedBy,
+          redirected_at: now,
+          redirect_reason: params.redirectReason,
+          care_need_id: finalCareNeedId,
+          version: newVersion,
+          updated_at: now,
+        },
+      });
+    });
+
+    const updated = await this.getById(params.id);
+    return { success: true, referral: updated || undefined };
   },
 };

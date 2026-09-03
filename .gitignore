@@ -22,3 +22,7 @@ web-build/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Native directories for Expo Prebuild / CNG
+/android
+/ios

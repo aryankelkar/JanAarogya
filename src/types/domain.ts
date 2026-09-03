@@ -421,6 +421,11 @@ export interface Referral {
   encounterId?: string;
   createdBy: string;
   acceptedBy?: string;
+  acceptedAt?: string;
+  careNeedId?: string;
+  redirectedBy?: string;
+  redirectedAt?: string;
+  redirectReason?: string;
   fromFacility: string;
   toFacility: string;
   fromFacilityId?: string;
@@ -876,4 +881,122 @@ export interface ReferralCommunication {
   eventType: ReferralCommunicationEventType;
   notes?: string;
   createdAt: string;
+}
+
+// =============================================================================
+// CAPACITY-AWARE REFERRAL & FACILITY NAVIGATION DOMAIN TYPES
+// =============================================================================
+
+export type CapabilityType =
+  | 'SERVICE'
+  | 'RESOURCE'
+  | 'DIAGNOSTIC'
+  | 'SPECIALTY'
+  | 'BED_TYPE'
+  | 'EMERGENCY';
+
+export interface FacilityCapability {
+  id: string;
+  facilityId: string;
+  capabilityType: CapabilityType;
+  capabilityCode: string;
+  available: boolean;
+  sourceUrl?: string | null;
+  sourceDate?: string | null;
+  verifiedAt?: string | null;
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type CapacityType =
+  | 'GENERAL_BED'
+  | 'ICU_BED'
+  | 'EMERGENCY_CAPACITY'
+  | 'OXYGEN_BED';
+
+export type CapacityStatus = 'AVAILABLE' | 'LIMITED' | 'FULL' | 'UNKNOWN';
+
+export type ReceivingStatus = 'ACCEPTING' | 'LIMITED' | 'NOT_ACCEPTING' | 'UNKNOWN';
+
+export interface FacilityCapacity {
+  id: string;
+  facilityId: string;
+  capacityType: CapacityType;
+  total: number;
+  occupied: number;
+  reserved: number;
+  blocked: number;
+  reportedAvailable: number;
+  status: CapacityStatus;
+  receivingStatus: ReceivingStatus;
+  reportedAt: string;
+  reportedBy?: string | null;
+  source?: string;
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface FacilityCapacityUpdate {
+  id: string;
+  facilityId: string;
+  capacityType: CapacityType;
+  previousValue: number;
+  newValue: number;
+  reportedBy: string;
+  reportedAt: string;
+  source: string;
+  createdAt: string;
+}
+
+export type CareLevel = 'PRIMARY' | 'SECONDARY' | 'TERTIARY';
+
+export type BedType = 'GENERAL_BED' | 'ICU_BED' | 'OXYGEN_BED' | 'NONE';
+
+export interface CareNeed {
+  id: string;
+  patientId: string;
+  encounterId?: string | null;
+  referralId?: string | null;
+  urgency: 'routine' | 'urgent' | 'emergency';
+  careLevel: CareLevel;
+  requiredService: string;
+  requiredSpecialty: string;
+  inpatientRequired: boolean;
+  requiredBedType: BedType;
+  oxygenRequired: boolean;
+  ventilatorRequired: boolean;
+  dialysisRequired: boolean;
+  emergencyRequired: boolean;
+  diagnosticRequirements: string[];
+  notes?: string | null;
+  createdBy: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FreshnessCategory = 'FRESH' | 'AGING' | 'STALE' | 'UNKNOWN';
+
+export interface FacilityMatchCandidate {
+  facility: Facility;
+  rank: number;
+  suitability: 'EXACT_MATCH' | 'SUITABLE' | 'PARTIAL' | 'UNSUITABLE';
+  capabilityMatches: {
+    serviceMatch: boolean;
+    specialtyMatch: boolean;
+    resourcesMatch: boolean;
+    bedMatch: boolean;
+    emergencyMatch: boolean;
+  };
+  capacityStatus: CapacityStatus;
+  reportedAvailable?: number;
+  receivingStatus: ReceivingStatus;
+  freshness: FreshnessCategory;
+  freshnessLabel: string;
+  distanceKm?: number | null;
+  positiveReasons: string[];
+  warnings: string[];
+  recommended: boolean;
 }
