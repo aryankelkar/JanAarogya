@@ -211,11 +211,18 @@ export const referralStateMachine = {
       if (status === 'Follow-up') {
         return [
           {
+            type: 'START_CONSULTATION',
+            label: 'Start Follow-up Consultation',
+            targetStatus: 'In Consultation',
+            isPrimary: true,
+            variant: 'primary',
+          },
+          {
             type: 'COMPLETE_CARE',
             label: 'Mark Care Completed',
             targetStatus: 'Completed',
-            isPrimary: true,
-            variant: 'primary',
+            isPrimary: false,
+            variant: 'outline',
           },
         ];
       }

@@ -3,7 +3,7 @@
  * Aligned with Architecture.md §4, Decisions.md, and production normalized schema.
  */
 
-export type UserRole = 'patient' | 'asha' | 'doctor' | 'admin';
+export type UserRole = 'patient' | 'asha' | 'doctor' | 'admin' | 'chemist';
 
 export type LanguageCode = 'en' | 'hi' | 'mr';
 
@@ -288,6 +288,17 @@ export interface Encounter {
   updatedAt: string;
 }
 
+export interface DraftAttachedDocument {
+  localPath: string;
+  mimeType: string;
+  fileSize: number;
+  checksum: string;
+  width?: number;
+  height?: number;
+  base64Thumbnail?: string;
+  remoteStorageKey?: string;
+}
+
 export interface ConsultationDraft {
   referralId: string;
   patientId: string;
@@ -302,6 +313,7 @@ export interface ConsultationDraft {
   followUpNotes: string;
   activeStep: number;
   lastSavedAt: string;
+  attachedDocument?: DraftAttachedDocument | null;
 }
 
 export type RiskCategory = 'low' | 'moderate' | 'high' | 'emergency';
@@ -515,12 +527,15 @@ export interface FacilityMedicine {
   id: string;
   facilityId: string;
   medicineId: string;
+  quantityOnHand?: number;
+  reorderLevel?: number;
   availableQuantity?: number | null;
   availabilityStatus: MedicineAvailabilityStatus;
   minimumStockLevel?: number | null;
   lastUpdatedAt: string;
   source: 'pharmacy_portal' | 'asha_reported' | 'district_sync';
   isActive: boolean;
+  version?: number;
   medicine?: Medicine;
   facilityName?: string;
   facilityType?: string;
@@ -541,6 +556,90 @@ export interface MedicineAvailabilitySearchResult {
   freshnessText: string;
   isStale: boolean;
   distanceKm?: number;
+}
+
+// ============================================================================
+// PHARMACY DISPENSING & STOCK LEDGER DOMAIN TYPES
+// ============================================================================
+
+export type DispensingStatus =
+  | 'PENDING'
+  | 'PARTIALLY_DISPENSED'
+  | 'DISPENSED'
+  | 'UNAVAILABLE'
+  | 'CANCELLED';
+
+export type StockTransactionType =
+  | 'RECEIPT'
+  | 'DISPENSE'
+  | 'RETURN'
+  | 'ADJUSTMENT'
+  | 'EXPIRED'
+  | 'DAMAGED'
+  | 'TRANSFER_IN'
+  | 'TRANSFER_OUT';
+
+export interface MedicineStockTransaction {
+  id: string;
+  facilityId: string;
+  medicineId: string;
+  transactionType: StockTransactionType;
+  quantity: number;
+  quantityBefore: number;
+  quantityAfter: number;
+  referenceId?: string;
+  actorId: string;
+  actorRole: UserRole | string;
+  deviceId?: string;
+  idempotencyKey?: string;
+  notes?: string;
+  version?: number;
+  createdAt: string;
+  medicine?: Medicine;
+  facilityName?: string;
+}
+
+export interface DispensingRecord {
+  id: string;
+  prescriptionId: string;
+  itemIndex: number;
+  patientId: string;
+  facilityId: string;
+  medicineId: string;
+  quantityPrescribed: number;
+  quantityDispensed: number;
+  quantityRemaining: number;
+  status: DispensingStatus;
+  dispensedById: string;
+  dispensedByName?: string;
+  idempotencyKey?: string;
+  notes?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  syncedAt?: string;
+  medicine?: Medicine;
+}
+
+export interface PharmacyFulfillment {
+  prescriptionId: string;
+  patientId: string;
+  facilityId?: string;
+  items: {
+    itemIndex: number;
+    medicineName: string;
+    dosage: string;
+    frequency: string;
+    durationDays: number;
+    instructions?: string;
+    quantityPrescribed: number;
+    quantityDispensed: number;
+    quantityRemaining: number;
+    status: DispensingStatus;
+    lastDispensedAt?: string;
+    dispensedByName?: string;
+  }[];
+  overallStatus: DispensingStatus;
 }
 
 // ============================================================================

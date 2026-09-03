@@ -56,6 +56,7 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
   const assignedBlock = session.assignedBlock || 'Karjat Health Block';
 
   const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [masterReferrals, setMasterReferrals] = useState<Referral[]>([]);
   const [patientsMap, setPatientsMap] = useState<Record<string, Patient>>({});
   const [patientVitalsMap, setPatientVitalsMap] = useState<Record<string, Vitals>>({});
   const [activeFilter, setActiveFilter] = useState<'new' | 'in_progress' | 'urgent' | 'follow_up' | 'all'>('new');
@@ -177,6 +178,7 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
       }
 
       setReferrals(filtered);
+      setMasterReferrals(allMasterReferrals);
       setPatientsMap(map);
       setPatientVitalsMap(vitalsMap);
       setMetrics(canonicalMetrics);
@@ -228,13 +230,13 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
     return `Referred ${diffDays}d ago`;
   };
 
-  // Derive dynamic, data-driven Needs Attention breakdown
+  // Derive dynamic, data-driven Needs Attention breakdown from canonical master dataset
   const needsAttentionBreakdown = useMemo(() => {
     let emergencyCases = 0;
     let urgentCases = 0;
     let overdueCases = 0;
 
-    for (const r of referrals) {
+    for (const r of masterReferrals) {
       if (['Completed', 'Rejected', 'Cancelled'].includes(r.status)) continue;
       if (r.urgency === 'emergency') {
         emergencyCases++;
@@ -262,7 +264,7 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
       overdueCases,
       subtitle,
     };
-  }, [referrals]);
+  }, [masterReferrals]);
 
   // Greeting & Doctor First Name
   const currentHour = new Date().getHours();
@@ -583,12 +585,14 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
             };
 
             return (
-              <View
+              <TouchableOpacity
                 style={[
                   styles.patientCard,
                   isEmergency && styles.patientCardEmergency,
                   isUrgent && styles.patientCardUrgent,
                 ]}
+                activeOpacity={0.85}
+                onPress={() => onSelectReferral && patient && onSelectReferral(item, patient)}
               >
                 {/* Header: Clinical Urgency Badge + Operational Attention / Waiting Time */}
                 <View style={styles.cardHeaderRow}>
@@ -610,17 +614,11 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
                   </Text>
                 </View>
 
-                {/* Patient Identity (Tappable for Quick-View Bottom Sheet) */}
-                <TouchableOpacity
-                  onPress={() => patient && setQuickViewItem({ referral: item, patient })}
-                  activeOpacity={0.8}
-                  style={styles.patientInfoBlock}
-                  accessibilityRole="button"
-                  accessibilityLabel={`View quick details for ${pName}`}
-                >
+                {/* Patient Identity */}
+                <View style={styles.patientInfoBlock}>
                   <Text style={styles.patientNameText}>{pName}</Text>
                   <Text style={styles.patientMetaText}>{pMeta}</Text>
-                </TouchableOpacity>
+                </View>
 
                 {/* Clinical Indication */}
                 <Text style={styles.reasonText} numberOfLines={2}>
@@ -651,20 +649,20 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
                 </View>
 
                 {/* Latest Relevant Vitals (Compact Pills - omitted if none) */}
-                {vitals && (vitals.systolicBp || vitals.spO2 || vitals.heartRate) ? (
+                {vitals && (vitals.systolicBp || (vitals.spO2 !== undefined && vitals.spO2 !== null && String(vitals.spO2).trim() !== '' && !isNaN(Number(vitals.spO2))) || vitals.heartRate) ? (
                   <View style={styles.vitalsRow}>
                     {vitals.systolicBp && vitals.diastolicBp ? (
                       <Text style={styles.vitalItemText}>
-                        BP {vitals.systolicBp}/{vitals.diastolicBp}
+                        BP {vitals.systolicBp}/{vitals.diastolicBp} mmHg
                         {parseInt(String(vitals.systolicBp), 10) >= 140 ? ' ↑' : ''}
                       </Text>
                     ) : null}
                     {vitals.heartRate ? (
-                      <Text style={styles.vitalItemText}>Pulse {vitals.heartRate}</Text>
+                      <Text style={styles.vitalItemText}>Pulse {vitals.heartRate} bpm</Text>
                     ) : null}
-                    {vitals.spO2 ? (
+                    {vitals.spO2 !== undefined && vitals.spO2 !== null && String(vitals.spO2).trim() !== '' && !isNaN(Number(vitals.spO2)) ? (
                       <Text style={styles.vitalItemText}>
-                        SpO₂ {vitals.spO2}%{vitals.spO2 < 95 ? ' ↓' : ''}
+                        SpO₂ {vitals.spO2}%{Number(vitals.spO2) < 95 ? ' ↓' : ''}
                       </Text>
                     ) : null}
                   </View>
@@ -691,7 +689,7 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
                     />
                   )}
                 </View>
-              </View>
+              </TouchableOpacity>
             );
           }}
           contentContainerStyle={styles.listContent}

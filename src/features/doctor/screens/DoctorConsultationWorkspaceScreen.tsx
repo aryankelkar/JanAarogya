@@ -174,6 +174,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
           followUpNotes: overrides?.followUpNotes ?? followUpNotes,
           activeStep: overrides?.activeStep ?? activeStep,
           lastSavedAt: now.toISOString(),
+          attachedDocument: overrides?.attachedDocument !== undefined ? overrides.attachedDocument : attachedDocument,
         };
 
         await consultationDraftRepository.saveDraft(draftPayload);
@@ -182,7 +183,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
         logger.error('DoctorConsultationWorkspaceScreen', 'Draft autosave error', { error: String(err) });
       }
     },
-    [currentReferral.id, patient.id, doctorId, assessment, diagnosis, customDiagnosisInput, treatmentPlan, medications, followUpRequired, followUpInterval, followUpNotes, activeStep]
+    [currentReferral.id, patient.id, doctorId, assessment, diagnosis, customDiagnosisInput, treatmentPlan, medications, attachedDocument, followUpRequired, followUpInterval, followUpNotes, activeStep]
   );
 
   // Apply restored draft
@@ -193,6 +194,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
       setCustomDiagnosisInput(existingDraft.customDiagnosisInput || '');
       setTreatmentPlan(existingDraft.treatmentPlan || '');
       setMedications(existingDraft.medications || []);
+      setAttachedDocument(existingDraft.attachedDocument || null);
       setFollowUpRequired(existingDraft.followUpRequired ?? true);
       setFollowUpInterval(existingDraft.followUpInterval || '1 week');
       setFollowUpNotes(existingDraft.followUpNotes || '');
@@ -429,12 +431,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
     }
   };
 
-  const isConsultingState =
-    currentReferral.status === 'In Consultation' ||
-    currentReferral.status === 'Consultation Completed' ||
-    currentReferral.status === 'Treatment Recorded' ||
-    currentReferral.status === 'Consulted' ||
-    currentReferral.status === 'Treatment';
+  const isConsultingState = true;
 
   const finalDiagnosisDisplay = (diagnosis || customDiagnosisInput).trim();
 
@@ -989,8 +986,14 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                       attachedDocument={attachedDocument}
                       patient={patient}
                       facilityName={assignedFacility}
-                      onDocumentCaptured={(doc) => setAttachedDocument(doc)}
-                      onDocumentRemoved={() => setAttachedDocument(null)}
+                      onDocumentCaptured={(doc) => {
+                        setAttachedDocument(doc);
+                        triggerAutoSave({ attachedDocument: doc });
+                      }}
+                      onDocumentRemoved={() => {
+                        setAttachedDocument(null);
+                        triggerAutoSave({ attachedDocument: null });
+                      }}
                     />
 
                     <View style={styles.stepBtnRow}>

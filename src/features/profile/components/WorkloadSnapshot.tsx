@@ -20,7 +20,7 @@ interface WorkloadSnapshotProps {
   ashaMetrics?: AshaWorkloadMetrics;
   onNavigateToQueue?: () => void;
   onNavigateToCareGaps?: () => void;
-  onNavigateToReferrals?: () => void;
+  onNavigateToReferrals?: (tab?: 'active' | 'follow_up' | 'completed' | 'all') => void;
   onNavigateToPatients?: () => void;
 }
 
@@ -93,14 +93,14 @@ export const WorkloadSnapshot: React.FC<WorkloadSnapshotProps> = ({
             doctorMetrics.followUpsDueCount,
             'calendar',
             false,
-            onNavigateToReferrals
+            () => onNavigateToReferrals?.('follow_up')
           )}
           {renderMetricTile(
             'Completed',
             doctorMetrics.completedTodayCount,
             'check',
             false,
-            onNavigateToReferrals
+            () => onNavigateToReferrals?.('completed')
           )}
         </View>
       ) : role === 'asha' && ashaMetrics ? (

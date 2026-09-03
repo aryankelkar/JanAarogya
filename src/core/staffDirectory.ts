@@ -61,6 +61,18 @@ export const CANONICAL_STAFF_ACCOUNTS: Record<string, StaffAccountDef> = {
     administrativeScope: 'Statewide Health Administration',
     defaultPassword: 'Password@123',
   },
+  chemist: {
+    id: 'usr_chemist_karjat_01',
+    staffIdentifier: 'JA-CHM-000001',
+    email: 'chemist.karjat@janaarogya.gov.in',
+    phone: '9876543213',
+    role: 'chemist',
+    name: 'Ramesh Patil (Pharmacist)',
+    facilityId: 'fac_karjat_sdh',
+    facilityName: 'Karjat Sub-District Hospital',
+    assignedBlock: 'Karjat',
+    defaultPassword: 'Password@123',
+  },
 };
 
 /**
@@ -83,6 +95,7 @@ export function resolveCanonicalStaff(rawIdentifier: string): StaffAccountDef | 
   if (clean === 'asha' || clean === 'asha_1' || clean === 'asha-mh-001') return CANONICAL_STAFF_ACCOUNTS.asha;
   if (clean === 'doctor' || clean === 'doc_1' || clean === 'doc-mh-001') return CANONICAL_STAFF_ACCOUNTS.doctor;
   if (clean === 'admin' || clean === 'admin_1' || clean === 'adm-mh-000001') return CANONICAL_STAFF_ACCOUNTS.admin;
+  if (clean === 'chemist' || clean === 'chemist_1' || clean === 'ja-chm-000001') return CANONICAL_STAFF_ACCOUNTS.chemist;
 
   return null;
 }

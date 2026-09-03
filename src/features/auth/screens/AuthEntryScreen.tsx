@@ -27,6 +27,7 @@ interface AuthEntryScreenProps {
   onSelectPatient: () => void;
   onSelectAsha: () => void;
   onSelectDoctor: () => void;
+  onSelectChemist: () => void;
   onSelectAdmin: () => void;
 }
 
@@ -34,6 +35,7 @@ export const AuthEntryScreen: React.FC<AuthEntryScreenProps> = ({
   onSelectPatient,
   onSelectAsha,
   onSelectDoctor,
+  onSelectChemist,
   onSelectAdmin,
 }) => {
   const { t, i18n } = useTranslation();
@@ -159,6 +161,26 @@ export const AuthEntryScreen: React.FC<AuthEntryScreenProps> = ({
                 <Text style={styles.cardTitle}>{t('auth.doctorCardTitle', { defaultValue: 'Doctor / डॉक्टर' })}</Text>
                 <Text style={styles.cardSubtitle}>
                   {t('auth.doctorCardSubtitle', { defaultValue: 'Clinical consultations & referrals queue' })}
+                </Text>
+              </View>
+              <AppIcon name="chevron-forward" size="sm" color={colors.textMuted} />
+            </TouchableOpacity>
+
+            {/* 4. Pharmacist / Chemist Card */}
+            <TouchableOpacity
+              style={styles.roleCard}
+              onPress={onSelectChemist}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('roles.chemist', { defaultValue: 'Pharmacist / Chemist' })}. ${t('pharmacy.dashboardSubtitle', { defaultValue: 'Facility medicine inventory & prescription fulfillment' })}`}
+            >
+              <View style={[styles.cardIconBox, { backgroundColor: roleColors.chemist.subtle, borderColor: roleColors.chemist.primary }]}>
+                <AppIcon name="hospital" size="md" color={roleColors.chemist.primary} />
+              </View>
+              <View style={styles.cardTextContent}>
+                <Text style={styles.cardTitle}>{t('roles.chemist', { defaultValue: 'Pharmacist / Chemist' })}</Text>
+                <Text style={styles.cardSubtitle}>
+                  {t('pharmacy.dashboardSubtitle', { defaultValue: 'Facility medicine inventory & prescription fulfillment' })}
                 </Text>
               </View>
               <AppIcon name="chevron-forward" size="sm" color={colors.textMuted} />

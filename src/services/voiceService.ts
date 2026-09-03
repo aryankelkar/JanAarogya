@@ -221,6 +221,53 @@ class VoiceService {
 
     return text.trim();
   }
+
+  /**
+   * Format pharmacy dispensing event for crystal-clear auditory guidance in rural dialects.
+   */
+  formatDispensingSpeech(
+    params: {
+      medicineName: string;
+      dosage: string;
+      quantityDispensed: number;
+      quantityRemaining: number;
+      instructions?: string;
+    },
+    lang: SupportedLanguage = 'en'
+  ): string {
+    const { medicineName, dosage, quantityDispensed, quantityRemaining, instructions } = params;
+
+    if (lang === 'mr') {
+      let speech = `औषध वितरण: ${medicineName}, डोस ${dosage}. ${quantityDispensed} गोळ्या दिल्या आहेत.`;
+      if (quantityRemaining > 0) {
+        speech += ` अजून ${quantityRemaining} गोळ्या मिळणे बाकी आहे.`;
+      }
+      if (instructions) {
+        speech += ` सूचना: ${instructions}.`;
+      }
+      return speech;
+    }
+
+    if (lang === 'hi') {
+      let speech = `दवा वितरण: ${medicineName}, खुराक ${dosage}. ${quantityDispensed} गोलियां दी गई हैं।`;
+      if (quantityRemaining > 0) {
+        speech += ` अभी ${quantityRemaining} गोलियां मिलना बाकी है।`;
+      }
+      if (instructions) {
+        speech += ` निर्देश: ${instructions}।`;
+      }
+      return speech;
+    }
+
+    let speech = `Medicine dispensed: ${medicineName}, dosage ${dosage}. ${quantityDispensed} units provided.`;
+    if (quantityRemaining > 0) {
+      speech += ` ${quantityRemaining} units remaining.`;
+    }
+    if (instructions) {
+      speech += ` Instructions: ${instructions}.`;
+    }
+    return speech;
+  }
 }
 
 export const voiceService = new VoiceService();

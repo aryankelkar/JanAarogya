@@ -199,6 +199,62 @@ const ERROR_DICTIONARY: Record<
       message: 'काहीतरी अनपेक्षित घडले. आपली माहिती सुरक्षित आहे. कृपया पुन्हा प्रयत्न करा.',
     },
   },
+  DISPENSE_INSUFFICIENT_STOCK: {
+    en: {
+      title: 'Insufficient Facility Stock',
+      message: 'The requested quantity exceeds the current stock available at this hospital pharmacy.',
+    },
+    hi: {
+      title: 'अपर्याप्त दवा स्टॉक',
+      message: 'अनुरोधित मात्रा इस अस्पताल में उपलब्ध वर्तमान दवा स्टॉक से अधिक है।',
+    },
+    mr: {
+      title: 'अपुरा औषध साठा',
+      message: 'मागणी केलेले प्रमाण या रुग्णालयात उपलब्ध असलेल्या साठ्यापेक्षा जास्त आहे.',
+    },
+  },
+  DISPENSE_ALREADY_FULFILLED: {
+    en: {
+      title: 'Prescription Already Fulfilled',
+      message: 'This prescription medication has already been fully dispensed to the patient.',
+    },
+    hi: {
+      title: 'दवा पहले ही दी जा चुकी है',
+      message: 'इस पर्चे की दवा पहले ही मरीज को पूर्ण रूप से वितरित की जा चुकी है।',
+    },
+    mr: {
+      title: 'औषध आधीच वितरित केले गेले आहे',
+      message: 'या प्रिस्क्रिप्शनमधील औषध आधीच रुग्णाला पूर्णपणे दिले गेले आहे.',
+    },
+  },
+  DISPENSE_WRONG_PATIENT: {
+    en: {
+      title: 'Patient Identity Verification Error',
+      message: 'The selected prescription does not match the active patient record. Dispensing aborted for clinical safety.',
+    },
+    hi: {
+      title: 'मरीज पहचान सत्यापन त्रुटि',
+      message: 'चुना गया पर्चा वर्तमान मरीज रिकॉर्ड से मेल नहीं खाता। सुरक्षा के लिए दवा वितरण रोक दिया गया।',
+    },
+    mr: {
+      title: 'रुग्ण ओळख पडताळणी त्रुटी',
+      message: 'निवडलेले प्रिस्क्रिप्शन सध्याच्या रुग्णाच्या नोंदीशी जुळत नाही. सुरक्षेसाठी औषध वितरण थांबवले आहे.',
+    },
+  },
+  DISPENSE_FACILITY_MISMATCH: {
+    en: {
+      title: 'Facility Authorization Error',
+      message: 'You are not authorized to dispense medication for a different healthcare facility.',
+    },
+    hi: {
+      title: 'अस्पताल प्राधिकार त्रुटि',
+      message: 'आप किसी अन्य अस्पताल के लिए दवा वितरित करने के लिए अधिकृत नहीं हैं।',
+    },
+    mr: {
+      title: 'रुग्णालय अधिकार त्रुटी',
+      message: 'तुम्हाला दुसऱ्या रुग्णालयासाठी औषध वितरित करण्याचा अधिकार नाही.',
+    },
+  },
 };
 
 /**
@@ -207,6 +263,18 @@ const ERROR_DICTIONARY: Record<
 export function classifyError(error: any): PresentationErrorCategory {
   const errStr = String(error?.message || error || '').toLowerCase();
 
+  if (errStr.includes('insufficient_stock') || errStr.includes('insufficient stock')) {
+    return 'DISPENSE_INSUFFICIENT_STOCK';
+  }
+  if (errStr.includes('already_fulfilled') || errStr.includes('already been fully dispensed') || errStr.includes('dispense_exceeds_prescribed')) {
+    return 'DISPENSE_ALREADY_FULFILLED';
+  }
+  if (errStr.includes('wrong patient') || errStr.includes('patient mismatch')) {
+    return 'DISPENSE_WRONG_PATIENT';
+  }
+  if (errStr.includes('facility_unauthorized') || errStr.includes('facility mismatch')) {
+    return 'DISPENSE_FACILITY_MISMATCH';
+  }
   if (errStr.includes('invalid credentials') || errStr.includes('invalid login credentials')) {
     return 'AUTH_INVALID_CREDENTIALS';
   }

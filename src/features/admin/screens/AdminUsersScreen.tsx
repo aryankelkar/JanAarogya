@@ -28,7 +28,7 @@ import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
 type AdminNavProp = NativeStackNavigationProp<AdminStackParamList, 'AdminUsers'>;
-type FilterTab = 'all' | 'patient' | 'asha' | 'doctor' | 'admin';
+type FilterTab = 'all' | 'patient' | 'asha' | 'doctor' | 'chemist' | 'admin';
 
 interface UnifiedUserListItem {
   id: string;
@@ -69,6 +69,8 @@ export const AdminUsersScreen: React.FC = () => {
             ? `${prof.specialization || 'Medical Officer'} · ${prof.facilityId || 'Facility Assigned'}`
             : prof.role === 'asha'
             ? `Catchment: ${prof.assignedCatchment || prof.assignedBlock || 'Field Area'}`
+            : prof.role === 'chemist'
+            ? `Pharmacy: ${prof.facilityId || 'Assigned Facility'}`
             : 'System Administration Scope',
           status: prof.status || 'active',
           contactText: prof.email || prof.phone || 'No direct contact',
@@ -152,13 +154,14 @@ export const AdminUsersScreen: React.FC = () => {
 
         {/* Role Filter Tabs */}
         <View style={styles.tabsContainer}>
-          {(['all', 'patient', 'asha', 'doctor', 'admin'] as FilterTab[]).map((tab) => {
+          {(['all', 'patient', 'asha', 'doctor', 'chemist', 'admin'] as FilterTab[]).map((tab) => {
             const isSelected = activeFilter === tab;
             const tabLabels: Record<FilterTab, string> = {
               all: 'All',
               patient: 'Patients',
-              asha: 'ASHA Workers',
+              asha: 'ASHA',
               doctor: 'Doctors',
+              chemist: 'Chemists',
               admin: 'Admins',
             };
             return (
@@ -187,6 +190,7 @@ export const AdminUsersScreen: React.FC = () => {
               doctor: 'info',
               asha: 'success',
               patient: 'neutral',
+              chemist: 'success',
               admin: 'warning',
             };
 

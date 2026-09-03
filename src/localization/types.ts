@@ -26,7 +26,7 @@ export interface ClinicalTermDefinition {
   hi_doctor: string;
   mr_patient: string;
   mr_doctor: string;
-  category: 'role' | 'urgency' | 'referral_state' | 'clinical_record' | 'triage_tier' | 'sync_state' | 'facility';
+  category: 'role' | 'urgency' | 'referral_state' | 'clinical_record' | 'triage_tier' | 'sync_state' | 'facility' | 'dispensing' | 'stock';
 }
 
 export type PresentationErrorCategory =
@@ -41,5 +41,9 @@ export type PresentationErrorCategory =
   | 'SYNC_SERVER_ERROR'
   | 'DB_FOREIGN_KEY_PROTECTED'
   | 'DB_VALIDATION_ERROR'
+  | 'DISPENSE_INSUFFICIENT_STOCK'
+  | 'DISPENSE_ALREADY_FULFILLED'
+  | 'DISPENSE_WRONG_PATIENT'
+  | 'DISPENSE_FACILITY_MISMATCH'
   | 'NETWORK_UNAVAILABLE'
   | 'GENERIC_ERROR';

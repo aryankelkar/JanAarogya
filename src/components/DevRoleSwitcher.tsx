@@ -18,7 +18,7 @@ export const DevRoleSwitcher: React.FC = () => {
   const currentRole = useSessionStore((state) => state.currentRole);
   const setRole = useSessionStore((state) => state.setRole);
 
-  const roles: UserRole[] = ['asha', 'patient', 'doctor', 'admin'];
+  const roles: UserRole[] = ['asha', 'patient', 'doctor', 'chemist', 'admin'];
 
   return (
     <View style={styles.container}>

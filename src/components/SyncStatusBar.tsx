@@ -358,12 +358,29 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
                       statusText = 'Needs Review';
                       statusColor = colors.dangerText;
                       statusBg = colors.dangerBg;
+                    } else if (item.status === 'security_review') {
+                      statusText = item.postgresCode ? `Auth Review (${item.postgresCode})` : 'Auth Review';
+                      statusColor = colors.dangerText;
+                      statusBg = colors.dangerBg;
+                    } else if (item.status === 'data_integrity_review') {
+                      statusText = 'Integrity Check';
+                      statusColor = colors.dangerText;
+                      statusBg = colors.dangerBg;
+                    } else if (item.status === 'deployment_review') {
+                      statusText = 'Schema Check';
+                      statusColor = colors.dangerText;
+                      statusBg = colors.dangerBg;
+                    } else if (item.status === 'retry_exhausted') {
+                      statusText = `Retries Paused (${item.attempts})`;
+                      statusColor = colors.dangerText;
+                      statusBg = colors.dangerBg;
                     } else if (item.status === 'retryable_error') {
-                      statusText = `Retrying (${item.attempts})`;
+                      const isWaitingBackoff = item.nextRetryAt && new Date(item.nextRetryAt) > new Date();
+                      statusText = isWaitingBackoff ? `Backoff Delay (${item.attempts})` : `Retrying (${item.attempts})`;
                       statusColor = colors.warningText;
                       statusBg = colors.warningBg;
                     } else if (item.status === 'permanent_error') {
-                      statusText = 'Failed';
+                      statusText = 'Action Required';
                       statusColor = colors.dangerText;
                       statusBg = colors.dangerBg;
                     }
@@ -422,7 +439,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
                   : t('sync.syncNow', { defaultValue: 'Synchronize Now' })
               }
               onPress={async () => {
-                await triggerSync();
+                await triggerSync(true);
                 loadQueueData();
               }}
               isLoading={isSyncing}

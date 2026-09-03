@@ -32,7 +32,27 @@ function mapRowToPrescription(row: PrescriptionRow): Prescription {
   };
 }
 
+const prescriptionSubscribers = new Set<() => void>();
+
 export const prescriptionRepository = {
+  /**
+   * Subscribe to prescription changes (local mutations and inbound sync).
+   */
+  subscribe(callback: () => void): () => void {
+    prescriptionSubscribers.add(callback);
+    return () => prescriptionSubscribers.delete(callback);
+  },
+
+  notifySubscribers(): void {
+    prescriptionSubscribers.forEach((cb) => {
+      try {
+        cb();
+      } catch (err) {
+        logger.error('PrescriptionRepository', 'Subscriber callback error', { error: String(err) });
+      }
+    });
+  },
+
   /**
    * Create and persist a structured digital prescription locally and enqueue for sync.
    */
@@ -115,6 +135,8 @@ export const prescriptionRepository = {
         db
       );
     });
+
+    this.notifySubscribers();
 
     return {
       id,
@@ -310,6 +332,8 @@ export const prescriptionRepository = {
       remoteRecord.created_at || now,
       now
     );
+
+    this.notifySubscribers();
 
     return this.getById(remoteRecord.id);
   },

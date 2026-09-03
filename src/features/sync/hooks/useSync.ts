@@ -16,10 +16,14 @@ export function useSync() {
   const setPermanentErrorCount = useSessionStore((state) => state.setPermanentErrorCount);
 
   const [canonicalState, setCanonicalState] = useState<CanonicalSyncState>({
+    pendingCount: 0,
     pendingUploadCount: 0,
+    retryWaitingCount: 0,
+    retryEligibleCount: 0,
     failedCount: 0,
     retryingCount: 0,
     conflictCount: 0,
+    inFlightCount: 0,
     totalWaitingCount: 0,
     hasUnsyncedChanges: false,
     categories: {},

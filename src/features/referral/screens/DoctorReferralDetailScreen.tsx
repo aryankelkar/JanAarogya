@@ -11,11 +11,12 @@ import { AppShell } from '../../../components/layout/AppShell';
 import { AppHeader } from '../../../components/layout/AppHeader';
 import { ScreenContainer } from '../../../components/layout/ScreenContainer';
 import { KeyboardAwareActionFooter } from '../../../components/layout/KeyboardAwareActionFooter';
+import { LoadingSkeleton, ErrorState } from '../../../components/layout/StateViews';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { Referral, Patient, Vitals } from '../../../types/domain';
-import { encounterRepository, referralRepository, followupRepository } from '../../../storage';
+import { encounterRepository, referralRepository, followupRepository, patientRepository } from '../../../storage';
 import { referralStateMachine } from '../services/referralStateMachine';
 import { getCareJourneyConfig, CANONICAL_CARE_STEPS } from '../services/referralCareJourneyConfig';
 import { DoctorReferralRoutingModal } from '../components/DoctorReferralRoutingModal';
@@ -23,30 +24,112 @@ import { useSessionStore } from '../../../core/sessionStore';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
-interface DoctorReferralDetailScreenProps {
-  referral: Referral;
-  patient: Patient;
+export interface DoctorReferralDetailScreenProps {
+  referral?: Referral;
+  patient?: Patient;
+  referralId?: string;
   onBack: () => void;
   onNavigateToConsultation?: (referral: Referral, patient: Patient) => void;
+  onNavigateToTeleconsultation?: (patient: Patient, referral?: Referral) => void;
 }
 
 export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProps> = ({
   referral: initialReferral,
-  patient,
+  patient: initialPatient,
+  referralId,
   onBack,
   onNavigateToConsultation,
+  onNavigateToTeleconsultation,
 }) => {
   const session = useSessionStore();
   const doctorId = session.userId || 'doc_local';
   const assignedFacility = session.facilityId || 'fac_hospital_queue';
 
-  const [currentReferral, setCurrentReferral] = useState<Referral>(initialReferral);
+  const [currentReferral, setCurrentReferral] = useState<Referral | null>(initialReferral || null);
+  const [currentPatient, setCurrentPatient] = useState<Patient | null>(initialPatient || null);
+  const [isLoading, setIsLoading] = useState(!initialReferral || !initialPatient);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [careMode, setCareMode] = useState<'in_person' | 'telemedicine'>('in_person');
   const [latestVitals, setLatestVitals] = useState<Vitals | null>(null);
   const [followupDetails, setFollowupDetails] = useState<any | null>(null);
   const [showTechnicalAudit, setShowTechnicalAudit] = useState(false);
   const [isExecutingAction, setIsExecutingAction] = useState(false);
   const [isRoutingModalVisible, setIsRoutingModalVisible] = useState(false);
+  const [isIntakeModalVisible, setIsIntakeModalVisible] = useState(false);
 
+  useEffect(() => {
+    async function loadData() {
+      try {
+        let ref = initialReferral;
+        if (!ref && referralId) {
+          const found = await referralRepository.getById(referralId);
+          if (!found) {
+            setLoadError(`Referral "${referralId}" not found.`);
+            setIsLoading(false);
+            return;
+          }
+          ref = found;
+          setCurrentReferral(found);
+        }
+
+        if (ref) {
+          let pat = initialPatient;
+          if (!pat) {
+            const foundPat = await patientRepository.getById(ref.patientId);
+            if (foundPat) {
+              pat = foundPat;
+              setCurrentPatient(foundPat);
+            }
+          }
+
+          if (pat) {
+            const vitalsList = await encounterRepository.getVitalsByPatient(pat.id);
+            if (vitalsList.length > 0) {
+              setLatestVitals(vitalsList[0]);
+            }
+            const followups = await followupRepository.getByPatientId(pat.id);
+            if (followups.length > 0) {
+              setFollowupDetails(followups[0]);
+            }
+          }
+        }
+      } catch (err) {
+        logger.error('DoctorReferralDetailScreen', 'Error loading context', { error: String(err) });
+        setLoadError('Failed to load referral details.');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadData();
+  }, [referralId, initialReferral, initialPatient]);
+
+  if (isLoading) {
+    return (
+      <AppShell>
+        <AppHeader title="Referral Detail" onBack={onBack} variant="page" />
+        <ScreenContainer>
+          <LoadingSkeleton count={3} type="card" />
+        </ScreenContainer>
+      </AppShell>
+    );
+  }
+
+  if (loadError || !currentReferral || !currentPatient) {
+    return (
+      <AppShell>
+        <AppHeader title="Referral Detail" onBack={onBack} variant="page" />
+        <ScreenContainer>
+          <ErrorState
+            title="Referral Not Found"
+            message={loadError || `Could not find referral details for identifier ${referralId || 'unknown'}.`}
+            onRetry={onBack}
+          />
+        </ScreenContainer>
+      </AppShell>
+    );
+  }
+
+  const patient = currentPatient;
   const pName = `${patient.demographics.firstName} ${patient.demographics.lastName}`;
   const pMeta = `${patient.demographics.age} yrs · ${patient.demographics.gender === 'male' ? 'Male' : 'Female'} · ${patient.demographics.village}`;
   const careConfig = getCareJourneyConfig(currentReferral.status);
@@ -54,27 +137,6 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
   const doctorFallbackEntry = currentReferral.statusHistory?.find(
     (h) => h.metadata?.routingResponsibility === 'doctor_fallback'
   );
-
-  useEffect(() => {
-    async function loadDetailContext() {
-      try {
-        const vitalsList = await encounterRepository.getVitalsByPatient(patient.id);
-        if (vitalsList.length > 0) {
-          setLatestVitals(vitalsList[0]);
-        }
-
-        const followups = await followupRepository.getByPatientId(patient.id);
-        if (followups.length > 0) {
-          setFollowupDetails(followups[0]);
-        }
-      } catch (err) {
-        logger.error('DoctorReferralDetailScreen', 'Error loading context', { error: String(err) });
-      }
-    }
-    loadDetailContext();
-  }, [patient.id]);
-
-  const [isIntakeModalVisible, setIsIntakeModalVisible] = useState(false);
 
   // Allowed actions from single authority
   const actions = referralStateMachine.getAvailableReferralActions(currentReferral, {
@@ -96,8 +158,61 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
     }
 
     if (actionType === 'START_CONSULTATION' || actionType === 'CONTINUE_CONSULTATION') {
-      if (onNavigateToConsultation) {
-        onNavigateToConsultation(currentReferral, patient);
+      if (currentReferral.status !== 'In Consultation') {
+        setIsExecutingAction(true);
+        try {
+          const res = await referralRepository.updateStatus(
+            currentReferral.id,
+            'In Consultation',
+            doctorId,
+            'doctor',
+            'Doctor initiated clinical consultation',
+            assignedFacility
+          );
+          if (res.success && res.referral) {
+            setCurrentReferral(res.referral);
+            if (onNavigateToConsultation) {
+              onNavigateToConsultation(res.referral, patient);
+            }
+          } else {
+            if (onNavigateToConsultation) {
+              onNavigateToConsultation(currentReferral, patient);
+            }
+          }
+        } catch (err) {
+          Alert.alert('Error', String(err));
+        } finally {
+          setIsExecutingAction(false);
+        }
+      } else {
+        if (onNavigateToConsultation) {
+          onNavigateToConsultation(currentReferral, patient);
+        }
+      }
+      return;
+    }
+
+    if (actionType === 'COMPLETE_CARE') {
+      setIsExecutingAction(true);
+      try {
+        const res = await referralRepository.updateStatus(
+          currentReferral.id,
+          'Completed',
+          doctorId,
+          'doctor',
+          'Care marked completed after clinical follow-up review',
+          assignedFacility
+        );
+        if (res.success && res.referral) {
+          setCurrentReferral(res.referral);
+          Alert.alert('Care Completed', `Care journey for ${pName} has been marked as completed.`);
+        } else {
+          Alert.alert('Unable to Complete', res.error || 'Could not complete care.');
+        }
+      } catch (err) {
+        Alert.alert('Error', String(err));
+      } finally {
+        setIsExecutingAction(false);
       }
       return;
     }
@@ -161,7 +276,7 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
         onBack={onBack}
       />
 
-      <ScreenContainer hasStickyBottom={!!primaryAction}>
+      <ScreenContainer hasStickyBottom={!!primaryAction && currentReferral.status !== 'Completed'}>
         <View style={styles.container}>
           {/* 1. PATIENT SUMMARY & ROUTE */}
           <View style={styles.card}>
@@ -196,10 +311,71 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
             </View>
           </View>
 
-          {/* 2. NEXT ACTION & CLINICAL INTAKE STATUS */}
+          {/* 2. CARE MODALITY SELECTOR & NEXT ACTION */}
           <View style={styles.card}>
-            <Text style={styles.sectionLabel}>NEXT ACTION</Text>
-            {currentReferral.status === 'Created' || currentReferral.status === 'Routed' ? (
+            <Text style={styles.sectionLabel}>CARE MODALITY & NEXT ACTION</Text>
+
+            {/* Modality Segmented Controls */}
+            <View style={styles.modalitySelectorRow}>
+              <TouchableOpacity
+                style={[
+                  styles.modalityOption,
+                  careMode === 'in_person' && styles.modalityOptionActive,
+                ]}
+                onPress={() => setCareMode('in_person')}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.modalityOptionText,
+                    careMode === 'in_person' && styles.modalityOptionTextActive,
+                  ]}
+                >
+                  In-Person Care
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modalityOption,
+                  careMode === 'telemedicine' && styles.modalityOptionActive,
+                ]}
+                onPress={() => setCareMode('telemedicine')}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.modalityOptionText,
+                    careMode === 'telemedicine' && styles.modalityOptionTextActive,
+                  ]}
+                >
+                  Telemedicine Care
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {careMode === 'telemedicine' ? (
+              <View style={styles.unroutedBox}>
+                <Text style={styles.unroutedTitle}>Telemedicine Care Mode Selected</Text>
+                <Text style={styles.unroutedSub}>
+                  Initiate a real-time clinical teleconsultation session with the patient or frontline ASHA worker via audio/video.
+                </Text>
+                <View style={{ marginTop: spacing.sm }}>
+                  <AppButton
+                    title="Launch Video / Voice Teleconsultation"
+                    variant="primary"
+                    size="md"
+                    onPress={() => {
+                      if (onNavigateToTeleconsultation && patient) {
+                        onNavigateToTeleconsultation(patient, currentReferral);
+                      } else {
+                        Alert.alert('Telemedicine Notice', 'Teleconsultation workspace is currently loading or unconfigured.');
+                      }
+                    }}
+                    style={{ width: '100%' }}
+                  />
+                </View>
+              </View>
+            ) : currentReferral.status === 'Created' || currentReferral.status === 'Routed' ? (
               <View style={styles.unroutedBox}>
                 <Text style={styles.unroutedTitle}>Patient referred by ASHA</Text>
                 <Text style={styles.unroutedSub}>
@@ -223,10 +399,10 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
                     />
                     {onNavigateToConsultation ? (
                       <AppButton
-                        title="Start Teleconsultation"
+                        title="Start Consultation"
                         variant="outline"
                         size="md"
-                        onPress={() => onNavigateToConsultation(currentReferral, patient)}
+                        onPress={() => handleActionPress('START_CONSULTATION')}
                         style={{ flex: 1 }}
                       />
                     ) : null}
@@ -247,7 +423,7 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
                   </View>
                 ) : null}
               </View>
-            ) : (
+            ) : currentReferral.status === 'Accepted' || currentReferral.status === 'Patient Reached' ? (
               <View style={styles.routedBox}>
                 <View style={styles.teamRow}>
                   <Text style={styles.teamLabel}>Status:</Text>
@@ -261,7 +437,8 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
                     title="Start Consultation"
                     variant="primary"
                     size="md"
-                    onPress={() => onNavigateToConsultation(currentReferral, patient)}
+                    onPress={() => handleActionPress('START_CONSULTATION')}
+                    isLoading={isExecutingAction}
                     style={{ width: '100%' }}
                   />
                 ) : null}
@@ -277,14 +454,69 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
                         {(doctorFallbackEntry.metadata?.fallbackReason as string) || doctorFallbackEntry.notes}
                       </Text>
                     </View>
-                    <TouchableOpacity
-                      onPress={() => setShowTechnicalAudit(true)}
-                      style={styles.viewHistoryLink}
-                    >
-                      <Text style={styles.viewHistoryLinkText}>View routing history</Text>
-                    </TouchableOpacity>
                   </View>
                 ) : null}
+              </View>
+            ) : currentReferral.status === 'In Consultation' || currentReferral.status === 'Consulted' || currentReferral.status === 'Treatment Recorded' || currentReferral.status === 'Treatment' ? (
+              <View style={styles.routedBox}>
+                <View style={styles.teamRow}>
+                  <Text style={styles.teamLabel}>Status:</Text>
+                  <Text style={styles.teamValue}>In Consultation</Text>
+                </View>
+                <Text style={[styles.unroutedSub, { marginTop: spacing.xs, marginBottom: spacing.sm }]}>
+                  Clinical consultation is currently open. Resume authoring assessment, diagnosis, or prescription.
+                </Text>
+                {onNavigateToConsultation ? (
+                  <AppButton
+                    title="Continue Consultation"
+                    variant="primary"
+                    size="md"
+                    onPress={() => handleActionPress('CONTINUE_CONSULTATION')}
+                    isLoading={isExecutingAction}
+                    style={{ width: '100%' }}
+                  />
+                ) : null}
+              </View>
+            ) : currentReferral.status === 'Follow-up' ? (
+              <View style={styles.routedBox}>
+                <View style={styles.teamRow}>
+                  <Text style={styles.teamLabel}>Status:</Text>
+                  <Text style={styles.teamValue}>Follow-up</Text>
+                </View>
+                <Text style={[styles.unroutedSub, { marginTop: spacing.xs, marginBottom: spacing.sm }]}>
+                  Patient is scheduled for follow-up review. Conduct clinical re-assessment or mark care completed.
+                </Text>
+                <View style={{ flexDirection: 'column', gap: spacing.sm }}>
+                  {onNavigateToConsultation ? (
+                    <AppButton
+                      title="Start Follow-up Consultation"
+                      variant="primary"
+                      size="md"
+                      onPress={() => handleActionPress('START_CONSULTATION')}
+                      isLoading={isExecutingAction}
+                      style={{ width: '100%' }}
+                    />
+                  ) : null}
+                  <AppButton
+                    title="Mark Care Completed"
+                    variant="outline"
+                    size="md"
+                    onPress={() => handleActionPress('COMPLETE_CARE')}
+                    isLoading={isExecutingAction}
+                    style={{ width: '100%' }}
+                  />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.routedBox}>
+                <View style={styles.teamRow}>
+                  <Text style={styles.teamLabel}>Status:</Text>
+                  <Text style={styles.teamValue}>Completed</Text>
+                </View>
+                <Text style={[styles.unroutedSub, { marginTop: spacing.xs, marginBottom: spacing.sm }]}>
+                  Care journey completed and finalized. All clinical encounters and prescriptions are archived.
+                </Text>
+                <StatusBadge label="CARE COMPLETED" variant="success" size="sm" />
               </View>
             )}
           </View>
@@ -294,34 +526,42 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
             <Text style={styles.sectionLabel}>CLINICAL INDICATION</Text>
             <Text style={styles.reasonText}>{currentReferral.reason}</Text>
 
+            <View style={styles.divider} />
+            <Text style={styles.sectionLabel}>LATEST PHYSIOLOGICAL VITALS</Text>
             {latestVitals ? (
-              <>
-                <View style={styles.divider} />
-                <Text style={styles.sectionLabel}>LATEST PHYSIOLOGICAL VITALS</Text>
-                <View style={styles.vitalsGrid}>
-                  <View style={styles.vitalTile}>
-                    <Text style={styles.vitalLabel}>Blood Pressure</Text>
-                    <Text style={styles.vitalValue}>
-                      {latestVitals.systolicBp || '--'}/{latestVitals.diastolicBp || '--'} mmHg
-                    </Text>
-                  </View>
-                  <View style={styles.vitalTile}>
-                    <Text style={styles.vitalLabel}>Heart Rate</Text>
-                    <Text style={styles.vitalValue}>{latestVitals.heartRate || '--'} bpm</Text>
-                  </View>
-                  <View style={styles.vitalTile}>
-                    <Text style={styles.vitalLabel}>Oxygen SpO₂</Text>
-                    <Text style={styles.vitalValue}>{latestVitals.spO2 || '--'}%</Text>
-                  </View>
-                  <View style={styles.vitalTile}>
-                    <Text style={styles.vitalLabel}>Temperature</Text>
-                    <Text style={styles.vitalValue}>
-                      {latestVitals.temperatureFahrenheit ? `${latestVitals.temperatureFahrenheit}°F` : '--'}
-                    </Text>
-                  </View>
+              <View style={styles.vitalsGrid}>
+                <View style={styles.vitalTile}>
+                  <Text style={styles.vitalLabel}>Blood Pressure</Text>
+                  <Text style={styles.vitalValue}>
+                    {latestVitals.systolicBp && latestVitals.diastolicBp
+                      ? `${latestVitals.systolicBp}/${latestVitals.diastolicBp} mmHg`
+                      : 'Not recorded'}
+                  </Text>
                 </View>
-              </>
-            ) : null}
+                <View style={styles.vitalTile}>
+                  <Text style={styles.vitalLabel}>Heart Rate</Text>
+                  <Text style={styles.vitalValue}>
+                    {latestVitals.heartRate ? `${latestVitals.heartRate} bpm` : 'Not recorded'}
+                  </Text>
+                </View>
+                <View style={styles.vitalTile}>
+                  <Text style={styles.vitalLabel}>Oxygen SpO₂</Text>
+                  <Text style={styles.vitalValue}>
+                    {latestVitals.spO2 !== undefined && latestVitals.spO2 !== null
+                      ? `${latestVitals.spO2}%`
+                      : 'Not recorded'}
+                  </Text>
+                </View>
+                <View style={styles.vitalTile}>
+                  <Text style={styles.vitalLabel}>Temperature</Text>
+                  <Text style={styles.vitalValue}>
+                    {latestVitals.temperatureFahrenheit ? `${latestVitals.temperatureFahrenheit}°F` : 'Not recorded'}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Text style={styles.unrecordedVitalsText}>No vitals recorded for this patient yet.</Text>
+            )}
           </View>
 
           {/* 3. CLINICAL CARE PROGRESSION */}
@@ -593,6 +833,40 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
 };
 
 const styles = StyleSheet.create({
+  modalitySelectorRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginVertical: spacing.xs,
+  },
+  modalityOption: {
+    flex: 1,
+    paddingVertical: spacing.xs + 2,
+    alignItems: 'center',
+    borderRadius: layout.borderRadiusSm,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  modalityOptionActive: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primaryDark,
+  },
+  modalityOptionText: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  modalityOptionTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  unrecordedVitalsText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textMuted,
+    fontStyle: 'italic',
+    paddingVertical: 4,
+  },
   unroutedBox: {
     backgroundColor: colors.surfaceSubtle,
     borderRadius: layout.borderRadiusSm,

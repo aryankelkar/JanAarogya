@@ -10,17 +10,18 @@
 
 export const STAFF_ID_PREFIX = 'JA';
 
-export type StaffRole = 'doctor' | 'asha' | 'admin';
+export type StaffRole = 'doctor' | 'asha' | 'admin' | 'chemist';
 
 const ROLE_PREFIX_MAP: Record<StaffRole, string> = {
   doctor: 'DOC',
   asha: 'ASHA',
   admin: 'ADM',
+  chemist: 'CHM',
 };
 
 /**
  * Generate a new random human-readable Staff ID based on role.
- * Example: JA-DOC-482917, JA-ASHA-482917, JA-ADM-482917
+ * Example: JA-DOC-482917, JA-ASHA-482917, JA-ADM-482917, JA-CHM-482917
  */
 export function generateStaffIdentifier(role: StaffRole): string {
   const prefix = ROLE_PREFIX_MAP[role] || 'STAFF';
@@ -41,7 +42,7 @@ export function isValidStaffIdentifier(input: string, expectedRole?: StaffRole):
     return pattern.test(trimmed);
   }
 
-  const generalPattern = /^JA-(DOC|ASHA|ADM|STAFF)-\d{6}$/;
+  const generalPattern = /^JA-(DOC|ASHA|ADM|CHM|STAFF)-\d{6}$/;
   return generalPattern.test(trimmed);
 }
 

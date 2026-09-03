@@ -16,11 +16,17 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
+  Image,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppButton } from './AppButton';
 import { AppIcon } from './icons/AppIcon';
-import { documentCaptureService, DocumentCaptureResult } from '../services/documentCaptureService';
+import {
+  documentCaptureService,
+  DocumentCaptureResult,
+  CameraCancelledError,
+  CameraPermissionDeniedError,
+} from '../services/documentCaptureService';
 import { ClinicalDocumentViewerModal } from './ClinicalDocumentViewerModal';
 import { Patient } from '../types/domain';
 import { colors, spacing, typography, layout } from '../core/theme';
@@ -52,9 +58,55 @@ export const PrescriptionDocumentCapture: React.FC<PrescriptionDocumentCapturePr
       const doc = await documentCaptureService.capturePrescriptionDocument();
       onDocumentCaptured(doc);
     } catch (err: any) {
+      if (err instanceof CameraCancelledError || err.name === 'CameraCancelledError') {
+        return;
+      }
+      if (err instanceof CameraPermissionDeniedError || err.name === 'CameraPermissionDeniedError') {
+        Alert.alert(
+          t('documents.permissionRequired', { defaultValue: 'Camera Access Required' }),
+          t('documents.permissionDesc', {
+            defaultValue: 'Camera access is needed to photograph the prescription. Please allow camera permissions in device settings.',
+          }),
+          [{ text: t('common.ok', { defaultValue: 'OK' }) }]
+        );
+        return;
+      }
       Alert.alert(
         t('documents.captureFailed', { defaultValue: 'Capture Error' }),
         err.message || 'Unable to capture prescription document. You can continue with structured prescription.',
+        [{ text: t('common.ok', { defaultValue: 'OK' }) }]
+      );
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
+  const handleRetake = async () => {
+    setIsCapturing(true);
+    try {
+      const newDoc = await documentCaptureService.capturePrescriptionDocument();
+      // Only delete old document after new capture succeeds
+      if (attachedDocument?.localPath && attachedDocument.localPath !== newDoc.localPath) {
+        await documentCaptureService.deleteLocalDocument(attachedDocument.localPath);
+      }
+      onDocumentCaptured(newDoc);
+    } catch (err: any) {
+      if (err instanceof CameraCancelledError || err.name === 'CameraCancelledError') {
+        return;
+      }
+      if (err instanceof CameraPermissionDeniedError || err.name === 'CameraPermissionDeniedError') {
+        Alert.alert(
+          t('documents.permissionRequired', { defaultValue: 'Camera Access Required' }),
+          t('documents.permissionDesc', {
+            defaultValue: 'Camera access is needed to photograph the prescription. Please allow camera permissions in device settings.',
+          }),
+          [{ text: t('common.ok', { defaultValue: 'OK' }) }]
+        );
+        return;
+      }
+      Alert.alert(
+        t('documents.captureFailed', { defaultValue: 'Capture Error' }),
+        err.message || 'Unable to retake document.',
         [{ text: t('common.ok', { defaultValue: 'OK' }) }]
       );
     } finally {
@@ -68,9 +120,26 @@ export const PrescriptionDocumentCapture: React.FC<PrescriptionDocumentCapturePr
       t('documents.removeDocConfirm', { defaultValue: 'Are you sure you want to remove this attached prescription photo?' }),
       [
         { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        { text: t('common.remove', { defaultValue: 'Remove' }), style: 'destructive', onPress: onDocumentRemoved },
+        {
+          text: t('common.remove', { defaultValue: 'Remove' }),
+          style: 'destructive',
+          onPress: async () => {
+            if (attachedDocument?.localPath) {
+              await documentCaptureService.deleteLocalDocument(attachedDocument.localPath);
+            }
+            onDocumentRemoved();
+          },
+        },
       ]
     );
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (!bytes || bytes <= 0) return '0 KB';
+    if (bytes >= 1024 * 1024) {
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+    return `${Math.round(bytes / 1024)} KB`;
   };
 
   return (
@@ -105,7 +174,7 @@ export const PrescriptionDocumentCapture: React.FC<PrescriptionDocumentCapturePr
 
           {!readOnly && (
             <AppButton
-              title={isCapturing ? t('documents.capturing', { defaultValue: 'Capturing...' }) : t('documents.captureBtn', { defaultValue: 'Capture Document' })}
+              title={isCapturing ? t('documents.capturing', { defaultValue: 'Opening camera...' }) : t('documents.captureBtn', { defaultValue: 'Capture Document' })}
               variant="outline"
               size="md"
               onPress={handleCapture}
@@ -123,7 +192,15 @@ export const PrescriptionDocumentCapture: React.FC<PrescriptionDocumentCapturePr
             accessibilityRole="button"
             accessibilityLabel="Preview attached prescription document"
           >
-            <AppIcon name="document" size="lg" color={colors.primary} />
+            {attachedDocument.localPath ? (
+              <Image
+                source={{ uri: attachedDocument.localPath }}
+                style={styles.thumbnailImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <AppIcon name="document" size="lg" color={colors.primary} />
+            )}
             <View style={styles.zoomBadge}>
               <AppIcon name="search" size="xs" color={colors.surface} />
             </View>
@@ -137,10 +214,12 @@ export const PrescriptionDocumentCapture: React.FC<PrescriptionDocumentCapturePr
               </Text>
             </View>
             <Text style={styles.docMeta}>
-              {(attachedDocument.fileSize / 1024).toFixed(0)} KB · {attachedDocument.mimeType.replace('image/', '').toUpperCase()}
+              {formatFileSize(attachedDocument.fileSize)} · {attachedDocument.mimeType.replace('image/', '').toUpperCase()}
             </Text>
             <Text style={styles.reassuranceText}>
-              ✓ {t('documents.offlineEncrypted', { defaultValue: 'Saved securely on this device' })}
+              ✓ {attachedDocument.remoteStorageKey
+                ? t('documents.synced', { defaultValue: 'Synced' })
+                : t('documents.savedLocallyWaiting', { defaultValue: 'Saved on this device · Waiting to sync' })}
             </Text>
 
             <View style={styles.actionBtnRow}>
@@ -156,7 +235,8 @@ export const PrescriptionDocumentCapture: React.FC<PrescriptionDocumentCapturePr
                 <>
                   <TouchableOpacity
                     style={styles.actionBtn}
-                    onPress={handleCapture}
+                    onPress={handleRetake}
+                    disabled={isCapturing}
                   >
                     <AppIcon name="camera" size="xs" color={colors.textSecondary} />
                     <Text style={styles.actionBtnText}>{t('documents.retake', { defaultValue: 'Retake' })}</Text>
@@ -298,6 +378,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'hidden',
+  },
+  thumbnailImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: layout.borderRadiusSm,
   },
   zoomBadge: {
     position: 'absolute',

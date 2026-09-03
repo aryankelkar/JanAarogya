@@ -11,6 +11,7 @@ export type RootStackParamList = {
   AshaFlow: undefined;
   DoctorFlow: undefined;
   AdminFlow: undefined;
+  ChemistFlow: undefined;
 };
 
 export type PatientTabParamList = {
@@ -33,14 +34,23 @@ export type DoctorTabParamList = {
   Profile: undefined;
 };
 
+export type ChemistTabParamList = {
+  ChemistDashboard: undefined;
+  ChemistDispensing: { prescriptionId?: string; patientId?: string } | undefined;
+  ChemistInventory: undefined;
+  Profile: undefined;
+};
+
 export type AdminStackParamList = {
   AdminOverview: undefined;
   AdminUsers: undefined;
   CreateDoctor: undefined;
   CreateASHAWorker: undefined;
+  CreateChemist: undefined;
   CreatePatient: undefined;
   UserDetails: { userId: string; role: UserRole };
   FacilityManagement: undefined;
+  AdminInventory: undefined;
   CatchmentManagement: undefined;
   SystemHealth: undefined;
   AuditLog: undefined;

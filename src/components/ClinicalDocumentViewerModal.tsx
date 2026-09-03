@@ -19,6 +19,8 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppButton } from './AppButton';
@@ -42,7 +44,9 @@ export const ClinicalDocumentViewerModal: React.FC<ClinicalDocumentViewerModalPr
   onClose,
 }) => {
   const { t } = useTranslation();
+  const { width, height } = useWindowDimensions();
   const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [imageLoadError, setImageLoadError] = useState<boolean>(false);
 
   if (!visible || !document) return null;
 
@@ -135,51 +139,80 @@ export const ClinicalDocumentViewerModal: React.FC<ClinicalDocumentViewerModalPr
             maximumZoomScale={3}
             minimumZoomScale={0.5}
           >
-            <View
-              style={[
-                styles.documentPaper,
-                { transform: [{ scale: zoomLevel }] },
-              ]}
-            >
-              <View style={styles.prescriptionPaperHeader}>
-                <AppIcon name="medical" size="md" color={colors.primaryDark} />
-                <Text style={styles.paperClinicName}>
-                  {facilityName || 'Government Medical Facility'}
+            {imageLoadError ? (
+              <View style={styles.errorContainer}>
+                <AppIcon name="warning" size="lg" color={colors.warningText} />
+                <Text style={styles.errorTitle}>
+                  {t('documents.cannotOpen', { defaultValue: 'Document could not be opened.' })}
                 </Text>
-                <Text style={styles.paperSubClinic}>State of Maharashtra · Public Health Department</Text>
-                <View style={styles.paperDivider} />
-              </View>
-
-              <View style={styles.paperPatientMeta}>
-                <Text style={styles.paperMetaItem}>
-                  <Text style={styles.boldLabel}>Patient: </Text>{patientName}
-                </Text>
-                <Text style={styles.paperMetaItem}>
-                  <Text style={styles.boldLabel}>Date: </Text>{formattedDate.split(',')[0]}
+                <Text style={styles.errorDesc}>
+                  {t('documents.cannotOpenDesc', {
+                    defaultValue: 'The image file could not be read or is no longer present on device storage.',
+                  })}
                 </Text>
               </View>
-
-              {/* Document Image Representation */}
-              <View style={styles.paperBody}>
-                <View style={styles.rxSymbolBox}>
-                  <Text style={styles.rxSymbol}>℞</Text>
+            ) : document.localPath && !document.localPath.includes('/local/storage/prescriptions/rx_doc_') ? (
+              <View style={[styles.imageWrapper, { transform: [{ scale: zoomLevel }] }]}>
+                <Image
+                  source={{ uri: document.localPath }}
+                  style={[
+                    styles.previewImage,
+                    {
+                      width: Math.min(width - 64, 520),
+                      height: Math.min(height * 0.55, 600),
+                    },
+                  ]}
+                  resizeMode="contain"
+                  onError={() => setImageLoadError(true)}
+                />
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.documentPaper,
+                  { transform: [{ scale: zoomLevel }] },
+                ]}
+              >
+                <View style={styles.prescriptionPaperHeader}>
+                  <AppIcon name="medical" size="md" color={colors.primaryDark} />
+                  <Text style={styles.paperClinicName}>
+                    {facilityName || 'Government Medical Facility'}
+                  </Text>
+                  <Text style={styles.paperSubClinic}>State of Maharashtra · Public Health Department</Text>
+                  <View style={styles.paperDivider} />
                 </View>
-                <Text style={styles.paperHandwritingMock}>
-                  1. Tab. Labetalol 100mg - 1 BD x 14 days{'\n'}
-                  2. Cap. Calcium + Vit D3 - 1 OD x 30 days{'\n'}
-                  3. Tab. Paracetamol 500mg - SOS for headache{'\n\n'}
-                  Adv: Low sodium diet, BP check in 7 days.{'\n'}
-                  Emergency warning signs explained.
-                </Text>
-              </View>
 
-              <View style={styles.paperFooter}>
-                <View style={styles.verifiedStampBox}>
-                  <AppIcon name="check" size="xs" color={colors.successText} />
-                  <Text style={styles.verifiedStampText}>Clinically Documented & Verified</Text>
+                <View style={styles.paperPatientMeta}>
+                  <Text style={styles.paperMetaItem}>
+                    <Text style={styles.boldLabel}>Patient: </Text>{patientName}
+                  </Text>
+                  <Text style={styles.paperMetaItem}>
+                    <Text style={styles.boldLabel}>Date: </Text>{formattedDate.split(',')[0]}
+                  </Text>
+                </View>
+
+                {/* Document Image Representation */}
+                <View style={styles.paperBody}>
+                  <View style={styles.rxSymbolBox}>
+                    <Text style={styles.rxSymbol}>℞</Text>
+                  </View>
+                  <Text style={styles.paperHandwritingMock}>
+                    1. Tab. Labetalol 100mg - 1 BD x 14 days{'\n'}
+                    2. Cap. Calcium + Vit D3 - 1 OD x 30 days{'\n'}
+                    3. Tab. Paracetamol 500mg - SOS for headache{'\n\n'}
+                    Adv: Low sodium diet, BP check in 7 days.{'\n'}
+                    Emergency warning signs explained.
+                  </Text>
+                </View>
+
+                <View style={styles.paperFooter}>
+                  <View style={styles.verifiedStampBox}>
+                    <AppIcon name="check" size="xs" color={colors.successText} />
+                    <Text style={styles.verifiedStampText}>Clinically Documented & Verified</Text>
+                  </View>
                 </View>
               </View>
-            </View>
+            )}
           </ScrollView>
 
           {/* Footer */}
@@ -187,7 +220,9 @@ export const ClinicalDocumentViewerModal: React.FC<ClinicalDocumentViewerModalPr
             <View style={styles.offlineReassurance}>
               <AppIcon name="synced" size="xs" color={colors.successText} />
               <Text style={styles.offlineReassuranceText}>
-                {t('documents.offlineAvailable', { defaultValue: 'Stored securely on device · Offline accessible' })}
+                {document.remoteStorageKey
+                  ? t('documents.synced', { defaultValue: 'Synced with cloud vault' })
+                  : t('documents.offlineAvailable', { defaultValue: 'Saved on this device · Waiting to sync' })}
               </Text>
             </View>
             <AppButton
@@ -443,5 +478,33 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.successText,
     fontWeight: '600',
+  },
+  imageWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
+  previewImage: {
+    borderRadius: layout.borderRadiusSm,
+    backgroundColor: '#000',
+  },
+  errorContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusMd,
+    gap: spacing.sm,
+    maxWidth: 320,
+  },
+  errorTitle: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  errorDesc: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
 });

@@ -245,4 +245,51 @@ export const careObligationRepository = {
 
     return obligations;
   },
+
+  /**
+   * Insert or update an explicit persisted care obligation.
+   */
+  async upsertObligation(obligation: Partial<CareObligation> & { id: string; patientId: string; type: any; status: any; priority: number; title: string; description: string; dueAt: string; assignedRole: any; sourceEntity: string; sourceEntityId: string; actionType: any }): Promise<void> {
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    await db.runAsync(
+      `INSERT INTO care_obligations (
+        id, patient_id, type, status, clinical_urgency, priority, title, description,
+        due_at, overdue_days, facility_id, assigned_role, source_entity, source_entity_id,
+        action_type, action_route, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        status = excluded.status,
+        clinical_urgency = excluded.clinical_urgency,
+        priority = excluded.priority,
+        title = excluded.title,
+        description = excluded.description,
+        due_at = excluded.due_at,
+        overdue_days = excluded.overdue_days,
+        facility_id = excluded.facility_id,
+        assigned_role = excluded.assigned_role,
+        action_type = excluded.action_type,
+        action_route = excluded.action_route,
+        updated_at = excluded.updated_at;`,
+      obligation.id,
+      obligation.patientId,
+      obligation.type,
+      obligation.status,
+      obligation.clinicalUrgency || 'routine',
+      obligation.priority,
+      obligation.title,
+      obligation.description,
+      obligation.dueAt,
+      obligation.overdueDays || 0,
+      obligation.facilityId || null,
+      obligation.assignedRole,
+      obligation.sourceEntity,
+      obligation.sourceEntityId,
+      obligation.actionType,
+      obligation.actionRoute || null,
+      obligation.createdAt || now,
+      obligation.updatedAt || now
+    );
+  },
 };

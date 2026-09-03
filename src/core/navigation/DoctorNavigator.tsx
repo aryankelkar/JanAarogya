@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { DoctorTabParamList } from '../../types/navigation';
 import { Patient, Referral } from '../../types/domain';
 import { DoctorReferralQueueScreen } from '../../features/referral/screens/DoctorReferralQueueScreen';
+import { DoctorReferralDetailScreen } from '../../features/referral/screens/DoctorReferralDetailScreen';
 import { DoctorConsultationWorkspaceScreen } from '../../features/doctor/screens/DoctorConsultationWorkspaceScreen';
 import { WritePrescriptionScreen } from '../../features/prescription/screens/WritePrescriptionScreen';
 import { TeleconsultationScreen } from '../../features/consultation/screens/TeleconsultationScreen';
@@ -23,12 +24,22 @@ import { DesktopNavbar, NavItem } from '../../components/layout/DesktopNavbar';
 
 export type DoctorStackParamList = {
   DoctorQueue: undefined;
+  ReferralDetail: { referralId: string };
+  ConsultationWorkspace: { referral: Referral; patient: Patient };
+  WriteRxDetail: { patient: Patient };
+  TeleconsultDetail: { patient: Patient; referral?: Referral };
+};
+
+export type DoctorReferralTrackingStackParamList = {
+  ReferralTrackingList: { initialTab?: 'active' | 'follow_up' | 'completed' | 'all' } | undefined;
+  ReferralDetail: { referralId: string };
   ConsultationWorkspace: { referral: Referral; patient: Patient };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
 };
 
 const Stack = createNativeStackNavigator<DoctorStackParamList>();
+const TrackingStack = createNativeStackNavigator<DoctorReferralTrackingStackParamList>();
 const Tab = createBottomTabNavigator<DoctorTabParamList>();
 
 function DoctorConsultStackNavigator() {
@@ -37,8 +48,23 @@ function DoctorConsultStackNavigator() {
       <Stack.Screen name="DoctorQueue">
         {(props: any) => (
           <DoctorReferralQueueScreen
-            onSelectReferral={(referral, patient) =>
+            onSelectReferral={(referral) =>
+              props.navigation.navigate('ReferralDetail', { referralId: referral.id })
+            }
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="ReferralDetail">
+        {(props: NativeStackScreenProps<DoctorStackParamList, 'ReferralDetail'>) => (
+          <DoctorReferralDetailScreen
+            referralId={props.route.params.referralId}
+            onBack={() => props.navigation.goBack()}
+            onNavigateToConsultation={(referral, patient) =>
               props.navigation.navigate('ConsultationWorkspace', { referral, patient })
+            }
+            onNavigateToTeleconsultation={(patient, referral) =>
+              props.navigation.navigate('TeleconsultDetail', { patient, referral })
             }
           />
         )}
@@ -88,6 +114,85 @@ function DoctorConsultStackNavigator() {
         )}
       </Stack.Screen>
     </Stack.Navigator>
+  );
+}
+
+function DoctorReferralTrackingStackNavigator() {
+  return (
+    <TrackingStack.Navigator screenOptions={{ headerShown: false }}>
+      <TrackingStack.Screen name="ReferralTrackingList">
+        {(props: any) => (
+          <ReferralTrackingScreen
+            initialTab={props.route?.params?.initialTab}
+            onSelectReferral={(referralId) =>
+              props.navigation.navigate('ReferralDetail', { referralId })
+            }
+            onNavigateToConsultation={(referral, patient) =>
+              props.navigation.navigate('ConsultationWorkspace', { referral, patient })
+            }
+          />
+        )}
+      </TrackingStack.Screen>
+
+      <TrackingStack.Screen name="ReferralDetail">
+        {(props: NativeStackScreenProps<DoctorReferralTrackingStackParamList, 'ReferralDetail'>) => (
+          <DoctorReferralDetailScreen
+            referralId={props.route.params.referralId}
+            onBack={() => props.navigation.goBack()}
+            onNavigateToConsultation={(referral, patient) =>
+              props.navigation.navigate('ConsultationWorkspace', { referral, patient })
+            }
+            onNavigateToTeleconsultation={(patient, referral) =>
+              props.navigation.navigate('TeleconsultDetail', { patient, referral })
+            }
+          />
+        )}
+      </TrackingStack.Screen>
+
+      <TrackingStack.Screen name="ConsultationWorkspace">
+        {(props: NativeStackScreenProps<DoctorReferralTrackingStackParamList, 'ConsultationWorkspace'>) => (
+          <DoctorConsultationWorkspaceScreen
+            referral={props.route.params.referral}
+            patient={props.route.params.patient}
+            onNavigateToTeleconsultation={(patient, referral) =>
+              props.navigation.navigate('TeleconsultDetail', { patient, referral })
+            }
+            onBack={() => props.navigation.goBack()}
+            onConsultationCompleted={() => props.navigation.goBack()}
+          />
+        )}
+      </TrackingStack.Screen>
+
+      <TrackingStack.Screen name="WriteRxDetail">
+        {(props: NativeStackScreenProps<DoctorReferralTrackingStackParamList, 'WriteRxDetail'>) => (
+          <WritePrescriptionScreen
+            patient={props.route.params.patient}
+            onSaved={() => props.navigation.goBack()}
+            onCancel={() => props.navigation.goBack()}
+          />
+        )}
+      </TrackingStack.Screen>
+
+      <TrackingStack.Screen name="TeleconsultDetail">
+        {(props: NativeStackScreenProps<DoctorReferralTrackingStackParamList, 'TeleconsultDetail'>) => (
+          <TeleconsultationScreen
+            patient={props.route.params.patient}
+            referral={props.route.params.referral}
+            onNavigateToWorkspace={(patient, referral) => {
+              if (referral) {
+                props.navigation.navigate('ConsultationWorkspace', { referral, patient });
+              } else {
+                props.navigation.goBack();
+              }
+            }}
+            onNavigateToWriteRx={(patient) =>
+              props.navigation.navigate('WriteRxDetail', { patient })
+            }
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </TrackingStack.Screen>
+    </TrackingStack.Navigator>
   );
 }
 
@@ -157,8 +262,10 @@ export const DoctorNavigator = () => {
           const focusedRoute = getFocusedRouteNameFromRoute(route) ?? 'DoctorQueue';
           const isWorkflow = focusedRoute !== 'DoctorQueue';
           return {
-            title: t('navigation.consultQueue', { defaultValue: 'Consultation Queue' }),
-            tabBarStyle: (isMobile && !isWorkflow)
+            title: t('navigation.consultQueue', { defaultValue: 'Referral Worklist' }),
+            tabBarStyle: isWorkflow
+              ? { display: 'none', height: 0 }
+              : isMobile
               ? {
                   backgroundColor: colors.surface,
                   borderTopColor: colors.borderSubtle,
@@ -176,29 +283,45 @@ export const DoctorNavigator = () => {
       />
       <Tab.Screen
         name="ReferralTracking"
-        options={{
-          title: t('navigation.referrals', { defaultValue: 'Referrals' }),
-          tabBarIcon: ({ color, focused }) => (
-            <AppIcon name="nav-referrals" size="md" color={color} focused={focused} />
-          ),
+        component={DoctorReferralTrackingStackNavigator}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route) ?? 'ReferralTrackingList';
+          const isWorkflow = focusedRoute !== 'ReferralTrackingList';
+          return {
+            title: t('navigation.referrals', { defaultValue: 'Referrals' }),
+            tabBarStyle: isWorkflow
+              ? { display: 'none', height: 0 }
+              : isMobile
+              ? {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.borderSubtle,
+                  borderTopWidth: 1.5,
+                  minHeight: 64,
+                  paddingBottom: 10,
+                  paddingTop: 8,
+                }
+              : { display: 'none', height: 0 },
+            tabBarIcon: ({ color, focused }) => (
+              <AppIcon name="nav-referrals" size="md" color={color} focused={focused} />
+            ),
+          };
         }}
-      >
-        {(props: any) => (
-          <ReferralTrackingScreen
-            onNavigateToConsultation={(referral, patient) => {
-              props.navigation.navigate('ConsultQueue', {
-                screen: 'ConsultationWorkspace',
-                params: { referral, patient },
-              });
-            }}
-          />
-        )}
-      </Tab.Screen>
+      />
       <Tab.Screen
         name="Profile"
         component={AppProfileScreen}
         options={{
           title: t('navigation.profile', { defaultValue: 'Profile' }),
+          tabBarStyle: isMobile
+            ? {
+                backgroundColor: colors.surface,
+                borderTopColor: colors.borderSubtle,
+                borderTopWidth: 1.5,
+                minHeight: 64,
+                paddingBottom: 10,
+                paddingTop: 8,
+              }
+            : { display: 'none', height: 0 },
           tabBarIcon: ({ color, focused }) => (
             <AppIcon name="nav-profile" size="md" color={color} focused={focused} />
           ),

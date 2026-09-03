@@ -331,6 +331,17 @@ export function useAuth() {
   };
 
   /**
+   * Dedicated Pharmacist / Chemist login.
+   */
+  const loginAsChemist = async (input: { identifier: string; password: string }): Promise<boolean> => {
+    return signInStaff({
+      identifier: input.identifier,
+      password: input.password,
+      requiredRole: 'chemist',
+    });
+  };
+
+  /**
    * Real Supabase Email and Password login for Staff.
    */
   const loginWithEmail = async (input: EmailAuthInput) => {
@@ -409,6 +420,7 @@ export function useAuth() {
     loginWithEmail,
     loginAsAsha,
     loginAsDoctor,
+    loginAsChemist,
     loginAsAdmin,
     signInStaff,
     register,

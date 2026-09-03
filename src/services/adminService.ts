@@ -47,6 +47,15 @@ export interface CreateASHAInput {
   staffIdentifier?: string;
 }
 
+export interface CreateChemistInput {
+  name: string;
+  email: string;
+  phone?: string;
+  facilityId: string;
+  initialPassword?: string;
+  staffIdentifier?: string;
+}
+
 export interface AdminServiceResult<T = any> {
   success: boolean;
   data?: T;
@@ -57,6 +66,7 @@ export interface SystemOverviewMetrics {
   patientCount: number;
   doctorCount: number;
   ashaCount: number;
+  chemistCount?: number;
   facilityCount: number;
   activeReferralCount: number;
   pendingSyncCount: number;
@@ -110,8 +120,20 @@ export const adminService = {
         logger.warn('AdminService', 'Notice registering Supabase Auth user', { error: String(authErr) });
       }
 
-      // 2. Upsert to remote Supabase users table
+      // 2. Upsert to remote Supabase profiles and users table
       try {
+        await supabase.from('profiles').upsert({
+          id: provisionedUserId,
+          role: 'doctor',
+          name: input.name.trim(),
+          email: cleanEmail,
+          phone: cleanPhone || null,
+          staff_identifier: staffId,
+          facility_id: input.facilityId,
+          specialization: input.specialization || 'General Medicine',
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        });
         await supabase.from('users').upsert({
           id: provisionedUserId,
           role: 'doctor',
@@ -222,8 +244,21 @@ export const adminService = {
         logger.warn('AdminService', 'Notice registering Supabase Auth user', { error: String(authErr) });
       }
 
-      // 2. Upsert to remote Supabase users table
+      // 2. Upsert to remote Supabase profiles and users table
       try {
+        await supabase.from('profiles').upsert({
+          id: provisionedUserId,
+          role: 'asha',
+          name: input.name.trim(),
+          email: cleanEmail,
+          phone: numericPhone || null,
+          staff_identifier: staffId,
+          assigned_catchment: input.village.trim(),
+          assigned_block: assignedBlock,
+          facility_id: input.facilityId || null,
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        });
         await supabase.from('users').upsert({
           id: provisionedUserId,
           role: 'asha',
@@ -279,6 +314,123 @@ export const adminService = {
       return { success: true, data: profile };
     } catch (err) {
       logger.error('AdminService', 'ASHA provisioning error', { error: String(err) });
+      return {
+        success: false,
+        error: String(err),
+      };
+    }
+  },
+
+  /**
+   * Provision a new Pharmacist / Chemist account securely.
+   */
+  async createChemist(input: CreateChemistInput): Promise<AdminServiceResult<Profile>> {
+    const isOnline = useSessionStore.getState().isOnline;
+    const currentAdminId = useSessionStore.getState().userId || 'admin_user';
+
+    if (!isOnline) {
+      return {
+        success: false,
+        error: 'Internet connection is required to provision staff accounts.',
+      };
+    }
+
+    const cleanEmail = input.email.trim().toLowerCase();
+    const cleanPhone = input.phone ? input.phone.trim() : '';
+    const staffId = input.staffIdentifier || generateStaffIdentifier('chemist');
+
+    try {
+      logger.info('AdminService', `Provisioning Chemist: ${input.name} (${cleanEmail}) [${staffId}]...`);
+
+      let provisionedUserId = generateUUID();
+      const initialPassword = input.initialPassword || 'Password@123';
+
+      // 1. Create Supabase Auth user
+      try {
+        const { data: authData } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: initialPassword,
+          options: {
+            data: {
+              name: input.name.trim(),
+              role: 'chemist',
+              facility_id: input.facilityId,
+              staff_identifier: staffId,
+              phone: cleanPhone || null,
+            },
+          },
+        });
+        if (authData?.user?.id) {
+          provisionedUserId = authData.user.id;
+        }
+      } catch (authErr) {
+        logger.warn('AdminService', 'Notice registering Supabase Auth user', { error: String(authErr) });
+      }
+
+      // 2. Upsert to remote Supabase profiles and users table
+      try {
+        await supabase.from('profiles').upsert({
+          id: provisionedUserId,
+          role: 'chemist',
+          name: input.name.trim(),
+          email: cleanEmail,
+          phone: cleanPhone || null,
+          staff_identifier: staffId,
+          facility_id: input.facilityId,
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        });
+        await supabase.from('users').upsert({
+          id: provisionedUserId,
+          role: 'chemist',
+          name: input.name.trim(),
+          email: cleanEmail,
+          phone: cleanPhone || null,
+          staff_identifier: staffId,
+          facility_id: input.facilityId,
+          language: 'en',
+          updated_at: new Date().toISOString(),
+        });
+      } catch (remoteUserErr) {
+        logger.warn('AdminService', 'Notice syncing chemist to remote Supabase', { error: String(remoteUserErr) });
+      }
+
+      // 3. Persist locally to SQLite profile cache
+      const profile: Profile = {
+        id: provisionedUserId,
+        role: 'chemist',
+        name: input.name.trim(),
+        email: cleanEmail,
+        phone: cleanPhone,
+        staffIdentifier: staffId,
+        facilityId: input.facilityId,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await profileRepository.upsert(profile);
+
+      // 4. Record local audit event
+      await auditEventRepository.logEvent({
+        actorId: currentAdminId,
+        actorRole: 'admin',
+        eventType: 'ADMIN_CREATED_CHEMIST',
+        entityType: 'profiles',
+        entityId: profile.id,
+        facilityId: input.facilityId,
+        metadata: {
+          chemistName: profile.name,
+          email: cleanEmail,
+          staffIdentifier: staffId,
+          facilityId: input.facilityId,
+        },
+      });
+
+      logger.info('AdminService', `Chemist ${profile.name} (${staffId}) provisioned successfully.`);
+      return { success: true, data: profile };
+    } catch (err) {
+      logger.error('AdminService', 'Chemist provisioning error', { error: String(err) });
       return {
         success: false,
         error: String(err),
@@ -431,6 +583,7 @@ export const adminService = {
         patients,
         doctors,
         ashas,
+        chemists,
         facilities,
         activeReferrals,
         pendingSync,
@@ -439,6 +592,7 @@ export const adminService = {
         patientRepository.getAll(),
         profileRepository.getByRole('doctor'),
         profileRepository.getByRole('asha'),
+        profileRepository.getByRole('chemist'),
         facilityRepository.getAll(),
         referralRepository.getDoctorQueue(),
         syncQueueRepository.getPendingItems(),
@@ -449,6 +603,7 @@ export const adminService = {
         patientCount: patients.length,
         doctorCount: doctors.length,
         ashaCount: ashas.length,
+        chemistCount: chemists.length,
         facilityCount: facilities.length,
         activeReferralCount: activeReferrals.length,
         pendingSyncCount: pendingSync.length,
@@ -460,6 +615,7 @@ export const adminService = {
         patientCount: 0,
         doctorCount: 0,
         ashaCount: 0,
+        chemistCount: 0,
         facilityCount: 0,
         activeReferralCount: 0,
         pendingSyncCount: 0,

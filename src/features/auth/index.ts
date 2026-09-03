@@ -2,6 +2,7 @@ export * from './screens/AuthEntryScreen';
 export * from './screens/PatientLoginScreen';
 export * from './screens/AshaLoginScreen';
 export * from './screens/DoctorLoginScreen';
+export * from './screens/ChemistLoginScreen';
 export * from './screens/AdminLoginScreen';
 export * from './screens/StaffLoginScreen';
 export * from './screens/LoginScreen';

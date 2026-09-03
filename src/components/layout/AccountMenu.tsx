@@ -52,6 +52,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ style }) => {
     patient: t('auth.patientCardTitle', { defaultValue: 'Patient / नागरिक' }),
     asha: t('auth.ashaCardTitle', { defaultValue: 'ASHA Worker / आशा' }),
     doctor: t('auth.doctorCardTitle', { defaultValue: 'Doctor / डॉक्टर' }),
+    chemist: t('roles.chemist', { defaultValue: 'Pharmacist / Chemist' }),
     admin: t('auth.adminRole', { defaultValue: 'Administrator / प्रशासक' }),
   };
 

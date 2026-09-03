@@ -343,6 +343,37 @@ export const consultationService = {
           };
         }
 
+        // C.0. Settle Prior Pending Follow-ups for this referral (early completion supported)
+        const priorPendingFollowups = await txDb.getAllAsync<{ id: string }>(
+          `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending';`,
+          referralId
+        );
+        if (priorPendingFollowups.length > 0) {
+          await txDb.runAsync(
+            `UPDATE followups
+             SET status = 'completed', updated_at = ?
+             WHERE referral_id = ? AND status = 'pending';`,
+            now,
+            referralId
+          );
+          for (const pf of priorPendingFollowups) {
+            await syncQueueRepository.enqueue(
+              {
+                entityType: 'followups',
+                entityId: pf.id,
+                operation: 'update',
+                payload: {
+                  id: pf.id,
+                  status: 'completed',
+                  updated_at: now,
+                },
+                userId: doctorId,
+              },
+              txDb
+            );
+          }
+        }
+
         // C. Insert Follow-up Record if requested
         if (followUpRequired) {
           if (faultInjectionPoint === 'DURING_FOLLOWUP') {
@@ -554,7 +585,7 @@ export const consultationService = {
 
         await txDb.runAsync(
           `INSERT INTO audit_events (
-            id, actor_id, actor_role, event_type, entity_type, entity_id, facility_id, details, created_at
+            id, actor_id, actor_role, event_type, entity_type, entity_id, facility_id, metadata_json, created_at
           ) VALUES (?, ?, 'doctor', 'CONSULTATION_COMPLETED', 'encounters', ?, ?, ?, ?);`,
           auditEventId,
           doctorId,

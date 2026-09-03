@@ -10,10 +10,11 @@ import { AuthEntryScreen } from '../screens/AuthEntryScreen';
 import { PatientLoginScreen } from '../screens/PatientLoginScreen';
 import { AshaLoginScreen } from '../screens/AshaLoginScreen';
 import { DoctorLoginScreen } from '../screens/DoctorLoginScreen';
+import { ChemistLoginScreen } from '../screens/ChemistLoginScreen';
 import { AdminLoginScreen } from '../screens/AdminLoginScreen';
 import { colors } from '../../../core/theme';
 
-export type AuthScreenName = 'entry' | 'patientLogin' | 'ashaLogin' | 'doctorLogin' | 'adminLogin';
+export type AuthScreenName = 'entry' | 'patientLogin' | 'ashaLogin' | 'doctorLogin' | 'chemistLogin' | 'adminLogin';
 
 export const AuthNavigator: React.FC = () => {
   const [currentScreen, setCurrentScreen] = useState<AuthScreenName>('entry');
@@ -28,6 +29,10 @@ export const AuthNavigator: React.FC = () => {
 
   const handleDoctorSelect = () => {
     setCurrentScreen('doctorLogin');
+  };
+
+  const handleChemistSelect = () => {
+    setCurrentScreen('chemistLogin');
   };
 
   const handleAdminSelect = () => {
@@ -45,6 +50,7 @@ export const AuthNavigator: React.FC = () => {
           onSelectPatient={handlePatientSelect}
           onSelectAsha={handleAshaSelect}
           onSelectDoctor={handleDoctorSelect}
+          onSelectChemist={handleChemistSelect}
           onSelectAdmin={handleAdminSelect}
         />
       )}
@@ -66,6 +72,12 @@ export const AuthNavigator: React.FC = () => {
 
       {currentScreen === 'doctorLogin' && (
         <DoctorLoginScreen
+          onBack={handleBackToEntry}
+        />
+      )}
+
+      {currentScreen === 'chemistLogin' && (
+        <ChemistLoginScreen
           onBack={handleBackToEntry}
         />
       )}

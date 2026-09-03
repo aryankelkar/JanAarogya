@@ -45,6 +45,15 @@ export const CONTROLLED_CLINICAL_TERMS: Record<string, ClinicalTermDefinition> =
     mr_doctor: 'System Administrator',
     category: 'role',
   },
+  ROLE_CHEMIST: {
+    canonical: 'chemist',
+    en: 'Pharmacist / Chemist',
+    hi_patient: 'दवा वितरक (फार्मासिस्ट)',
+    hi_doctor: 'Pharmacist / Chemist',
+    mr_patient: 'औषध निर्माता (फार्मासिस्ट)',
+    mr_doctor: 'Pharmacist / Chemist',
+    category: 'role',
+  },
 
   // Urgency
   URGENCY_EMERGENCY: {
@@ -232,6 +241,71 @@ export const CONTROLLED_CLINICAL_TERMS: Record<string, ClinicalTermDefinition> =
     mr_patient: 'ऑफलाइन मोड (माहिती फोनमध्ये सुरक्षित आहे)',
     mr_doctor: 'Offline Mode (Local SQLite WAL Active)',
     category: 'sync_state',
+  },
+
+  // Pharmacy Dispensing Terms
+  DISPENSING_PENDING: {
+    canonical: 'PENDING',
+    en: 'Pending Dispensation',
+    hi_patient: 'दवा वितरण बाकी है',
+    hi_doctor: 'Pending Dispensation',
+    mr_patient: 'औषध मिळणे बाकी आहे',
+    mr_doctor: 'Pending Dispensation',
+    category: 'dispensing',
+  },
+  DISPENSING_PARTIALLY_DISPENSED: {
+    canonical: 'PARTIALLY_DISPENSED',
+    en: 'Partially Dispensed',
+    hi_patient: 'कुछ दवाएं दी गईं',
+    hi_doctor: 'Partially Dispensed',
+    mr_patient: 'काही औषधे दिली गेली',
+    mr_doctor: 'Partially Dispensed',
+    category: 'dispensing',
+  },
+  DISPENSING_COMPLETED: {
+    canonical: 'DISPENSED',
+    en: 'Fully Dispensed',
+    hi_patient: 'दवा प्राप्त हो गई',
+    hi_doctor: 'Dispensed / Fulfilled',
+    mr_patient: 'औषधे प्राप्त झाली',
+    mr_doctor: 'Dispensed / Fulfilled',
+    category: 'dispensing',
+  },
+  DISPENSING_UNAVAILABLE: {
+    canonical: 'UNAVAILABLE',
+    en: 'Medicine Out of Stock',
+    hi_patient: 'अस्पताल में दवा उपलब्ध नहीं',
+    hi_doctor: 'Out of Stock (Facility Unavailable)',
+    mr_patient: 'रुग्णालयात औषध उपलब्ध नाही',
+    mr_doctor: 'Out of Stock (Facility Unavailable)',
+    category: 'dispensing',
+  },
+  STOCK_AVAILABLE: {
+    canonical: 'AVAILABLE',
+    en: 'In Stock',
+    hi_patient: 'उपलब्ध',
+    hi_doctor: 'In Stock (Optimal)',
+    mr_patient: 'उपलब्ध',
+    mr_doctor: 'In Stock (Optimal)',
+    category: 'stock',
+  },
+  STOCK_LOW: {
+    canonical: 'LOW_STOCK',
+    en: 'Low Stock Alert',
+    hi_patient: 'कम स्टॉक',
+    hi_doctor: 'Low Stock Threshold Reached',
+    mr_patient: 'कमी साठा सूचना',
+    mr_doctor: 'Low Stock Threshold Reached',
+    category: 'stock',
+  },
+  STOCK_OUT_OF_STOCK: {
+    canonical: 'OUT_OF_STOCK',
+    en: 'Out of Stock',
+    hi_patient: 'स्टॉक समाप्त',
+    hi_doctor: 'Out of Stock',
+    mr_patient: 'साठा संपला',
+    mr_doctor: 'Out of Stock',
+    category: 'stock',
   },
 };
 

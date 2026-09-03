@@ -384,9 +384,36 @@ CREATE TABLE IF NOT EXISTS sync_queue (
   attempts INTEGER NOT NULL DEFAULT 0,
   last_error TEXT,
   last_attempt_at TEXT,
+  next_retry_at TEXT,
+  error_category TEXT,
+  error_code TEXT,
+  http_status INTEGER,
+  postgres_code TEXT,
+  error_details TEXT,
+  last_error_json TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+-- Sync Metadata (Persistent high-watermarks and synchronization change tokens)
+CREATE TABLE IF NOT EXISTS sync_metadata (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Sync Reconciliation Audit (Auditable ledger of reconciled, obsolete, or resolved sync mutations)
+CREATE TABLE IF NOT EXISTS sync_reconciliation_audit (
+  id TEXT PRIMARY KEY,
+  queue_item_id INTEGER,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  payload_hash TEXT,
+  reconciliation_status TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  server_ref_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Sync Log (Audit trail of sync attempts and outcomes)
@@ -429,14 +456,62 @@ CREATE TABLE IF NOT EXISTS facility_medicines (
   id TEXT PRIMARY KEY,
   facility_id TEXT NOT NULL,
   medicine_id TEXT NOT NULL,
+  quantity_on_hand INTEGER NOT NULL DEFAULT 0,
+  reorder_level INTEGER NOT NULL DEFAULT 20,
   available_quantity INTEGER,
   availability_status TEXT NOT NULL DEFAULT 'AVAILABLE', -- 'AVAILABLE', 'LOW_STOCK', 'OUT_OF_STOCK', 'UNKNOWN', 'STALE'
   minimum_stock_level INTEGER DEFAULT 50,
   last_updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   source TEXT NOT NULL DEFAULT 'pharmacy_portal',
   is_active INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+  FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS medicine_stock_transactions (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL,
+  medicine_id TEXT NOT NULL,
+  transaction_type TEXT NOT NULL, -- 'RECEIPT', 'DISPENSE', 'RETURN', 'ADJUSTMENT', 'EXPIRED', 'DAMAGED', 'TRANSFER_IN', 'TRANSFER_OUT'
+  quantity INTEGER NOT NULL,
+  quantity_before INTEGER NOT NULL,
+  quantity_after INTEGER NOT NULL,
+  reference_id TEXT,
+  actor_id TEXT NOT NULL,
+  actor_role TEXT NOT NULL,
+  device_id TEXT,
+  idempotency_key TEXT UNIQUE,
+  notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+  FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS dispensing_records (
+  id TEXT PRIMARY KEY,
+  prescription_id TEXT NOT NULL,
+  item_index INTEGER NOT NULL DEFAULT 0,
+  patient_id TEXT NOT NULL,
+  facility_id TEXT NOT NULL,
+  medicine_id TEXT NOT NULL,
+  quantity_prescribed INTEGER NOT NULL,
+  quantity_dispensed INTEGER NOT NULL,
+  quantity_remaining INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'PARTIALLY_DISPENSED', 'DISPENSED', 'UNAVAILABLE', 'CANCELLED'
+  dispensed_by_id TEXT NOT NULL,
+  dispensed_by_name TEXT,
+  idempotency_key TEXT UNIQUE,
+  notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  synced_at TEXT,
+  FOREIGN KEY (prescription_id) REFERENCES prescriptions(id) ON DELETE CASCADE,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
   FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
 );
@@ -635,6 +710,13 @@ CREATE INDEX IF NOT EXISTS idx_facilities_ownership_status ON facilities(ownersh
 CREATE INDEX IF NOT EXISTS idx_facilities_code ON facilities(facility_code);
 CREATE INDEX IF NOT EXISTS idx_facility_medicines_fac ON facility_medicines(facility_id);
 CREATE INDEX IF NOT EXISTS idx_facility_medicines_med ON facility_medicines(medicine_id);
+CREATE INDEX IF NOT EXISTS idx_stock_tx_facility ON medicine_stock_transactions(facility_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_stock_tx_medicine ON medicine_stock_transactions(medicine_id);
+CREATE INDEX IF NOT EXISTS idx_stock_tx_idempotency ON medicine_stock_transactions(idempotency_key);
+CREATE INDEX IF NOT EXISTS idx_dispensing_rx ON dispensing_records(prescription_id);
+CREATE INDEX IF NOT EXISTS idx_dispensing_patient ON dispensing_records(patient_id);
+CREATE INDEX IF NOT EXISTS idx_dispensing_facility ON dispensing_records(facility_id);
+CREATE INDEX IF NOT EXISTS idx_dispensing_idempotency ON dispensing_records(idempotency_key);
 CREATE INDEX IF NOT EXISTS idx_facility_diagnostics_fac ON facility_diagnostics(facility_id);
 CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_pat ON diagnostic_orders(patient_id);
 CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_dest ON diagnostic_orders(destination_facility_id, status);

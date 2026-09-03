@@ -33,14 +33,18 @@ import { logger } from '../../../core/logger';
 
 interface ReferralTrackingScreenProps {
   patientId?: string;
+  initialTab?: 'active' | 'follow_up' | 'completed' | 'all';
   onBack?: () => void;
   onNavigateToConsultation?: (referral: Referral, patient: Patient) => void;
+  onSelectReferral?: (referralId: string) => void;
 }
 
 export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
   patientId,
+  initialTab,
   onBack,
   onNavigateToConsultation,
+  onSelectReferral,
 }) => {
   const { t } = useTranslation();
   const session = useSessionStore();
@@ -56,7 +60,13 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<'active' | 'follow_up' | 'completed' | 'all'>('active');
+  const [activeFilter, setActiveFilter] = useState<'active' | 'follow_up' | 'completed' | 'all'>(initialTab || 'active');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveFilter(initialTab);
+    }
+  }, [initialTab]);
 
   // Selected Detail Modal State
   const [selectedDetailItem, setSelectedDetailItem] = useState<{ referral: Referral; patient: Patient } | null>(null);
@@ -74,9 +84,10 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
       } else if (effectivePatientId) {
         refList = await referralRepository.getByPatientId(effectivePatientId);
       } else if (currentRole === 'doctor' && facilityId) {
-        // Enforce doctor facility authorization strictly at the repository level
+        // Enforce doctor facility authorization strictly at the repository level while including completed care journeys
         refList = await referralRepository.getDoctorQueue({
           filter: 'all',
+          includeCompleted: true,
           toFacilityId: facilityId,
         });
       } else {
@@ -263,14 +274,22 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
                     vitals={vitals}
                     currentDoctorId={userId}
                     facilityId={facilityId}
-                    onPressCard={() => patient && setSelectedDetailItem({ referral: item, patient })}
+                    onPressCard={() => {
+                      if (onSelectReferral) {
+                        onSelectReferral(item.id);
+                      } else if (patient) {
+                        setSelectedDetailItem({ referral: item, patient });
+                      }
+                    }}
                     onExecuteAction={(actionType) => {
                       if (actionType === 'START_CONSULTATION' || actionType === 'CONTINUE_CONSULTATION') {
                         if (patient && onNavigateToConsultation) {
                           onNavigateToConsultation(item, patient);
                         }
                       } else {
-                        if (patient) {
+                        if (onSelectReferral) {
+                          onSelectReferral(item.id);
+                        } else if (patient) {
                           setSelectedDetailItem({ referral: item, patient });
                         }
                       }

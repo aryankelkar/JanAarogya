@@ -42,8 +42,16 @@ export const colors = {
 
   // Border & Dividers
   border: '#CBD5E1', // Slate 300 - Standard input & card border
+  borderLight: '#E2E8F0', // Slate 200 - Clean lightweight separators
   borderSubtle: '#E2E8F0', // Slate 200 - Clean lightweight separators
   borderFocus: '#0F766E', // Teal 700 - Focused input outline
+
+  // Semantic Aliases
+  error: '#B91C1C',
+  errorLight: '#FEF2F2',
+  successLight: '#F0FDF4',
+  surfaceHighlight: '#F8FAFC',
+  shadow: '#0F172A',
 
   // High-Contrast Outdoor Legible Typography
   textPrimary: '#0F172A', // Slate 900 - 100% readable in sunlight
@@ -81,6 +89,13 @@ export const roleColors = {
     subtle: '#F1F5F9',
     text: '#0F172A',
     border: '#CBD5E1',
+  },
+  chemist: {
+    primary: '#059669', // Emerald 600
+    light: '#A7F3D0', // Emerald 200
+    subtle: '#ECFDF5', // Emerald 50
+    text: '#064E3B', // Emerald 900
+    border: '#A7F3D0',
   },
 };
 
@@ -211,6 +226,36 @@ export const typography = {
     lineHeight: 20,
     color: colors.textPrimary,
   },
+  bodySmall: {
+    fontSize: 13,
+    fontWeight: '400' as const,
+    lineHeight: 18,
+    color: colors.textSecondary,
+  },
+  h1: {
+    fontSize: 28,
+    fontWeight: '700' as const,
+    lineHeight: 34,
+    color: colors.textPrimary,
+  },
+  h2: {
+    fontSize: 22,
+    fontWeight: '700' as const,
+    lineHeight: 28,
+    color: colors.textPrimary,
+  },
+  h3: {
+    fontSize: 18,
+    fontWeight: '600' as const,
+    lineHeight: 24,
+    color: colors.textPrimary,
+  },
+  h4: {
+    fontSize: 16,
+    fontWeight: '600' as const,
+    lineHeight: 22,
+    color: colors.textPrimary,
+  },
 };
 
 import { Platform } from 'react-native';
@@ -222,6 +267,13 @@ export const layout = {
   borderRadiusMd: 12,
   borderRadiusLg: 16,
   borderRadiusPill: 999,
+  borderRadius: {
+    sm: 8,
+    md: 12,
+    lg: 16,
+    full: 999,
+    pill: 999,
+  },
   cardShadow: Platform.select({
     web: {
       boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03)',

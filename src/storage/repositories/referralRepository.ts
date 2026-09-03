@@ -909,7 +909,8 @@ export const referralRepository = {
    */
   async getDoctorQueue(options?: {
     toFacilityId?: string;
-    filter?: 'new' | 'in_progress' | 'urgent' | 'follow_up' | 'all';
+    filter?: 'new' | 'in_progress' | 'urgent' | 'follow_up' | 'completed' | 'all';
+    includeCompleted?: boolean;
   }): Promise<Referral[]> {
     const db = await getDatabase();
     let query = `SELECT * FROM referrals WHERE is_deleted = 0`;
@@ -931,17 +932,26 @@ export const referralRepository = {
       query += ` AND urgency IN ('urgent', 'emergency') AND status NOT IN ('Completed', 'Rejected', 'Cancelled')`;
     } else if (filter === 'follow_up') {
       query += ` AND status = 'Follow-up'`;
+    } else if (filter === 'completed') {
+      query += ` AND status IN ('Completed', 'Rejected', 'Cancelled')`;
     } else if (filter === 'all') {
-      query += ` AND status NOT IN ('Completed', 'Rejected', 'Cancelled')`;
+      if (!options?.includeCompleted) {
+        query += ` AND status NOT IN ('Completed', 'Rejected', 'Cancelled')`;
+      }
     }
 
-    // 3. Multi-Factor Prioritization: Emergency/Urgent first, then waiting duration
+    // 3. Multi-Factor Prioritization: Active Emergency/Urgent first, then waiting duration, followed by completed
     query += ` ORDER BY
+      CASE
+        WHEN status IN ('Completed', 'Rejected', 'Cancelled') THEN 2
+        ELSE 1
+      END ASC,
       CASE
         WHEN urgency = 'emergency' THEN 1
         WHEN urgency = 'urgent' THEN 2
         ELSE 3
       END ASC,
+      updated_at DESC,
       created_at ASC;`;
 
     const rows = await db.getAllAsync<ReferralRow>(query, ...params);

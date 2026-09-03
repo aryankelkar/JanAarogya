@@ -27,7 +27,8 @@ import {
   clinicalDocumentRepository,
   referralRepository,
 } from '../../../storage';
-import { Prescription, Patient, Followup, ClinicalDocument, NextStep, Referral } from '../../../types/domain';
+import { dispensingRepository } from '../../../storage/repositories/dispensingRepository';
+import { Prescription, Patient, Followup, ClinicalDocument, NextStep, Referral, PharmacyFulfillment } from '../../../types/domain';
 import { useSessionStore } from '../../../core/sessionStore';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
@@ -43,7 +44,9 @@ export const PatientRemindersScreen: React.FC = () => {
   const [documentsMap, setDocumentsMap] = useState<Record<string, ClinicalDocument>>({});
   const [selectedDocument, setSelectedDocument] = useState<ClinicalDocument | null>(null);
   const [isViewerVisible, setIsViewerVisible] = useState(false);
+  const [fulfillmentMap, setFulfillmentMap] = useState<Record<string, PharmacyFulfillment>>({});
   const [upcomingFollowups, setUpcomingFollowups] = useState<Followup[]>([]);
+  const [completedFollowups, setCompletedFollowups] = useState<Followup[]>([]);
   const [activeReferrals, setActiveReferrals] = useState<Referral[]>([]);
   const [nextStep, setNextStep] = useState<NextStep | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,7 +57,9 @@ export const PatientRemindersScreen: React.FC = () => {
       setActivePatient(null);
       setPrescriptions([]);
       setDocumentsMap({});
+      setFulfillmentMap({});
       setUpcomingFollowups([]);
+      setCompletedFollowups([]);
       setActiveReferrals([]);
       setNextStep(null);
       setIsLoading(false);
@@ -78,10 +83,22 @@ export const PatientRemindersScreen: React.FC = () => {
         if (doc.encounterId) docMap[doc.encounterId] = doc;
       }
 
+      const fulMap: Record<string, PharmacyFulfillment> = {};
+      for (const rx of rxList) {
+        try {
+          const ful = await dispensingRepository.getPrescriptionFulfillment(rx.id);
+          if (ful) fulMap[rx.id] = ful;
+        } catch {
+          // Ignore
+        }
+      }
+
       setActivePatient(patient);
       setPrescriptions(rxList);
       setDocumentsMap(docMap);
+      setFulfillmentMap(fulMap);
       setUpcomingFollowups(followups.filter((f) => f.status === 'pending'));
+      setCompletedFollowups(followups.filter((f) => f.status === 'completed'));
       setActiveReferrals(refs.filter((r) => r.status !== 'Completed' && r.status !== 'Cancelled'));
       setNextStep(step);
     } catch (err) {
@@ -98,9 +115,21 @@ export const PatientRemindersScreen: React.FC = () => {
     const unsubPatient = patientRepository.subscribe(() => {
       loadReminders();
     });
+    const unsubFollowup = followupRepository.subscribe(() => {
+      loadReminders();
+    });
+    const unsubDispensing = dispensingRepository.subscribe(() => {
+      loadReminders();
+    });
+    const unsubPrescription = prescriptionRepository.subscribe(() => {
+      loadReminders();
+    });
 
     return () => {
       unsubPatient();
+      unsubFollowup();
+      unsubDispensing();
+      unsubPrescription();
     };
   }, [loadReminders]);
 
@@ -150,8 +179,8 @@ export const PatientRemindersScreen: React.FC = () => {
           activeReferrals={activeReferrals}
         />
 
-        {/* Real Scheduled Upcoming Follow-up Checkup (Rendered ONLY when real record exists) */}
-        {upcomingFollowups.length > 0 && (
+        {/* Real Scheduled Upcoming Follow-up Checkup or Completed Care Banner */}
+        {upcomingFollowups.length > 0 ? (
           <Section style={styles.bannerSection}>
             <View style={styles.bannerRow}>
               <View style={styles.bannerIconCircle}>
@@ -175,7 +204,30 @@ export const PatientRemindersScreen: React.FC = () => {
               />
             </View>
           </Section>
-        )}
+        ) : completedFollowups.length > 0 ? (
+          <Section style={styles.bannerSectionCompleted}>
+            <View style={styles.bannerRow}>
+              <View style={styles.bannerIconCircleCompleted}>
+                <AppIcon name="check" size="md" color={colors.successText} />
+              </View>
+              <View style={styles.bannerInfo}>
+                <Text style={styles.bannerTitle}>
+                  {t('reminders.followupCompletedTitle', { defaultValue: 'Clinical Follow-Up Visit Completed' })}
+                </Text>
+                <Text style={styles.bannerSubtitle}>
+                  {t('reminders.followupCompletedDesc', {
+                    defaultValue: `Scheduled for ${new Date(completedFollowups[0].dueDate).toLocaleDateString()} • Care completed early`,
+                  })}
+                </Text>
+              </View>
+              <StatusBadge
+                label={t('common.completed', { defaultValue: 'COMPLETED' })}
+                variant="success"
+                size="sm"
+              />
+            </View>
+          </Section>
+        ) : null}
 
         {/* Prescription Medication Schedule */}
         <View style={styles.sectionHeadingRow}>
@@ -209,39 +261,53 @@ export const PatientRemindersScreen: React.FC = () => {
                 }
               />
 
-              {rx.items.map((item, index) => (
-                <View
-                  key={index}
-                  style={[styles.medicineItem, index > 0 && styles.medicineItemBorder]}
-                >
-                  <View style={styles.medicineHeader}>
-                    <View style={styles.medIconGroup}>
-                      <AppIcon name="medication" size="xs" color={colors.primary} />
-                      <Text style={styles.medicineName}>{item.medicineName}</Text>
-                    </View>
-                    <Text style={styles.medicineDosage}>{item.dosage}</Text>
-                  </View>
+              {rx.items.map((item, index) => {
+                const ful = fulfillmentMap[rx.id];
+                const fulItem = ful?.items?.find((f) => f.itemIndex === index);
+                const isDispensed = fulItem?.status === 'DISPENSED';
+                const isPartial = fulItem?.status === 'PARTIALLY_DISPENSED';
 
-                  <View style={styles.medicineDetails}>
-                    <View style={styles.detailChip}>
-                      <AppIcon name="time" size="xs" color={colors.textSecondary} />
-                      <Text style={styles.detailText}>{item.frequency}</Text>
+                return (
+                  <View
+                    key={index}
+                    style={[styles.medicineItem, index > 0 && styles.medicineItemBorder]}
+                  >
+                    <View style={styles.medicineHeader}>
+                      <View style={styles.medIconGroup}>
+                        <AppIcon name="medication" size="xs" color={colors.primary} />
+                        <Text style={styles.medicineName}>{item.medicineName}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.medicineDosage}>{item.dosage}</Text>
+                        <StatusBadge
+                          label={isDispensed ? 'Dispensed' : isPartial ? 'Partially Given' : 'To Collect'}
+                          variant={isDispensed ? 'success' : isPartial ? 'info' : 'warning'}
+                          size="sm"
+                        />
+                      </View>
                     </View>
-                    <View style={styles.detailChip}>
-                      <AppIcon name="calendar" size="xs" color={colors.textSecondary} />
-                      <Text style={styles.detailText}>
-                        {item.durationDays ? `${item.durationDays} ${t('common.days', { defaultValue: 'days' })}` : ''}
+
+                    <View style={styles.medicineDetails}>
+                      <View style={styles.detailChip}>
+                        <AppIcon name="time" size="xs" color={colors.textSecondary} />
+                        <Text style={styles.detailText}>{item.frequency}</Text>
+                      </View>
+                      <View style={styles.detailChip}>
+                        <AppIcon name="calendar" size="xs" color={colors.textSecondary} />
+                        <Text style={styles.detailText}>
+                          {item.durationDays ? `${item.durationDays} ${t('common.days', { defaultValue: 'days' })}` : ''}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {item.instructions ? (
+                      <Text style={styles.instructionsText}>
+                        {t('reminders.instructions', { defaultValue: 'Note:' })} {item.instructions}
                       </Text>
-                    </View>
+                    ) : null}
                   </View>
-
-                  {item.instructions ? (
-                    <Text style={styles.instructionsText}>
-                      {t('reminders.instructions', { defaultValue: 'Note:' })} {item.instructions}
-                    </Text>
-                  ) : null}
-                </View>
-              ))}
+                );
+              })}
 
               {/* Supporting Prescription Document Attachment */}
               {documentsMap[rx.id] ? (
@@ -302,11 +368,25 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle,
     marginBottom: spacing.md,
   },
+  bannerSectionCompleted: {
+    backgroundColor: colors.surfaceSubtle,
+    borderColor: colors.borderSubtle,
+    marginBottom: spacing.md,
+  },
   bannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   bannerIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  bannerIconCircleCompleted: {
     width: 40,
     height: 40,
     borderRadius: 20,

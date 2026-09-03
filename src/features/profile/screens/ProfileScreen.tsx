@@ -200,9 +200,16 @@ export const ProfileScreen: React.FC = () => {
                   navigation.navigate('ConsultQueue');
                 }
               }}
-              onNavigateToReferrals={() => {
+              onNavigateToReferrals={(tab) => {
                 if (profile.role === 'doctor') {
-                  navigation.navigate('ReferralTracking');
+                  if (tab) {
+                    navigation.navigate('ReferralTracking', {
+                      screen: 'ReferralTrackingList',
+                      params: { initialTab: tab },
+                    });
+                  } else {
+                    navigation.navigate('ReferralTracking');
+                  }
                 } else if (profile.role === 'patient') {
                   navigation.navigate('Referrals');
                 }

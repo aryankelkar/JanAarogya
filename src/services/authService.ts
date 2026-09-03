@@ -451,10 +451,18 @@ export const authService = {
           };
         }
         if (input.requiredRole && fallbackProfile.role !== input.requiredRole) {
+          const roleErrorMsg =
+            input.requiredRole === 'chemist'
+              ? 'These credentials are not authorized for the Pharmacist / Chemist portal.'
+              : input.requiredRole === 'doctor'
+              ? 'These credentials are not authorized for the Doctor portal.'
+              : input.requiredRole === 'asha'
+              ? 'These credentials are not authorized for the ASHA portal.'
+              : 'This account is not authorized for this portal.';
           return {
             user: null,
             token: null,
-            error: 'This account is not authorized for this portal.',
+            error: roleErrorMsg,
           };
         }
 
@@ -579,10 +587,18 @@ export const authService = {
           userRole: authoritativeRole,
           requiredRole: input.requiredRole,
         });
+        const roleErrorMsg =
+          input.requiredRole === 'chemist'
+            ? 'These credentials are not authorized for the Pharmacist / Chemist portal.'
+            : input.requiredRole === 'doctor'
+            ? 'These credentials are not authorized for the Doctor portal.'
+            : input.requiredRole === 'asha'
+            ? 'These credentials are not authorized for the ASHA portal.'
+            : 'This account is not authorized for this portal.';
         return {
           user: null,
           token: null,
-          error: 'This account is not authorized for this portal.',
+          error: roleErrorMsg,
         };
       }
 

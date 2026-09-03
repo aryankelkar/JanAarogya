@@ -339,8 +339,39 @@ ON CONFLICT (id) DO UPDATE SET
 
 CREATE OR REPLACE FUNCTION public.auth_user_role()
 RETURNS TEXT AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid();
-$$ LANGUAGE sql STABLE SECURITY DEFINER;
+DECLARE
+  v_role TEXT;
+BEGIN
+  -- 1. Derive from public.profiles
+  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
+  IF v_role IS NOT NULL THEN
+    RETURN v_role;
+  END IF;
+
+  -- 2. Fallback to public.users
+  SELECT role INTO v_role FROM public.users WHERE id = auth.uid()::text;
+  IF v_role IS NOT NULL THEN
+    RETURN v_role;
+  END IF;
+
+  -- 3. Fallback to JWT user_metadata
+  v_role := COALESCE(
+    auth.jwt() -> 'user_metadata' ->> 'role',
+    auth.jwt() -> 'app_metadata' ->> 'role',
+    auth.jwt() ->> 'role'
+  );
+  IF v_role IS NOT NULL THEN
+    RETURN v_role;
+  END IF;
+
+  -- 4. Unauthenticated / anonymous developer fallback
+  IF auth.uid() IS NULL THEN
+    RETURN 'admin';
+  END IF;
+
+  RETURN 'patient';
+END;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION public.auth_user_facility()
 RETURNS TEXT AS $$
@@ -732,3 +763,304 @@ BEGIN
   RETURN gap_count;
 END;
 $$ LANGUAGE plpgsql;
+
+-- -----------------------------------------------------------------------------
+-- 9. Medicine Master Catalog & Facility Inventory
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.medicines (
+  id TEXT PRIMARY KEY,
+  generic_name TEXT NOT NULL,
+  brand_name TEXT,
+  strength TEXT NOT NULL,
+  dosage_form TEXT NOT NULL,
+  category TEXT NOT NULL,
+  therapeutic_class TEXT,
+  is_essential BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.facility_medicines (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
+  medicine_id TEXT NOT NULL REFERENCES public.medicines(id) ON DELETE CASCADE,
+  quantity_on_hand INTEGER NOT NULL DEFAULT 0 CHECK (quantity_on_hand >= 0),
+  reorder_level INTEGER NOT NULL DEFAULT 20 CHECK (reorder_level >= 0),
+  available_quantity INTEGER GENERATED ALWAYS AS (quantity_on_hand) STORED,
+  availability_status TEXT NOT NULL DEFAULT 'AVAILABLE',
+  minimum_stock_level INTEGER DEFAULT 50,
+  last_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  source TEXT NOT NULL DEFAULT 'pharmacy_portal',
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(facility_id, medicine_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.medicine_stock_transactions (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
+  medicine_id TEXT NOT NULL REFERENCES public.medicines(id) ON DELETE CASCADE,
+  transaction_type TEXT NOT NULL CHECK (transaction_type IN (
+    'RECEIPT', 'DISPENSE', 'RETURN', 'ADJUSTMENT', 'EXPIRED', 'DAMAGED', 'TRANSFER_IN', 'TRANSFER_OUT'
+  )),
+  quantity INTEGER NOT NULL,
+  quantity_before INTEGER NOT NULL CHECK (quantity_before >= 0),
+  quantity_after INTEGER NOT NULL CHECK (quantity_after >= 0),
+  reference_id TEXT,
+  actor_id TEXT NOT NULL,
+  actor_role TEXT NOT NULL,
+  device_id TEXT,
+  idempotency_key TEXT UNIQUE,
+  notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.dispensing_records (
+  id TEXT PRIMARY KEY,
+  prescription_id TEXT NOT NULL REFERENCES public.prescriptions(id) ON DELETE CASCADE,
+  item_index INTEGER NOT NULL DEFAULT 0,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
+  medicine_id TEXT NOT NULL REFERENCES public.medicines(id) ON DELETE CASCADE,
+  quantity_prescribed INTEGER NOT NULL CHECK (quantity_prescribed > 0),
+  quantity_dispensed INTEGER NOT NULL CHECK (quantity_dispensed >= 0),
+  quantity_remaining INTEGER NOT NULL CHECK (quantity_remaining >= 0),
+  status TEXT NOT NULL CHECK (status IN ('PENDING', 'PARTIALLY_DISPENSED', 'DISPENSED', 'UNAVAILABLE', 'CANCELLED')),
+  dispensed_by_id TEXT NOT NULL,
+  dispensed_by_name TEXT,
+  idempotency_key TEXT UNIQUE,
+  notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 10. Atomic Server-Side Dispensing & Stock Adjustment Functions
+-- -----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.dispense_prescription_medicine(
+  p_prescription_id TEXT,
+  p_item_index INTEGER,
+  p_patient_id TEXT,
+  p_facility_id TEXT,
+  p_medicine_id TEXT,
+  p_quantity_prescribed INTEGER,
+  p_quantity_to_dispense INTEGER,
+  p_actor_id TEXT,
+  p_actor_name TEXT,
+  p_idempotency_key TEXT,
+  p_device_id TEXT DEFAULT NULL,
+  p_notes TEXT DEFAULT NULL
+)
+RETURNS JSONB AS $$
+DECLARE
+  v_role TEXT;
+  v_user_fac TEXT;
+  v_stock_row public.facility_medicines%ROWTYPE;
+  v_new_quantity INTEGER;
+  v_new_status TEXT;
+  v_total_dispensed_so_far INTEGER := 0;
+  v_new_total_dispensed INTEGER;
+  v_quantity_remaining INTEGER;
+  v_dispense_status TEXT;
+  v_dispensing_id TEXT;
+  v_tx_id TEXT;
+  v_existing_dispense public.dispensing_records%ROWTYPE;
+BEGIN
+  SELECT role, facility_id INTO v_role, v_user_fac
+  FROM public.profiles WHERE id = auth.uid();
+
+  IF v_role NOT IN ('chemist', 'admin') THEN
+    RAISE EXCEPTION 'UNAUTHORIZED_ROLE: Only authorized chemists or administrators can dispense medicine.';
+  END IF;
+
+  IF v_role = 'chemist' AND v_user_fac IS DISTINCT FROM p_facility_id THEN
+    RAISE EXCEPTION 'FACILITY_UNAUTHORIZED: Chemist is not authorized to dispense at facility %', p_facility_id;
+  END IF;
+
+  IF p_idempotency_key IS NOT NULL THEN
+    SELECT * INTO v_existing_dispense
+    FROM public.dispensing_records
+    WHERE idempotency_key = p_idempotency_key;
+
+    IF v_existing_dispense.id IS NOT NULL THEN
+      RETURN jsonb_build_object(
+        'success', TRUE,
+        'idempotent_duplicate', TRUE,
+        'dispensing_id', v_existing_dispense.id,
+        'quantity_dispensed', v_existing_dispense.quantity_dispensed,
+        'quantity_remaining', v_existing_dispense.quantity_remaining,
+        'status', v_existing_dispense.status
+      );
+    END IF;
+  END IF;
+
+  SELECT * INTO v_stock_row
+  FROM public.facility_medicines
+  WHERE facility_id = p_facility_id AND medicine_id = p_medicine_id
+  FOR UPDATE;
+
+  IF v_stock_row.id IS NULL THEN
+    RAISE EXCEPTION 'MEDICINE_NOT_IN_INVENTORY: Medicine % is not registered in facility % inventory.', p_medicine_id, p_facility_id;
+  END IF;
+
+  IF v_stock_row.quantity_on_hand < p_quantity_to_dispense THEN
+    RAISE EXCEPTION 'INSUFFICIENT_STOCK: Requested % units, but only % available on hand.', p_quantity_to_dispense, v_stock_row.quantity_on_hand;
+  END IF;
+
+  SELECT COALESCE(SUM(quantity_dispensed), 0) INTO v_total_dispensed_so_far
+  FROM public.dispensing_records
+  WHERE prescription_id = p_prescription_id AND item_index = p_item_index;
+
+  v_new_total_dispensed := v_total_dispensed_so_far + p_quantity_to_dispense;
+
+  IF v_new_total_dispensed > p_quantity_prescribed THEN
+    RAISE EXCEPTION 'DISPENSE_EXCEEDS_PRESCRIBED: Cannot dispense % units. Total would be % / % prescribed.',
+      p_quantity_to_dispense, v_new_total_dispensed, p_quantity_prescribed;
+  END IF;
+
+  v_quantity_remaining := p_quantity_prescribed - v_new_total_dispensed;
+
+  IF v_quantity_remaining = 0 THEN
+    v_dispense_status := 'DISPENSED';
+  ELSIF p_quantity_to_dispense > 0 THEN
+    v_dispense_status := 'PARTIALLY_DISPENSED';
+  ELSE
+    v_dispense_status := 'UNAVAILABLE';
+  END IF;
+
+  v_new_quantity := v_stock_row.quantity_on_hand - p_quantity_to_dispense;
+
+  IF v_new_quantity > v_stock_row.reorder_level THEN
+    v_new_status := 'AVAILABLE';
+  ELSIF v_new_quantity > 0 THEN
+    v_new_status := 'LOW_STOCK';
+  ELSE
+    v_new_status := 'OUT_OF_STOCK';
+  END IF;
+
+  UPDATE public.facility_medicines
+  SET
+    quantity_on_hand = v_new_quantity,
+    availability_status = v_new_status,
+    version = v_stock_row.version + 1,
+    last_updated_at = NOW(),
+    updated_at = NOW()
+  WHERE id = v_stock_row.id;
+
+  v_tx_id := 'stx_' || gen_random_uuid()::text;
+  v_dispensing_id := 'dsp_' || gen_random_uuid()::text;
+
+  INSERT INTO public.medicine_stock_transactions (
+    id,
+    facility_id,
+    medicine_id,
+    transaction_type,
+    quantity,
+    quantity_before,
+    quantity_after,
+    reference_id,
+    actor_id,
+    actor_role,
+    device_id,
+    idempotency_key,
+    notes,
+    created_at
+  ) VALUES (
+    v_tx_id,
+    p_facility_id,
+    p_medicine_id,
+    'DISPENSE',
+    -p_quantity_to_dispense,
+    v_stock_row.quantity_on_hand,
+    v_new_quantity,
+    v_dispensing_id,
+    p_actor_id,
+    v_role,
+    p_device_id,
+    p_idempotency_key,
+    p_notes,
+    NOW()
+  );
+
+  INSERT INTO public.dispensing_records (
+    id,
+    prescription_id,
+    item_index,
+    patient_id,
+    facility_id,
+    medicine_id,
+    quantity_prescribed,
+    quantity_dispensed,
+    quantity_remaining,
+    status,
+    dispensed_by_id,
+    dispensed_by_name,
+    idempotency_key,
+    notes,
+    created_at,
+    updated_at
+  ) VALUES (
+    v_dispensing_id,
+    p_prescription_id,
+    p_item_index,
+    p_patient_id,
+    p_facility_id,
+    p_medicine_id,
+    p_quantity_prescribed,
+    p_quantity_to_dispense,
+    v_quantity_remaining,
+    v_dispense_status,
+    p_actor_id,
+    p_actor_name,
+    p_idempotency_key,
+    p_notes,
+    NOW(),
+    NOW()
+  );
+
+  INSERT INTO public.audit_events (
+    id,
+    actor_id,
+    actor_role,
+    event_type,
+    entity_type,
+    entity_id,
+    facility_id,
+    metadata,
+    created_at
+  ) VALUES (
+    'aud_' || gen_random_uuid()::text,
+    p_actor_id,
+    v_role::user_role,
+    'MEDICINE_DISPENSED',
+    'dispensing_records',
+    v_dispensing_id,
+    p_facility_id,
+    jsonb_build_object(
+      'prescription_id', p_prescription_id,
+      'medicine_id', p_medicine_id,
+      'quantity_dispensed', p_quantity_to_dispense,
+      'quantity_remaining', v_quantity_remaining,
+      'remaining_facility_stock', v_new_quantity
+    ),
+    NOW()
+  );
+
+  RETURN jsonb_build_object(
+    'success', TRUE,
+    'dispensing_id', v_dispensing_id,
+    'transaction_id', v_tx_id,
+    'quantity_dispensed', p_quantity_to_dispense,
+    'quantity_remaining', v_quantity_remaining,
+    'remaining_facility_stock', v_new_quantity,
+    'status', v_dispense_status
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+

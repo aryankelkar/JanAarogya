@@ -201,6 +201,33 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'sync_queue', 'version', 'INTEGER DEFAULT 1');
   await ensureColumnExists(db, 'sync_queue', 'conflict_flag', 'INTEGER DEFAULT 0');
   await ensureColumnExists(db, 'sync_queue', 'conflict_reason', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'next_retry_at', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'error_category', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'error_code', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'http_status', 'INTEGER');
+  await ensureColumnExists(db, 'sync_queue', 'postgres_code', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'error_details', 'TEXT');
+  await ensureColumnExists(db, 'sync_queue', 'last_error_json', 'TEXT');
+
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS sync_metadata (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS sync_reconciliation_audit (
+      id TEXT PRIMARY KEY,
+      queue_item_id INTEGER,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      payload_hash TEXT,
+      reconciliation_status TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      server_ref_id TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
 
   // Profiles table columns
   await ensureColumnExists(db, 'profiles', 'email', 'TEXT');
@@ -210,6 +237,49 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'profiles', 'administrative_scope', 'TEXT');
   await ensureColumnExists(db, 'profiles', 'status', "TEXT DEFAULT 'active'");
   await ensureColumnExists(db, 'profiles', 'last_login_at', 'TEXT');
+
+  // Facility Medicines columns
+  await ensureColumnExists(db, 'facility_medicines', 'quantity_on_hand', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'facility_medicines', 'reorder_level', 'INTEGER DEFAULT 20');
+  await ensureColumnExists(db, 'facility_medicines', 'version', 'INTEGER DEFAULT 1');
+
+  // Medicine Stock Transactions columns
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'facility_id', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'medicine_id', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'transaction_type', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'quantity', 'INTEGER');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'quantity_before', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'quantity_after', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'reference_id', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'actor_id', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'actor_role', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'device_id', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'idempotency_key', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'notes', 'TEXT');
+  await ensureColumnExists(db, 'medicine_stock_transactions', 'version', 'INTEGER DEFAULT 1');
+
+  // Dispensing Records columns
+  await ensureColumnExists(db, 'dispensing_records', 'prescription_id', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'item_index', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'dispensing_records', 'patient_id', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'facility_id', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'medicine_id', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'quantity_prescribed', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'dispensing_records', 'quantity_dispensed', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'dispensing_records', 'quantity_remaining', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'dispensing_records', 'status', "TEXT DEFAULT 'PENDING'");
+  await ensureColumnExists(db, 'dispensing_records', 'dispensed_by_id', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'dispensed_by_name', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'idempotency_key', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'notes', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'dispensing_records', 'created_at', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'updated_at', 'TEXT');
+  await ensureColumnExists(db, 'dispensing_records', 'synced_at', 'TEXT');
+
+  // Audit Events columns
+  await ensureColumnExists(db, 'audit_events', 'details', 'TEXT');
+  await ensureColumnExists(db, 'audit_events', 'metadata_json', "TEXT DEFAULT '{}'");
 }
 
 const MIGRATIONS: Migration[] = [
@@ -499,6 +569,78 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 12,
+    description: 'Add Medicine Inventory, Stock Transactions Ledger, and Dispensing Records with baseline stock seeding',
+    up: async (db) => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS medicine_stock_transactions (
+          id TEXT PRIMARY KEY,
+          facility_id TEXT NOT NULL,
+          medicine_id TEXT NOT NULL,
+          transaction_type TEXT NOT NULL,
+          quantity INTEGER NOT NULL,
+          quantity_before INTEGER NOT NULL,
+          quantity_after INTEGER NOT NULL,
+          reference_id TEXT,
+          actor_id TEXT NOT NULL,
+          actor_role TEXT NOT NULL,
+          device_id TEXT,
+          idempotency_key TEXT UNIQUE,
+          notes TEXT,
+          version INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+          FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS dispensing_records (
+          id TEXT PRIMARY KEY,
+          prescription_id TEXT NOT NULL,
+          item_index INTEGER NOT NULL DEFAULT 0,
+          patient_id TEXT NOT NULL,
+          facility_id TEXT NOT NULL,
+          medicine_id TEXT NOT NULL,
+          quantity_prescribed INTEGER NOT NULL,
+          quantity_dispensed INTEGER NOT NULL,
+          quantity_remaining INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          dispensed_by_id TEXT NOT NULL,
+          dispensed_by_name TEXT,
+          idempotency_key TEXT UNIQUE,
+          notes TEXT,
+          version INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          synced_at TEXT,
+          FOREIGN KEY (prescription_id) REFERENCES prescriptions(id) ON DELETE CASCADE,
+          FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
+          FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+        );
+      `);
+
+      await ensureAllTableColumnsExist(db);
+      const { medicineRepository } = await import('./repositories/medicineRepository');
+      await medicineRepository.seedBaseline();
+    },
+  },
+  {
+    version: 13,
+    description: 'Add persistent sync_metadata table, sync_reconciliation_audit table, and sync_queue retry backoff & error classification columns',
+    up: async (db) => {
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 14,
+    description: 'Ensure sync_queue has both error_details and last_error_json columns for robust error diagnostics and quarantine repair compatibility',
+    up: async (db) => {
+      await ensureColumnExists(db, 'sync_queue', 'error_details', 'TEXT');
+      await ensureColumnExists(db, 'sync_queue', 'last_error_json', 'TEXT');
+      await ensureAllTableColumnsExist(db);
+    },
+  },
 ];
 
 /**
@@ -510,6 +652,7 @@ export async function runMigrations(): Promise<void> {
 
     // 1. Ensure master schema and tables exist
     await db.execAsync(SCHEMA_SQL);
+    await ensureAllTableColumnsExist(db);
 
     // 2. Ensure migrations table exists
     await db.execAsync(`

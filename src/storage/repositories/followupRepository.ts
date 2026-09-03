@@ -35,7 +35,27 @@ function mapRowToFollowup(row: FollowupRow): Followup {
   };
 }
 
+const followupSubscribers = new Set<() => void>();
+
 export const followupRepository = {
+  /**
+   * Subscribe to followup changes (local mutations and inbound sync).
+   */
+  subscribe(callback: () => void): () => void {
+    followupSubscribers.add(callback);
+    return () => followupSubscribers.delete(callback);
+  },
+
+  notifySubscribers(): void {
+    followupSubscribers.forEach((cb) => {
+      try {
+        cb();
+      } catch (err) {
+        logger.error('FollowupRepository', 'Subscriber callback error', { error: String(err) });
+      }
+    });
+  },
+
   /**
    * Schedule a new follow-up check locally and queue for sync (alias).
    */
@@ -109,6 +129,7 @@ export const followupRepository = {
       );
     });
 
+    this.notifySubscribers();
     return followup;
   },
 
@@ -139,6 +160,47 @@ export const followupRepository = {
         db
       );
     });
+
+    this.notifySubscribers();
+  },
+
+  /**
+   * Mark all pending follow-ups for a referral as completed (e.g., when care journey finishes early).
+   */
+  async completePendingFollowupsForReferral(referralId: string): Promise<void> {
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+    const rows = await db.getAllAsync<{ id: string }>(
+      `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending';`,
+      referralId
+    );
+    if (rows.length === 0) return;
+
+    await withTransaction(async (txDb) => {
+      await txDb.runAsync(
+        `UPDATE followups SET status = 'completed', updated_at = ? WHERE referral_id = ? AND status = 'pending';`,
+        now,
+        referralId
+      );
+
+      for (const r of rows) {
+        await syncQueueRepository.enqueue(
+          {
+            entityType: 'followups',
+            entityId: r.id,
+            operation: 'update',
+            payload: {
+              id: r.id,
+              status: 'completed',
+              updated_at: now,
+            },
+          },
+          txDb
+        );
+      }
+    });
+
+    this.notifySubscribers();
   },
 
   /**
@@ -234,6 +296,7 @@ export const followupRepository = {
       remoteRecord.updated_at || now,
       now
     );
+    this.notifySubscribers();
   },
 };
 

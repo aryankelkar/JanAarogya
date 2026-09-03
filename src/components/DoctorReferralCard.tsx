@@ -170,16 +170,16 @@ export const DoctorReferralCard: React.FC<DoctorReferralCardProps> = ({
       </View>
 
       {/* 5. LATEST VITALS (If available) */}
-      {vitals && (vitals.systolicBp || vitals.heartRate || vitals.spO2) ? (
+      {vitals && (vitals.systolicBp || vitals.heartRate || (vitals.spO2 !== undefined && vitals.spO2 !== null && String(vitals.spO2).trim() !== '' && !isNaN(Number(vitals.spO2)))) ? (
         <View style={styles.vitalsPillRow}>
           <Text style={styles.vitalsLabel}>Latest:</Text>
           {vitals.systolicBp && vitals.diastolicBp ? (
-            <Text style={styles.vitalVal}>BP {vitals.systolicBp}/{vitals.diastolicBp}</Text>
+            <Text style={styles.vitalVal}>BP {vitals.systolicBp}/{vitals.diastolicBp} mmHg</Text>
           ) : null}
           {vitals.heartRate ? (
-            <Text style={styles.vitalVal}>Pulse {vitals.heartRate}</Text>
+            <Text style={styles.vitalVal}>Pulse {vitals.heartRate} bpm</Text>
           ) : null}
-          {vitals.spO2 ? (
+          {vitals.spO2 !== undefined && vitals.spO2 !== null && String(vitals.spO2).trim() !== '' && !isNaN(Number(vitals.spO2)) ? (
             <Text style={styles.vitalVal}>SpO₂ {vitals.spO2}%</Text>
           ) : null}
         </View>

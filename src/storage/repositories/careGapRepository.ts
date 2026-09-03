@@ -17,8 +17,8 @@ import { patientRepository } from './patientRepository';
 import { followupRepository } from './followupRepository';
 import { referralRepository } from './referralRepository';
 import { riskAssessmentRepository } from './riskAssessmentRepository';
-import { encounterRepository } from './encounterRepository';
-import { supabase } from '../../services/supabaseClient';
+import { getVitalsByPatient } from './helpers/vitalsQueryHelper';
+import { materializeRemoteCareGap } from './helpers/careGapMaterializationHelper';
 import { CareGap, Encounter, EncounterType, Vitals } from '../../types/domain';
 import { logger } from '../../core/logger';
 
@@ -134,7 +134,7 @@ export const careGapRepository = {
 
       // Fetch patient's latest vitals snapshot
       try {
-        const vitalsList = await encounterRepository.getVitalsByPatient(patient.id);
+        const vitalsList = await getVitalsByPatient(patient.id);
         if (vitalsList.length > 0) {
           vitalsMap[patient.id] = vitalsList[0];
         }
@@ -307,51 +307,10 @@ export const careGapRepository = {
    * Apply remote inbound care gap row from Supabase into local SQLite WAL.
    */
   async applyRemoteUpdate(remoteRecord: any): Promise<void> {
-    if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
-    const db = await getDatabase();
-    const now = new Date().toISOString();
-
-    // Verify / resolve parent patient
-    let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRecord.patient_id);
-    if (!localPatient) {
-      if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-        try {
-          const { data: remotePat } = await supabase
-            .from('patients')
-            .select('*')
-            .eq('id', remoteRecord.patient_id)
-            .maybeSingle();
-
-          if (remotePat) {
-            await patientRepository.applyRemoteUpdate(remotePat);
-            localPatient = { id: remotePat.id };
-          }
-        } catch (patLookupErr) {
-          logger.warn('CareGapRepository', 'Could not resolve remote parent patient for care gap', { error: String(patLookupErr) });
-        }
-      }
-      if (!localPatient) {
-        logger.warn('CareGapRepository', `Parent patient ${remoteRecord.patient_id} missing; deferring care gap insert.`);
-        return;
-      }
+    const materialized = await materializeRemoteCareGap(remoteRecord);
+    if (materialized) {
+      this.notifyChange();
     }
-
-    await db.runAsync(
-      `INSERT OR REPLACE INTO care_gaps (
-        id, patient_id, facility_id, assigned_asha_id, type, description, detected_at, resolved_at, resolved_by_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-      remoteRecord.id,
-      remoteRecord.patient_id,
-      remoteRecord.facility_id || null,
-      remoteRecord.assigned_asha_id || null,
-      remoteRecord.type || 'stalled_referral',
-      remoteRecord.description || '',
-      remoteRecord.detected_at || now,
-      remoteRecord.resolved_at || null,
-      remoteRecord.resolved_by_id || null
-    );
-
-    this.notifyChange();
   },
 };
 

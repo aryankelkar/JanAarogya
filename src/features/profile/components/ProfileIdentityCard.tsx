@@ -84,10 +84,13 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
                 activeOpacity={onCopyIdentifier ? 0.7 : 1}
                 disabled={!onCopyIdentifier}
                 accessibilityRole={onCopyIdentifier ? 'button' : 'text'}
-                accessibilityLabel={`${t('patient.myId', { defaultValue: 'ID' })} ${identifier}`}
+                accessibilityLabel={`${role === 'patient' ? t('patient.myId', { defaultValue: 'Patient ID' }) : t('profile.staffId', { defaultValue: 'Staff ID' })} ${identifier}`}
               >
                 <Text style={styles.identifierLabel}>
-                  {t('patient.myId', { defaultValue: 'ID' })}:{' '}
+                  {role === 'patient'
+                    ? t('patient.myId', { defaultValue: 'Patient ID' })
+                    : t('profile.staffId', { defaultValue: 'Staff ID' })}
+                  :{' '}
                   <Text style={styles.identifierValue}>{identifier}</Text>
                 </Text>
               </TouchableOpacity>

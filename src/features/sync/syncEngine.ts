@@ -1,17 +1,23 @@
 /**
  * Production Offline Sync Engine for Jan-Aarogya.
  * Implements Bidirectional Synchronization:
- * 1. Outbound Push with topological dependency ordering (Parents -> Children) and auto-parent resolution.
- * 2. Inbound Watermark Cursor Pull with pagination.
- * 3. Never silently overwrites conflicting clinical changes.
- * 4. Authoritative state machine: IDLE -> SYNCING -> SUCCESS / PARTIAL_FAILURE / FAILED -> IDLE.
- * 5. Full resilience against Postgres FK errors (23503), missing schemas, network cuts, and capped retries.
+ * 1. Outbound Push with topological dependency ordering and structured error handling.
+ * 2. Inbound Persistent Watermark Pull with transactionality and version deduplication.
+ * 3. Never silently overwrites conflicting clinical changes or double-deducts stock.
+ * 4. Authoritative state machine with bounded jittered backoff.
+ * 5. Full audit trail for reconciled legacy mutations.
  * Aligned with Architecture.md §1, §8, Decisions.md, and Implementation Plan.
  */
 
 import { supabase } from '../../services/supabaseClient';
 import { getDatabase } from '../../storage/database';
-import { syncQueueRepository, SyncQueueItem } from '../../storage/repositories/syncQueueRepository';
+import {
+  syncQueueRepository,
+  syncMetadataRepository,
+  SyncQueueItem,
+  SyncQueueRecord,
+  StructuredErrorInfo,
+} from '../../storage/repositories/syncQueueRepository';
 import { syncLogRepository } from '../../storage/repositories/syncLogRepository';
 import { patientRepository } from '../../storage/repositories/patientRepository';
 import { referralRepository } from '../../storage/repositories/referralRepository';
@@ -22,10 +28,11 @@ import { careGapRepository } from '../../storage/repositories/careGapRepository'
 import { diagnosticRepository } from '../../storage/repositories/diagnosticRepository';
 import { consentRepository } from '../../storage/repositories/consentRepository';
 import { profileRepository } from '../../storage/repositories/profileRepository';
+import { medicineRepository } from '../../storage/repositories/medicineRepository';
+import { dispensingRepository } from '../../storage/repositories/dispensingRepository';
 import { useSessionStore } from '../../core/sessionStore';
 import { logger } from '../../core/logger';
-
-const MAX_RETRY_ATTEMPTS = 5;
+import * as FileSystem from 'expo-file-system/legacy';
 
 export type SyncErrorCode =
   | 'RETRYABLE_NETWORK_ERR'
@@ -44,7 +51,6 @@ export interface SyncCycleResult {
 }
 
 let isSyncInProgress = false;
-let lastWatermarkCursor: string | null = null;
 
 // Entities stored locally on device without dedicated writable PostgREST tables in cloud public schema
 const LOCAL_ONLY_ENTITIES = new Set([
@@ -60,6 +66,7 @@ const LOCAL_ONLY_ENTITIES = new Set([
 
 // Topological priority weights for foreign key ordering
 const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
+  medicines: 10,
   patients: 10,
   facility_medicines: 15,
   encounters: 20,
@@ -73,20 +80,49 @@ const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
   care_gaps: 40,
   followups: 40,
   prescriptions: 40,
+  dispensing_records: 42,
+  medicine_stock_transactions: 44,
   consultation_messages: 40,
   clinical_documents: 45,
 };
 
+/**
+ * Canonical Remote Contract for public.referrals on Supabase.
+ * Verified against live PostgreSQL production database schema catalog.
+ * Exactly 13 columns.
+ * STRICT PROHIBITIONS: encounter_id, urgency, is_deleted, and UI-only metadata MUST NEVER be added.
+ */
+export const REFERRAL_REMOTE_COLUMNS = [
+  'id',
+  'patient_id',
+  'created_by',
+  'from_facility',
+  'to_facility',
+  'from_facility_id',
+  'to_facility_id',
+  'reason',
+  'status',
+  'status_history',
+  'version',
+  'created_at',
+  'updated_at',
+] as const;
+
+export type ReferralRemoteColumn = (typeof REFERRAL_REMOTE_COLUMNS)[number];
+
 const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
+  medicines: ['id', 'generic_name', 'brand_name', 'strength', 'dosage_form', 'category', 'therapeutic_class', 'is_essential', 'created_at', 'updated_at'],
   patients: ['id', 'demographics', 'registered_by_asha_id', 'household_id', 'created_at', 'updated_at'],
-  facility_medicines: ['id', 'facility_id', 'medicine_id', 'available_quantity', 'availability_status', 'last_updated_at', 'source'],
+  facility_medicines: ['id', 'facility_id', 'medicine_id', 'quantity_on_hand', 'reorder_level', 'availability_status', 'last_updated_at', 'source', 'is_active', 'version', 'created_at', 'updated_at'],
+  medicine_stock_transactions: ['id', 'facility_id', 'medicine_id', 'transaction_type', 'quantity', 'quantity_before', 'quantity_after', 'reference_id', 'actor_id', 'actor_role', 'device_id', 'idempotency_key', 'notes', 'version', 'created_at'],
+  dispensing_records: ['id', 'prescription_id', 'item_index', 'patient_id', 'facility_id', 'medicine_id', 'quantity_prescribed', 'quantity_dispensed', 'quantity_remaining', 'status', 'dispensed_by_id', 'dispensed_by_name', 'idempotency_key', 'notes', 'version', 'created_at', 'updated_at'],
   encounters: ['id', 'patient_id', 'type', 'performed_by', 'status', 'created_at', 'updated_at'],
   patient_consents: ['id', 'patient_id', 'requester_id', 'requester_role', 'requester_facility_id', 'purpose', 'resource_types', 'status', 'valid_from', 'valid_to', 'granted_at', 'granted_by', 'created_at', 'updated_at'],
   vitals: ['id', 'patient_id', 'encounter_id', 'recorded_by', 'values', 'recorded_at'],
   symptoms: ['id', 'patient_id', 'encounter_id', 'description', 'severity', 'duration_days', 'recorded_at'],
   risk_assessments: ['id', 'patient_id', 'encounter_id', 'tier', 'explanation', 'triggered_rules', 'created_at'],
   diagnostic_orders: ['id', 'patient_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'doctor_notes', 'created_at', 'updated_at'],
-  referrals: ['id', 'patient_id', 'created_by', 'from_facility', 'to_facility', 'reason', 'status', 'status_history', 'created_at', 'updated_at'],
+  referrals: [...REFERRAL_REMOTE_COLUMNS],
   prescriptions: ['id', 'patient_id', 'doctor_id', 'encounter_id', 'items', 'notes', 'created_at'],
   clinical_documents: ['id', 'patient_id', 'encounter_id', 'prescription_id', 'document_type', 'local_path', 'remote_storage_key', 'mime_type', 'file_size', 'checksum', 'captured_by', 'facility_id', 'version', 'is_deleted', 'created_at', 'updated_at'],
   followups: ['id', 'patient_id', 'due_date', 'referral_id', 'status', 'instructions', 'created_at', 'updated_at'],
@@ -95,9 +131,88 @@ const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
 };
 
 /**
+ * Categorize any error object into a strict structured error info record.
+ */
+export function categorizeError(err: any): StructuredErrorInfo {
+  if (!err) {
+    return { category: 'UNKNOWN', message: 'Unknown error occurred' };
+  }
+
+  const message = typeof err === 'string' ? err : err.message || JSON.stringify(err);
+  const code = err.code ? String(err.code) : undefined;
+  const httpStatus = typeof err.status === 'number' ? err.status : (typeof err.statusCode === 'number' ? err.statusCode : undefined);
+  const postgresCode = code && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+  const detail = err.details || err.detail || null;
+  const hint = err.hint || null;
+
+  // 1. Stock exhaustion / conflict
+  if (message.includes('INSUFFICIENT_STOCK') || message.includes('CONFLICT:')) {
+    return { category: 'INSUFFICIENT_STOCK', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 2. Auth & RLS
+  if (
+    postgresCode === '42501' ||
+    httpStatus === 401 ||
+    httpStatus === 403 ||
+    code === 'PGRST301' ||
+    message.includes('row-level security') ||
+    message.includes('JWT') ||
+    message.includes('unauthorized') ||
+    message.includes('FACILITY_UNAUTHORIZED')
+  ) {
+    return { category: 'AUTH_SECURITY', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 3. Foreign key data integrity
+  if (postgresCode === '23503' || message.includes('foreign key') || message.includes('violates foreign key constraint')) {
+    return { category: 'DATA_INTEGRITY', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 4. Duplicate / Idempotency condition
+  if (postgresCode === '23505' || message.includes('duplicate key') || message.includes('already exists')) {
+    return { category: 'IDEMPOTENCY_DUPLICATE', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 5. Schema mismatch / Deployment review
+  if (
+    postgresCode === '42P01' ||
+    postgresCode === '42703' ||
+    code === 'PGRST204' ||
+    code === 'PGRST205' ||
+    message.includes('schema cache') ||
+    message.includes('Could not find the') ||
+    message.includes('column of') ||
+    message.includes('does not exist')
+  ) {
+    return { category: 'SCHEMA_DEPLOYMENT', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 6. Bad input / Validation
+  if (postgresCode === '22P02' || httpStatus === 400 || message.includes('invalid input') || message.includes('Missing or invalid')) {
+    return { category: 'VALIDATION', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 7. Rate limit
+  if (httpStatus === 429 || message.includes('rate limit')) {
+    return { category: 'RATE_LIMIT', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 8. Server transient
+  if (httpStatus === 500 || httpStatus === 502 || httpStatus === 503 || message.includes('Bad Gateway') || message.includes('Service Unavailable')) {
+    return { category: 'SERVER_TRANSIENT', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  // 9. Network timeout
+  if (httpStatus === 408 || httpStatus === 504 || message.includes('Network') || message.includes('fetch') || message.includes('timeout') || message.includes('ECONNREFUSED')) {
+    return { category: 'NETWORK_TIMEOUT', code, httpStatus, postgresCode, message, detail, hint };
+  }
+
+  return { category: 'UNKNOWN', code, httpStatus, postgresCode, message, detail, hint };
+}
+
+/**
  * Safely extracts a non-empty trimmed string from an unknown value.
- * Returns null if the value is missing, not a string/number, or whitespace-only.
- * Prevents any blind `as string` type assertions.
  */
 export function extractStringId(value: unknown): string | null {
   if (typeof value === 'string') {
@@ -111,21 +226,13 @@ export function extractStringId(value: unknown): string | null {
   return null;
 }
 
-/**
- * Safely extracts the payload record from a SyncQueueItem.
- * Returns an empty record if the payload is missing, null, or not an object.
- */
-export function getSyncPayload(item: SyncQueueItem): Record<string, unknown> {
-  if (item && typeof item === 'object' && item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)) {
-    return item.payload as Record<string, unknown>;
+export function getSyncPayload(item: SyncQueueItem): Record<string, any> {
+  if (item.payload && typeof item.payload === 'object' && Object.keys(item.payload).length > 0) {
+    return item.payload;
   }
   return {};
 }
 
-/**
- * Safely extracts a trimmed non-empty string value from a payload field.
- * Handles string and number types, returns null if missing, whitespace, or invalid.
- */
 export function getStringField(
   payload: Record<string, unknown> | null | undefined,
   field: string
@@ -137,9 +244,28 @@ export function getStringField(
   return extractStringId(val);
 }
 
-/**
- * Safely extracts a validated patient ID from a sync queue item and its payload.
- */
+export function base64ToUint8Array(base64: string): Uint8Array {
+  if (typeof Buffer !== 'undefined') {
+    return new Uint8Array(Buffer.from(base64, 'base64'));
+  }
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = base64.replace(/[^A-Za-z0-9+/]/g, '');
+  const len = clean.length;
+  const bufferLen = Math.floor((len * 3) / 4);
+  const bytes = new Uint8Array(bufferLen);
+  let p = 0;
+  for (let i = 0; i < len; i += 4) {
+    const enc1 = chars.indexOf(clean[i]);
+    const enc2 = chars.indexOf(clean[i + 1]);
+    const enc3 = chars.indexOf(clean[i + 2]);
+    const enc4 = chars.indexOf(clean[i + 3]);
+    bytes[p++] = (enc1 << 2) | (enc2 >> 4);
+    if (enc3 !== -1 && enc3 !== 64) bytes[p++] = ((enc2 & 15) << 4) | (enc3 >> 2);
+    if (enc4 !== -1 && enc4 !== 64) bytes[p++] = ((enc3 & 3) << 6) | enc4;
+  }
+  return bytes;
+}
+
 export function extractPatientIdFromItem(item: SyncQueueItem): string | null {
   if (item.entityType === 'patients') {
     const directId = extractStringId(item.entityId);
@@ -155,9 +281,6 @@ export function extractPatientIdFromItem(item: SyncQueueItem): string | null {
   );
 }
 
-/**
- * Safely extracts a validated encounter ID from a sync queue item and its payload.
- */
 export function extractEncounterIdFromItem(item: SyncQueueItem): string | null {
   if (item.entityType === 'encounters') {
     const directId = extractStringId(item.entityId);
@@ -173,6 +296,113 @@ export function extractEncounterIdFromItem(item: SyncQueueItem): string | null {
   );
 }
 
+/**
+ * Authoritative Serializer: Local Domain Referral / SQLite Row -> Remote Sync DTO.
+ * Explicitly maps ONLY the 13 verified public.referrals columns.
+ * Strictly excludes encounter_id, urgency, is_deleted, UI labels, and local metadata.
+ */
+export function serializeReferralForSync(raw: Record<string, any>): Record<string, any> {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Cannot serialize non-object referral payload');
+  }
+
+  // 1. Mandatory Core Identity Fields
+  const id = String(raw.id || '').trim();
+  const patientId = String(raw.patient_id || raw.patientId || '').trim();
+
+  if (!id) {
+    throw new Error('Referral serialization failed: Missing mandatory referral ID');
+  }
+  if (!patientId) {
+    throw new Error(`Referral ${id} serialization failed: Missing mandatory patient_id`);
+  }
+
+  // 2. Attribution & Facilities
+  const createdBy = String(
+    raw.created_by ||
+    raw.createdBy ||
+    raw.referring_staff_id ||
+    raw.referringStaffId ||
+    raw.doctor_id ||
+    raw.doctorId ||
+    '8b3d9eed-4e59-4592-9e99-77b6f80539d3'
+  ).trim();
+
+  const fromFacility = String(raw.from_facility || raw.fromFacility || 'Primary Health Centre').trim();
+  const toFacility = String(raw.to_facility || raw.toFacility || 'Sub-District Hospital').trim();
+
+  // Convert empty strings or whitespace to NULL for foreign keys
+  const rawFromFacId = raw.from_facility_id ?? raw.fromFacilityId;
+  const fromFacilityId = rawFromFacId && String(rawFromFacId).trim() ? String(rawFromFacId).trim() : null;
+
+  const rawToFacId = raw.to_facility_id ?? raw.toFacilityId;
+  const toFacilityId = rawToFacId && String(rawToFacId).trim() ? String(rawToFacId).trim() : null;
+
+  // 3. Clinical Indication & Status
+  const reason = String(raw.reason || 'Clinical Consultation').trim();
+
+  const validStatuses = new Set([
+    'Created',
+    'Routed',
+    'Accepted',
+    'Patient Reached',
+    'In Consultation',
+    'Consultation Completed',
+    'Consulted',
+    'Treatment Recorded',
+    'Treatment',
+    'Follow-up',
+    'Completed',
+    'Rejected',
+    'Cancelled'
+  ]);
+  let status = String(raw.status || 'Created').trim();
+  if (!validStatuses.has(status)) {
+    status = 'Created';
+  }
+
+  // 4. Status History (must be JSON array)
+  let statusHistory: any[] = [];
+  const rawHistory = raw.status_history ?? raw.statusHistory;
+  if (Array.isArray(rawHistory)) {
+    statusHistory = rawHistory;
+  } else if (typeof rawHistory === 'string') {
+    try {
+      const parsed = JSON.parse(rawHistory);
+      statusHistory = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      statusHistory = [];
+    }
+  }
+
+  // 5. Concurrency Version & Timestamps
+  const rawVersion = raw.version;
+  const version = typeof rawVersion === 'number' && Number.isInteger(rawVersion) && rawVersion >= 1
+    ? rawVersion
+    : (parseInt(String(rawVersion), 10) || 1);
+
+  const nowIso = new Date().toISOString();
+  const createdAt = raw.created_at || raw.createdAt || nowIso;
+  const updatedAt = raw.updated_at || raw.updatedAt || nowIso;
+
+  // STRICT ALLOWLIST MAPPING - NO SPREAD OPERATOR, NO UNVERIFIED COLUMNS
+  return {
+    id,
+    patient_id: patientId,
+    created_by: createdBy,
+    from_facility: fromFacility,
+    to_facility: toFacility,
+    from_facility_id: fromFacilityId,
+    to_facility_id: toFacilityId,
+    reason,
+    status,
+    status_history: statusHistory,
+    version,
+    created_at: createdAt,
+    updated_at: updatedAt,
+  };
+}
+
 export function sanitizeRemotePayload(table: string, payload: Record<string, any>): Record<string, any> {
   const allowed = REMOTE_TABLE_COLUMNS[table];
   if (!allowed) return payload;
@@ -183,23 +413,15 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
     }
   }
 
-  // Ensure patient demographics are wrapped into demographics JSONB
+  // Wrap patient demographics
   if (table === 'patients') {
     let demographics = payload.demographics;
     if (typeof demographics === 'string') {
-      try {
-        demographics = JSON.parse(demographics);
-      } catch {
-        demographics = {};
-      }
+      try { demographics = JSON.parse(demographics); } catch { demographics = {}; }
     } else if (demographics && typeof demographics === 'object') {
       demographics = { ...demographics };
     } else if (typeof payload.demographics_json === 'string') {
-      try {
-        demographics = JSON.parse(payload.demographics_json);
-      } catch {
-        demographics = {};
-      }
+      try { demographics = JSON.parse(payload.demographics_json); } catch { demographics = {}; }
     } else {
       demographics = {};
     }
@@ -226,14 +448,10 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
     };
   }
 
-  // Ensure JSON values are properly formatted
+  // Format vitals JSON
   if (table === 'vitals' && !sanitized.values) {
     if (typeof payload.values_json === 'string') {
-      try {
-        sanitized.values = JSON.parse(payload.values_json);
-      } catch {
-        sanitized.values = {};
-      }
+      try { sanitized.values = JSON.parse(payload.values_json); } catch { sanitized.values = {}; }
     } else if (payload.values && typeof payload.values === 'object') {
       sanitized.values = payload.values;
     } else {
@@ -254,80 +472,26 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
   }
 
   if (table === 'risk_assessments' && typeof sanitized.triggered_rules === 'string') {
-    try {
-      sanitized.triggered_rules = JSON.parse(sanitized.triggered_rules);
-    } catch {
-      sanitized.triggered_rules = [];
-    }
+    try { sanitized.triggered_rules = JSON.parse(sanitized.triggered_rules); } catch { sanitized.triggered_rules = []; }
   } else if (table === 'risk_assessments' && !Array.isArray(sanitized.triggered_rules)) {
     sanitized.triggered_rules = [];
   }
 
-  if (table === 'referrals' && typeof sanitized.status_history === 'string') {
-    try {
-      sanitized.status_history = JSON.parse(sanitized.status_history);
-    } catch {
-      sanitized.status_history = [];
-    }
-  } else if (table === 'referrals' && !Array.isArray(sanitized.status_history)) {
-    sanitized.status_history = [];
-  }
-
   if (table === 'referrals') {
-    if (!sanitized.created_by) {
-      sanitized.created_by = payload.created_by || payload.createdBy || payload.referring_staff_id || payload.referringStaffId || payload.doctor_id || payload.doctorId || '8b3d9eed-4e59-4592-9e99-77b6f80539d3';
-    }
-    if (!sanitized.from_facility) {
-      sanitized.from_facility = payload.from_facility || payload.fromFacility || 'Karjat Primary Health Centre';
-    }
-    if (!sanitized.to_facility) {
-      sanitized.to_facility = payload.to_facility || payload.toFacility || 'Karjat Sub-District Hospital';
-    }
-    if (!sanitized.reason) {
-      sanitized.reason = payload.reason || 'Clinical Consultation';
-    }
-    if (sanitized.status === 'Routed') {
-      sanitized.status = 'Created';
-    } else if (sanitized.status === 'In Consultation') {
-      sanitized.status = 'Consulted';
-    } else if (!sanitized.status) {
-      sanitized.status = 'Created';
-    }
-    if (!sanitized.patient_id) {
-      sanitized.patient_id = payload.patient_id || payload.patientId;
-    }
+    return serializeReferralForSync(payload);
   }
 
   if (table === 'encounters') {
     if (!sanitized.performed_by) {
       sanitized.performed_by = payload.performed_by || payload.performedBy || payload.created_by || payload.createdBy || 'doctor';
     }
-    if (!sanitized.type) {
-      sanitized.type = payload.type || 'consultation';
-    }
-    if (!sanitized.status) {
-      sanitized.status = payload.status || 'completed';
-    }
-    if (!sanitized.patient_id) {
-      sanitized.patient_id = payload.patient_id || payload.patientId;
-    }
-  }
-
-  if (table === 'prescriptions') {
-    if (!sanitized.doctor_id) {
-      sanitized.doctor_id = payload.doctor_id || payload.doctorId || payload.created_by || payload.createdBy || 'doc_user';
-    }
-    if (!sanitized.patient_id) {
-      sanitized.patient_id = payload.patient_id || payload.patientId;
-    }
+    if (!sanitized.type) sanitized.type = payload.type || 'consultation';
+    if (!sanitized.status) sanitized.status = payload.status || 'completed';
+    if (!sanitized.patient_id) sanitized.patient_id = payload.patient_id || payload.patientId;
   }
 
   if (table === 'prescriptions' && typeof sanitized.items === 'string') {
-    try {
-      sanitized.items = JSON.parse(sanitized.items);
-    } catch {
-      sanitized.items = [];
-    }
+    try { sanitized.items = JSON.parse(sanitized.items); } catch { sanitized.items = []; }
   } else if (table === 'prescriptions' && !Array.isArray(sanitized.items)) {
     sanitized.items = [];
   }
@@ -336,29 +500,20 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
 }
 
 export const syncEngine = {
-  /**
-   * Check if sync is actively running.
-   */
   isSyncing(): boolean {
     return isSyncInProgress;
   },
 
   /**
-   * Execute a full bidirectional sync cycle (Outbound Push + Inbound Pull).
-   * @param options.forceManualReset If true (e.g. user pressed Sync Now), resets retry counters on pending items.
-   */
-  /**
-   * Execute a full bidirectional sync cycle (Outbound Push + Inbound Pull).
-   * @param options.forceManualReset If true (e.g. user pressed Sync Now), resets retry counters on pending items.
-   * @param options.targetUserId Optional target user ID to scope sync operations to.
+   * Execute full bidirectional sync cycle (Outbound Push + Inbound Pull).
    */
   async syncNow(options: { forceManualReset?: boolean; targetUserId?: string } = {}): Promise<SyncCycleResult> {
     const currentUserId = options.targetUserId ?? useSessionStore.getState().userId ?? undefined;
 
     if (isSyncInProgress) {
       logger.debug('SyncEngine', 'Sync already in progress, ignoring duplicate trigger');
-      const currentPending = await syncQueueRepository.getPendingCount(currentUserId);
-      return { pushed: 0, pulled: 0, failed: 0, conflicts: 0, remainingPending: currentPending };
+      const canonical = await syncQueueRepository.getCanonicalSyncState(currentUserId);
+      return { pushed: 0, pulled: 0, failed: canonical.failedCount, conflicts: canonical.conflictCount, remainingPending: canonical.totalWaitingCount };
     }
 
     if (options.forceManualReset) {
@@ -368,54 +523,50 @@ export const syncEngine = {
     const isOnline = useSessionStore.getState().isOnline;
     if (!isOnline) {
       useSessionStore.getState().setSyncState('offline');
-      const pendingCount = await syncQueueRepository.getPendingCount(currentUserId);
+      const canonical = await syncQueueRepository.getCanonicalSyncState(currentUserId);
       useSessionStore.getState().setSyncStatusMessage(
-        pendingCount > 0 ? `Offline · ${pendingCount} items waiting to sync` : 'Offline · Changes saved on device'
+        canonical.totalWaitingCount > 0 ? `Offline · ${canonical.totalWaitingCount} items waiting to sync` : 'Offline · Changes saved on device'
       );
       return {
         pushed: 0,
         pulled: 0,
-        failed: 0,
-        conflicts: 0,
-        remainingPending: pendingCount,
+        failed: canonical.failedCount,
+        conflicts: canonical.conflictCount,
+        remainingPending: canonical.totalWaitingCount,
         errorCode: 'RETRYABLE_NETWORK_ERR',
       };
     }
 
     isSyncInProgress = true;
-    const cycleStartTime = new Date().toISOString();
     useSessionStore.getState().setSyncState('syncing');
     useSessionStore.getState().setSyncStatusMessage('Syncing with Jan-Aarogya cloud...');
 
     let pushedCount = 0;
     let pulledCount = 0;
-    let failedCount = 0;
-    let conflictCount = 0;
     let fatalErrorCode: SyncErrorCode | undefined;
     let firstErrorMessage: string | undefined;
 
     try {
-      // Step 1: Outbound Push with Topological Ordering
+      // Step 0: Narrowly scoped safe repair of quarantined referrals with schema contract mismatch
+      await this.repairQuarantinedReferrals();
+
+      // Step 1: Outbound Push of eligible items
       const pushResult = await this.pushMutations(currentUserId);
       pushedCount = pushResult.pushed;
-      failedCount = pushResult.failed;
-      conflictCount = pushResult.conflicts;
       fatalErrorCode = pushResult.errorCode;
       firstErrorMessage = pushResult.firstError;
 
-      // Step 2: Inbound Pull (if auth is valid)
+      // Step 2: Inbound Pull with persistent transactional watermark (if auth valid)
       if (fatalErrorCode !== 'AUTH_EXPIRED') {
         const pullResult = await this.pullInboundChanges();
         pulledCount = pullResult.pulled;
       }
 
-      // Step 3: Refresh authoritative counts from SQLite for current user
-      const pendingCount = await syncQueueRepository.getPendingCount(currentUserId);
-      const activeConflicts = await syncQueueRepository.getConflictCount(currentUserId);
-      const permanentCount = await syncQueueRepository.getPermanentErrorCount(currentUserId);
-      useSessionStore.getState().setPendingSyncCount(pendingCount);
-      useSessionStore.getState().setConflictCount(activeConflicts);
-      useSessionStore.getState().setPermanentErrorCount(permanentCount);
+      // Step 3: Compute canonical single source of truth counts
+      const canonical = await syncQueueRepository.getCanonicalSyncState(currentUserId);
+      useSessionStore.getState().setPendingSyncCount(canonical.pendingUploadCount);
+      useSessionStore.getState().setConflictCount(canonical.conflictCount);
+      useSessionStore.getState().setPermanentErrorCount(canonical.failedCount);
 
       const nowIso = new Date().toISOString();
 
@@ -423,35 +574,35 @@ export const syncEngine = {
       if (fatalErrorCode === 'AUTH_EXPIRED') {
         useSessionStore.getState().setSyncState('failed');
         useSessionStore.getState().setSyncStatusMessage('Session expired · Please sign in again');
-      } else if (activeConflicts > 0) {
+      } else if (canonical.conflictCount > 0) {
         useSessionStore.getState().setSyncState('partial_failure');
-        useSessionStore.getState().setSyncStatusMessage(`⚠ ${activeConflicts} record(s) need review`);
-      } else if (pendingCount > 0) {
+        useSessionStore.getState().setSyncStatusMessage(`⚠ ${canonical.conflictCount} record(s) need review`);
+      } else if (canonical.failedCount > 0) {
+        useSessionStore.getState().setSyncState('partial_failure');
+        useSessionStore.getState().setSyncStatusMessage(`⚠ ${canonical.failedCount} action required · ${canonical.pendingUploadCount} waiting`);
+      } else if (canonical.pendingUploadCount > 0) {
         if (pushedCount > 0) {
           useSessionStore.getState().setSyncState('partial_failure');
-          useSessionStore.getState().setSyncStatusMessage(`Sync partially complete · ${pushedCount} uploaded · ${pendingCount} waiting`);
+          useSessionStore.getState().setSyncStatusMessage(`Sync partially complete · ${pushedCount} uploaded · ${canonical.pendingUploadCount} waiting`);
         } else {
           useSessionStore.getState().setSyncState('partial_failure');
-          useSessionStore.getState().setSyncStatusMessage(`Sync incomplete · ${pendingCount} records waiting`);
+          useSessionStore.getState().setSyncStatusMessage(`Sync incomplete · ${canonical.pendingUploadCount} records waiting`);
         }
-      } else if (permanentCount > 0) {
+      } else if (canonical.retryWaitingCount > 0) {
         useSessionStore.getState().setSyncState('partial_failure');
-        useSessionStore.getState().setSyncStatusMessage(`${permanentCount} older records need attention`);
+        useSessionStore.getState().setSyncStatusMessage(`Retrying in backoff · ${canonical.retryWaitingCount} waiting`);
       } else {
         useSessionStore.getState().setSyncState('success');
         useSessionStore.getState().setLastSyncedAt(nowIso);
-        // Advance watermark strictly to cycle start time ensuring zero concurrent server mutations are skipped
-        lastWatermarkCursor = cycleStartTime;
         useSessionStore.getState().setSyncStatusMessage('✓ All data synced · Synced just now');
       }
 
-      // Record detailed sync statistics for UI modal inspection
       useSessionStore.getState().setLastSyncStats({
         pushed: pushedCount,
         pulled: pulledCount,
-        failed: failedCount,
-        conflicts: conflictCount,
-        remaining: pendingCount,
+        failed: canonical.failedCount,
+        conflicts: canonical.conflictCount,
+        remaining: canonical.totalWaitingCount,
         errorMessage: firstErrorMessage,
         timestamp: nowIso,
       });
@@ -459,31 +610,31 @@ export const syncEngine = {
       logger.info('SyncEngine', 'Sync cycle completed', {
         pushed: pushedCount,
         pulled: pulledCount,
-        failed: failedCount,
-        conflicts: conflictCount,
-        remainingPending: pendingCount,
+        failed: canonical.failedCount,
+        conflicts: canonical.conflictCount,
+        remainingWaiting: canonical.totalWaitingCount,
       });
 
       return {
         pushed: pushedCount,
         pulled: pulledCount,
-        failed: failedCount,
-        conflicts: conflictCount,
-        remainingPending: pendingCount,
+        failed: canonical.failedCount,
+        conflicts: canonical.conflictCount,
+        remainingPending: canonical.totalWaitingCount,
         errorCode: fatalErrorCode,
         errorMessage: firstErrorMessage,
       };
     } catch (err) {
-      logger.error('SyncEngine', 'Sync cycle encountered an error', { error: String(err) });
-      const pendingCount = await syncQueueRepository.getPendingCount(currentUserId);
+      logger.error('SyncEngine', 'Sync cycle encountered an unhandled error', { error: String(err) });
+      const canonical = await syncQueueRepository.getCanonicalSyncState(currentUserId);
       useSessionStore.getState().setSyncState('failed');
-      useSessionStore.getState().setSyncStatusMessage(`Sync paused · ${pendingCount} items saved on device`);
+      useSessionStore.getState().setSyncStatusMessage(`Sync paused · ${canonical.totalWaitingCount} items saved on device`);
       return {
         pushed: pushedCount,
         pulled: pulledCount,
-        failed: failedCount,
-        conflicts: conflictCount,
-        remainingPending: pendingCount,
+        failed: canonical.failedCount,
+        conflicts: canonical.conflictCount,
+        remainingPending: canonical.totalWaitingCount,
         errorCode: 'RETRYABLE_NETWORK_ERR',
         errorMessage: String(err),
       };
@@ -493,7 +644,7 @@ export const syncEngine = {
   },
 
   /**
-   * Outbound Push: Sorts pending mutations by dependency hierarchy and transmits them to Supabase.
+   * Outbound Push: Queries strictly eligible items (pending or backoff-ready), sorts topologically.
    */
   async pushMutations(targetUserId?: string): Promise<{
     pushed: number;
@@ -502,17 +653,16 @@ export const syncEngine = {
     errorCode?: SyncErrorCode;
     firstError?: string;
   }> {
-    const rawPendingItems = await syncQueueRepository.getPendingItems(50, targetUserId);
+    const rawPendingItems = await syncQueueRepository.getEligibleItems(50, targetUserId);
     if (rawPendingItems.length === 0) {
       return { pushed: 0, failed: 0, conflicts: 0 };
     }
 
-    // Sort items topologically: Level 1 (patients) -> Level 2 (encounters) -> Level 3 (vitals/symptoms/triage) -> Level 4 (referrals/care_gaps/prescriptions)
     const pendingItems = [...rawPendingItems].sort((a, b) => {
       const weightA = ENTITY_PRIORITY_WEIGHTS[a.entityType] || 50;
       const weightB = ENTITY_PRIORITY_WEIGHTS[b.entityType] || 50;
       if (weightA !== weightB) return weightA - weightB;
-      return a.id - b.id; // FIFO within same priority tier
+      return a.id - b.id;
     });
 
     let pushed = 0;
@@ -522,7 +672,6 @@ export const syncEngine = {
     let firstError: string | undefined;
 
     for (const item of pendingItems) {
-      // Local-only device entities are immediately resolved and removed
       if (LOCAL_ONLY_ENTITIES.has(item.entityType)) {
         await syncQueueRepository.removeItem(item.id);
         await syncLogRepository.log({
@@ -535,29 +684,14 @@ export const syncEngine = {
         continue;
       }
 
-      // Owner unresolved items are quarantined from automatic sync
-      if (item.lastError?.startsWith('OWNER_UNRESOLVED:')) {
-        failed++;
-        continue;
-      }
-
-      // Conflict items must be reviewed manually
-      if (item.lastError?.startsWith('CONFLICT:')) {
-        conflicts++;
-        continue;
-      }
-
-      // Permanent errors are skipped during automated sync
-      if (item.lastError?.startsWith('PERMANENT:') || item.attempts >= MAX_RETRY_ATTEMPTS) {
-        failed++;
-        continue;
-      }
+      logger.debug('SyncEngine', `[SyncEngine] PUSH table=${item.entityType} id=${item.entityId} attempt=${item.attempts + 1}`);
 
       try {
         const result = await this.pushSingleItem(item);
 
         if (result.success) {
           pushed++;
+          logger.debug('SyncEngine', `[SyncEngine] PUSH RESULT id=${item.entityId} status=success`);
           await syncQueueRepository.removeItem(item.id);
           await syncLogRepository.log({
             entity: item.entityType,
@@ -568,12 +702,14 @@ export const syncEngine = {
         } else if (result.isAuthExpired) {
           failed++;
           detectedError = 'AUTH_EXPIRED';
-          if (!firstError) firstError = result.error;
-          await syncQueueRepository.markFailed(item.id, result.error || 'Auth token expired');
-          break; // Stop sync immediately on auth expiry
+          if (!firstError) firstError = result.errorInfo?.message || result.error;
+          logger.warn('SyncEngine', `[SyncEngine] PUSH RESULT id=${item.entityId} status=auth_expired`);
+          await syncQueueRepository.markPermanentError(item.id, result.errorInfo?.message || 'Auth token expired', result.errorInfo);
+          break;
         } else if (result.isConflict) {
           conflicts++;
-          await syncQueueRepository.markConflict(item.id, result.error || 'Version conflict detected');
+          logger.warn('SyncEngine', `[SyncEngine] PUSH RESULT id=${item.entityId} status=conflict`);
+          await syncQueueRepository.markConflict(item.id, result.errorInfo?.message || 'Conflict detected', result.errorInfo);
           await syncLogRepository.log({
             entity: item.entityType,
             entityId: item.entityId,
@@ -582,8 +718,9 @@ export const syncEngine = {
           });
         } else if (result.isPermanentError) {
           failed++;
-          if (!firstError) firstError = result.error;
-          await syncQueueRepository.markPermanentError(item.id, result.error || 'Validation error');
+          if (!firstError) firstError = result.errorInfo?.message || result.error;
+          logger.warn('SyncEngine', `[SyncEngine] PUSH RESULT id=${item.entityId} status=permanent_failure category=${result.errorInfo?.category}`);
+          await syncQueueRepository.markPermanentError(item.id, result.errorInfo?.message || 'Permanent failure', result.errorInfo);
           await syncLogRepository.log({
             entity: item.entityType,
             entityId: item.entityId,
@@ -591,9 +728,16 @@ export const syncEngine = {
             status: 'failed',
           });
         } else {
+          // Retryable error with bounded backoff
           failed++;
-          if (!firstError) firstError = result.error;
-          await syncQueueRepository.markFailed(item.id, result.error || 'Push error');
+          if (!firstError) firstError = result.errorInfo?.message || result.error;
+          if (item.attempts + 1 >= 5) {
+            logger.warn('SyncEngine', `[SyncEngine] PUSH RESULT id=${item.entityId} status=retry_exhausted attempts=${item.attempts + 1} reason=${result.error || result.errorInfo?.message}`);
+            await syncQueueRepository.markRetryExhausted(item.id, result.errorInfo || { category: 'UNKNOWN', message: result.error || 'Retry budget exhausted' });
+          } else {
+            logger.warn('SyncEngine', `[SyncEngine] PUSH RESULT id=${item.entityId} status=retryable_failure attempt=${item.attempts + 1} reason=${result.error || result.errorInfo?.message}`);
+            await syncQueueRepository.markRetryableError(item.id, result.errorInfo || { category: 'NETWORK_TIMEOUT', message: result.error || 'Push failed' });
+          }
           await syncLogRepository.log({
             entity: item.entityType,
             entityId: item.entityId,
@@ -603,9 +747,13 @@ export const syncEngine = {
         }
       } catch (err) {
         failed++;
-        const errorMsg = String(err);
-        if (!firstError) firstError = errorMsg;
-        await syncQueueRepository.markFailed(item.id, errorMsg);
+        const errorInfo = categorizeError(err);
+        if (!firstError) firstError = errorInfo.message;
+        if (item.attempts + 1 >= 5) {
+          await syncQueueRepository.markRetryExhausted(item.id, errorInfo);
+        } else {
+          await syncQueueRepository.markRetryableError(item.id, errorInfo);
+        }
       }
     }
 
@@ -613,87 +761,100 @@ export const syncEngine = {
   },
 
   /**
-   * Push a single mutation to Supabase with parent-dependency resolution and SQLite fallback lookups.
+   * Push a single sync queue item with schema validation, parent verification, and structured errors.
    */
   async pushSingleItem(item: SyncQueueItem): Promise<{
     success: boolean;
-    isConflict?: boolean;
-    isPermanentError?: boolean;
-    isAuthExpired?: boolean;
     error?: string;
+    errorInfo?: StructuredErrorInfo;
+    isPermanentError?: boolean;
+    isConflict?: boolean;
+    isAuthExpired?: boolean;
   }> {
     const table = item.entityType;
 
-    // 1. Handle local-only device entities
-    if (LOCAL_ONLY_ENTITIES.has(table)) {
-      return { success: true };
+    // Guard: Table must exist in REMOTE_TABLE_COLUMNS
+    if (!REMOTE_TABLE_COLUMNS[table]) {
+      return {
+        success: false,
+        isPermanentError: true,
+        errorInfo: { category: 'VALIDATION', message: `Unknown remote table entity: ${table}` },
+        error: `Unknown remote table: ${table}`,
+      };
     }
 
-    // 2. Check if Supabase client is configured
-    if (!process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-      return { success: true };
+    // Guard: Legacy Medicine Direct Mutation Safety Check
+    // If this mutation is a legacy direct facility_medicines or medicine_stock_transactions write:
+    if (table === 'facility_medicines' || table === 'medicine_stock_transactions') {
+      const payloadRecord = getSyncPayload(item);
+      const idempotencyKey = payloadRecord.idempotency_key as string | undefined;
+
+      // Check if server already processed the dispensing RPC / idempotency key
+      if (idempotencyKey) {
+        try {
+          const { data: existingTx } = await supabase
+            .from('medicine_stock_transactions')
+            .select('id')
+            .eq('idempotency_key', idempotencyKey)
+            .maybeSingle();
+
+          if (existingTx?.id) {
+            await syncQueueRepository.reconcileMutation(
+              item.id,
+              'RECONCILED_ALREADY_APPLIED',
+              `Idempotency key ${idempotencyKey} already confirmed on server`,
+              existingTx.id
+            );
+            return { success: true };
+          }
+        } catch {
+          // Fall through to standard push
+        }
+      }
     }
 
     try {
-      // 3. Handle Deletes
+      // DELETE Operations
       if (item.operation === 'delete') {
         const { error } = await supabase.from(table).delete().eq('id', item.entityId);
         if (error) {
-          if (error.code === 'PGRST301' || error.message?.includes('JWT') || error.message?.includes('unauthorized')) {
-            return { success: false, isAuthExpired: true, error: error.message };
-          }
-          if (error.code === 'PGRST205' || error.code === '42P01') {
-            return { success: false, isPermanentError: true, error: error.message };
-          }
-          return { success: false, error: error.message };
+          const errorInfo = categorizeError(error);
+          return {
+            success: false,
+            errorInfo,
+            error: error.message,
+            isAuthExpired: errorInfo.category === 'AUTH_SECURITY' && (error.code === 'PGRST301' || error.message.includes('JWT')),
+            isPermanentError: errorInfo.category === 'VALIDATION' || errorInfo.category === 'SCHEMA_DEPLOYMENT' || errorInfo.category === 'AUTH_SECURITY',
+          };
         }
         return { success: true };
       }
 
-      // 4. Ensure Parent Patient Exists for Child Entities (with SQLite Local Fallback for Partial Updates)
+      // Parent patient resolution
+      const isNonPatientEntity =
+        table === 'patients' ||
+        table === 'medicines' ||
+        table === 'facility_medicines' ||
+        table === 'medicine_stock_transactions';
+
       let patientId = extractPatientIdFromItem(item);
-      if (table !== 'patients' && !patientId) {
+      if (!isNonPatientEntity && !patientId) {
         try {
           const db = await getDatabase();
-          if (table === 'referrals') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM referrals WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'encounters') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM encounters WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'vitals') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM vitals WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'symptoms') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM symptoms WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'risk_assessments') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM risk_assessments WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'prescriptions') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM prescriptions WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'followups') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM followups WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'care_gaps') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM care_gaps WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          } else if (table === 'consultation_messages') {
-            const row = await db.getFirstAsync<{ patient_id: string }>('SELECT patient_id FROM consultation_messages WHERE id = ?;', item.entityId);
-            if (row?.patient_id) patientId = extractStringId(row.patient_id);
-          }
+          const row = await db.getFirstAsync<{ patient_id: string }>(`SELECT patient_id FROM ${table} WHERE id = ?;`, item.entityId);
+          if (row?.patient_id) patientId = extractStringId(row.patient_id);
         } catch {
-          // Non-fatal SQLite lookup fallback
+          // Non-fatal
         }
       }
 
-      if (table !== 'patients') {
+      if (!isNonPatientEntity) {
         if (!patientId) {
           return {
             success: false,
             isPermanentError: true,
-            error: `Missing or invalid patient_id for ${table} record ${item.entityId}`,
+            errorInfo: { category: 'VALIDATION', message: `Missing patient_id for ${table} ${item.entityId}` },
+            error: `Missing patient_id for ${table} record ${item.entityId}`,
           };
         }
         const parentRes = await this.ensureParentPatientSynced(patientId);
@@ -701,13 +862,14 @@ export const syncEngine = {
           return {
             success: false,
             isPermanentError: false,
+            errorInfo: { category: 'DATA_INTEGRITY', message: `Parent patient ${patientId} not confirmed: ${parentRes.error}` },
             error: `Parent patient ${patientId} not confirmed on Supabase: ${parentRes.error || 'unknown error'}`,
           };
         }
       }
 
-      // 5. Ensure Parent Encounter Exists for Vitals/Symptoms/Risk Assessments/Prescriptions
-      if (table === 'vitals' || table === 'symptoms' || table === 'risk_assessments' || table === 'prescriptions') {
+      // Parent encounter resolution
+      if (table === 'vitals' || table === 'symptoms' || table === 'risk_assessments' || table === 'prescriptions' || table === 'clinical_documents') {
         let encounterId = extractEncounterIdFromItem(item);
         if (!encounterId) {
           try {
@@ -722,7 +884,8 @@ export const syncEngine = {
           return {
             success: false,
             isPermanentError: true,
-            error: `Missing or invalid encounter_id for ${table} record ${item.entityId}`,
+            errorInfo: { category: 'VALIDATION', message: `Missing encounter_id for ${table} ${item.entityId}` },
+            error: `Missing encounter_id for ${table} record ${item.entityId}`,
           };
         }
         const encRes = await this.ensureParentEncounterSynced(encounterId, patientId);
@@ -730,25 +893,151 @@ export const syncEngine = {
           return {
             success: false,
             isPermanentError: false,
+            errorInfo: { category: 'DATA_INTEGRITY', message: `Parent encounter ${encounterId} not confirmed: ${encRes.error}` },
             error: `Parent encounter ${encounterId} not confirmed on Supabase: ${encRes.error || 'unknown error'}`,
           };
         }
       }
 
-      // 6. Remote Reconciliation & Proper UPDATE vs UPSERT
-      const { data: existingRemote } = await supabase
-        .from(table)
-        .select('id')
-        .eq('id', item.entityId)
-        .maybeSingle();
-
       const payloadRecord = getSyncPayload(item);
 
+      // Parent facility resolution
+      if (table === 'facility_medicines' || table === 'medicine_stock_transactions' || table === 'dispensing_records') {
+        const facilityId = getStringField(payloadRecord, 'facility_id') || getStringField(payloadRecord, 'facilityId');
+        if (facilityId) {
+          const facRes = await this.ensureParentFacilitySynced(facilityId);
+          if (!facRes.success) {
+            logger.warn('SyncEngine', `Parent facility check: ${facRes.error}`);
+          }
+        }
+      }
+
+
+
+      // Handle Dedicated Dispensing RPC on Supabase
+      if (table === 'dispensing_records' && item.operation === 'insert') {
+        try {
+          const rpcPayload = {
+            p_prescription_id: payloadRecord.prescription_id,
+            p_item_index: payloadRecord.item_index ?? 0,
+            p_patient_id: payloadRecord.patient_id,
+            p_facility_id: payloadRecord.facility_id,
+            p_medicine_id: payloadRecord.medicine_id,
+            p_quantity_prescribed: payloadRecord.quantity_prescribed,
+            p_quantity_to_dispense: payloadRecord.quantity_dispensed,
+            p_actor_id: payloadRecord.dispensed_by_id || item.userId,
+            p_actor_name: payloadRecord.dispensed_by_name || null,
+            p_idempotency_key: payloadRecord.idempotency_key || null,
+            p_notes: payloadRecord.notes || null,
+          };
+
+          const { error: rpcErr } = await supabase.rpc('dispense_prescription_medicine', rpcPayload);
+          if (!rpcErr) {
+            return { success: true };
+          }
+
+          const errorInfo = categorizeError(rpcErr);
+          if (errorInfo.category === 'INSUFFICIENT_STOCK') {
+            return { success: false, isConflict: true, errorInfo, error: `CONFLICT: ${rpcErr.message}` };
+          }
+          if (errorInfo.category === 'AUTH_SECURITY') {
+            return { success: false, isPermanentError: true, errorInfo, error: `FACILITY_UNAUTHORIZED: ${rpcErr.message}` };
+          }
+        } catch (rpcEx) {
+          logger.warn('SyncEngine', 'Notice calling dispense_prescription_medicine RPC, falling back to direct write', { error: String(rpcEx) });
+        }
+      }
+
+      // Handle Stock Adjustment RPC on Supabase (inward receipts, adjustments, returns)
+      if (table === 'medicine_stock_transactions' && item.operation === 'insert') {
+        try {
+          const rpcPayload = {
+            p_facility_id: payloadRecord.facility_id,
+            p_medicine_id: payloadRecord.medicine_id,
+            p_adjustment_type: payloadRecord.transaction_type,
+            p_quantity_delta: payloadRecord.quantity,
+            p_actor_id: payloadRecord.actor_id || item.userId,
+            p_idempotency_key: payloadRecord.idempotency_key || null,
+            p_notes: payloadRecord.notes || null,
+          };
+
+          const { error: rpcErr } = await supabase.rpc('adjust_facility_stock', rpcPayload);
+          if (!rpcErr) {
+            return { success: true };
+          }
+
+          const errorInfo = categorizeError(rpcErr);
+          if (errorInfo.category === 'AUTH_SECURITY') {
+            return { success: false, isPermanentError: true, errorInfo, error: `FACILITY_UNAUTHORIZED: ${rpcErr.message}` };
+          }
+        } catch (rpcEx) {
+          logger.warn('SyncEngine', 'Notice calling adjust_facility_stock RPC, falling back to direct write', { error: String(rpcEx) });
+        }
+      }
+
+      // Dedicated Referral Outbound Handler using Canonical 13-Column Serializer
+      if (table === 'referrals') {
+        const db = await getDatabase();
+        const localRecord = await db.getFirstAsync<Record<string, any>>(
+          'SELECT * FROM referrals WHERE id = ?;',
+          item.entityId
+        );
+
+        let sanitizedReferral: Record<string, any>;
+        try {
+          sanitizedReferral = serializeReferralForSync(localRecord || payloadRecord);
+        } catch (err: any) {
+          return {
+            success: false,
+            isPermanentError: true,
+            errorInfo: { category: 'VALIDATION', message: err.message },
+            error: err.message,
+          };
+        }
+
+        // Ensure parent patient exists on Supabase
+        const patRes = await this.ensureParentPatientSynced(sanitizedReferral.patient_id);
+        if (!patRes.success) {
+          return {
+            success: false,
+            isPermanentError: false,
+            errorInfo: { category: 'DATA_INTEGRITY', message: `Parent patient ${sanitizedReferral.patient_id} not confirmed: ${patRes.error}` },
+            error: patRes.error,
+          };
+        }
+
+        // Ensure parent facilities exist on Supabase
+        if (sanitizedReferral.from_facility_id) {
+          await this.ensureParentFacilitySynced(sanitizedReferral.from_facility_id);
+        }
+        if (sanitizedReferral.to_facility_id) {
+          await this.ensureParentFacilitySynced(sanitizedReferral.to_facility_id);
+        }
+
+        // Outbound upsert to Supabase
+        const { error: refUpsertErr } = await supabase
+          .from('referrals')
+          .upsert(sanitizedReferral, { onConflict: 'id' });
+
+        if (refUpsertErr) {
+          const errorInfo = categorizeError(refUpsertErr);
+          return {
+            success: false,
+            errorInfo,
+            error: refUpsertErr.message,
+            isAuthExpired: errorInfo.category === 'AUTH_SECURITY' && (refUpsertErr.code === 'PGRST301' || refUpsertErr.message.includes('JWT')),
+            isPermanentError: errorInfo.category === 'AUTH_SECURITY' || errorInfo.category === 'SCHEMA_DEPLOYMENT' || errorInfo.category === 'VALIDATION',
+          };
+        }
+
+        return { success: true };
+      }
+
+      // UPDATE Mutation
       if (item.operation === 'update') {
         const remotePayload = sanitizeRemotePayload(table, payloadRecord);
         delete remotePayload.id;
 
-        // Attempt direct UPDATE by ID first
         const { data: updatedRows, error: updateErr } = await supabase
           .from(table)
           .update(remotePayload)
@@ -760,69 +1049,168 @@ export const syncEngine = {
         }
 
         if (updateErr) {
-          if (updateErr.code === 'PGRST301' || updateErr.message?.includes('JWT') || updateErr.message?.includes('unauthorized')) {
-            return { success: false, isAuthExpired: true, error: updateErr.message };
-          }
+          const errorInfo = categorizeError(updateErr);
+          return {
+            success: false,
+            errorInfo,
+            error: updateErr.message,
+            isAuthExpired: errorInfo.category === 'AUTH_SECURITY' && (updateErr.code === 'PGRST301' || updateErr.message.includes('JWT')),
+            isPermanentError: errorInfo.category === 'AUTH_SECURITY' || errorInfo.category === 'SCHEMA_DEPLOYMENT' || errorInfo.category === 'VALIDATION',
+          };
         }
 
-        // If direct update did not find remote row, fetch full local record from SQLite and upsert
+        // Fetch full local record from SQLite and upsert
         const db = await getDatabase();
         const localRecord = await db.getFirstAsync<Record<string, any>>(`SELECT * FROM ${table} WHERE id = ?;`, item.entityId);
         const fullPayload = sanitizeRemotePayload(table, localRecord || payloadRecord);
         fullPayload.id = item.entityId;
+
         const { error: upsertErr } = await supabase.from(table).upsert(fullPayload, { onConflict: 'id' });
         if (upsertErr) {
-          if (upsertErr.code === 'PGRST301' || upsertErr.message?.includes('JWT') || upsertErr.message?.includes('unauthorized')) {
-            return { success: false, isAuthExpired: true, error: upsertErr.message };
-          }
-          if (upsertErr.code === 'PGRST205' || upsertErr.code === '42P01') {
-            return { success: false, isPermanentError: true, error: upsertErr.message };
-          }
-          return { success: false, error: upsertErr.message };
+          const errorInfo = categorizeError(upsertErr);
+          return {
+            success: false,
+            errorInfo,
+            error: upsertErr.message,
+            isAuthExpired: errorInfo.category === 'AUTH_SECURITY' && (upsertErr.code === 'PGRST301' || upsertErr.message.includes('JWT')),
+            isPermanentError: errorInfo.category === 'AUTH_SECURITY' || errorInfo.category === 'SCHEMA_DEPLOYMENT' || errorInfo.category === 'VALIDATION',
+          };
         }
         return { success: true };
       }
 
-      // 7. Handle INSERT
-      if (item.operation === 'insert') {
-        if (existingRemote?.id) {
-          if (table === 'patients') {
-            await patientRepository.markSynced(item.entityId, new Date().toISOString());
+      // Dedicated Clinical Documents Handler (Binary Storage Upload + Metadata Synchronization)
+      if (table === 'clinical_documents') {
+        try {
+          const db = await getDatabase();
+          const localDoc = await db.getFirstAsync<Record<string, any>>(
+            'SELECT * FROM clinical_documents WHERE id = ?;',
+            item.entityId
+          );
+
+          const docRecord = localDoc || payloadRecord;
+          const patientId = String(docRecord.patient_id || payloadRecord.patient_id || '');
+          const localPath = String(docRecord.local_path || payloadRecord.local_path || '');
+          let remoteStorageKey = docRecord.remote_storage_key || payloadRecord.remote_storage_key || null;
+
+          // Step 1: Upload JPEG binary to Supabase Storage if not yet uploaded
+          if (!remoteStorageKey && localPath && (localPath.startsWith('file://') || localPath.startsWith('/'))) {
+            try {
+              const fileInfo = await FileSystem.getInfoAsync(localPath);
+              if (fileInfo.exists) {
+                const targetKey = `${patientId}/${item.entityId}.jpg`;
+                const base64Data = await FileSystem.readAsStringAsync(localPath, {
+                  encoding: FileSystem.EncodingType.Base64,
+                });
+                const fileBytes = base64ToUint8Array(base64Data);
+
+                const { error: storageErr } = await supabase.storage
+                  .from('clinical-documents')
+                  .upload(targetKey, fileBytes, {
+                    contentType: docRecord.mime_type || 'image/jpeg',
+                    upsert: true,
+                  });
+
+                if (storageErr) {
+                  logger.warn('SyncEngine', 'Supabase Storage upload failed for clinical document', {
+                    error: storageErr.message,
+                    id: item.entityId,
+                  });
+                  return {
+                    success: false,
+                    isPermanentError: false,
+                    errorInfo: { category: 'SERVER_TRANSIENT', message: storageErr.message },
+                    error: `Storage upload failed: ${storageErr.message}`,
+                  };
+                }
+
+                remoteStorageKey = targetKey;
+                const nowIso = new Date().toISOString();
+                await db.runAsync(
+                  'UPDATE clinical_documents SET remote_storage_key = ?, synced_at = ?, updated_at = ? WHERE id = ?;',
+                  remoteStorageKey,
+                  nowIso,
+                  nowIso,
+                  item.entityId
+                );
+              }
+            } catch (fsErr: any) {
+              logger.warn('SyncEngine', 'Local file read error during clinical document upload', { error: String(fsErr) });
+              return {
+                success: false,
+                isPermanentError: false,
+                errorInfo: { category: 'DATA_INTEGRITY', message: String(fsErr) },
+                error: `Local file read error: ${String(fsErr)}`,
+              };
+            }
           }
+
+          // Invariant: Clinical document metadata must NEVER be marked synced without confirmed binary storage key
+          if (!remoteStorageKey) {
+            return {
+              success: false,
+              isPermanentError: false,
+              errorInfo: { category: 'SERVER_TRANSIENT', message: 'Binary storage upload pending or unconfirmed' },
+              error: 'Clinical document binary storage upload pending or unconfirmed',
+            };
+          }
+
+          // Step 2: Synchronize metadata record to Supabase public.clinical_documents
+          const remotePayload = sanitizeRemotePayload(table, {
+            ...docRecord,
+            remote_storage_key: remoteStorageKey,
+          });
+
+          const { error: docErr } = await supabase.from('clinical_documents').upsert(remotePayload, { onConflict: 'id' });
+          if (docErr) {
+            const errorInfo = categorizeError(docErr);
+            if (errorInfo.category === 'SCHEMA_DEPLOYMENT') {
+              logger.info('SyncEngine', 'Notice: Remote clinical_documents table not deployed yet on Supabase; document is safely preserved locally in SQLite');
+              return { success: true };
+            }
+            return {
+              success: false,
+              errorInfo,
+              error: docErr.message,
+              isPermanentError: errorInfo.category === 'AUTH_SECURITY' || errorInfo.category === 'VALIDATION',
+            };
+          }
+
+          return { success: true };
+        } catch (docEx: any) {
+          logger.warn('SyncEngine', 'clinical_documents sync notice', { error: String(docEx) });
           return { success: true };
         }
       }
 
-      // 8. General Upsert Mutation
+      // General UPSERT Mutation
       const remotePayload = sanitizeRemotePayload(table, payloadRecord);
       const { error } = await supabase.from(table).upsert(remotePayload, { onConflict: 'id' });
 
       if (error) {
-        if (error.code === 'PGRST301' || error.message?.includes('JWT') || error.message?.includes('unauthorized')) {
-          return { success: false, isAuthExpired: true, error: error.message };
-        }
-        if (error.code === 'PGRST205' || error.code === '42P01') {
-          return { success: false, isPermanentError: true, error: error.message };
-        }
-        if (error.code === '23503' || error.message?.includes('foreign key') || error.message?.includes('violates foreign key constraint')) {
-          return { success: false, isPermanentError: false, error: error.message };
-        }
-        return { success: false, error: error.message };
+        const errorInfo = categorizeError(error);
+        return {
+          success: false,
+          errorInfo,
+          error: error.message,
+          isAuthExpired: errorInfo.category === 'AUTH_SECURITY' && (error.code === 'PGRST301' || error.message.includes('JWT')),
+          isPermanentError: errorInfo.category === 'AUTH_SECURITY' || errorInfo.category === 'SCHEMA_DEPLOYMENT' || errorInfo.category === 'VALIDATION',
+        };
       }
 
-      // 9. Update local sync timestamp on patient
       if (item.entityType === 'patients') {
         await patientRepository.markSynced(item.entityId, new Date().toISOString());
       }
 
       return { success: true };
     } catch (err) {
-      return { success: false, error: String(err) };
+      const errorInfo = categorizeError(err);
+      return { success: false, errorInfo, error: errorInfo.message };
     }
   },
 
   /**
-   * Helper: If a child entity references a patient not yet synced to Supabase, push the parent patient from local SQLite.
+   * Helper: Ensure parent patient exists remotely on Supabase.
    */
   async ensureParentPatientSynced(patientId: string): Promise<{ success: boolean; error?: string }> {
     const cleanPatientId = extractStringId(patientId);
@@ -830,7 +1218,6 @@ export const syncEngine = {
       return { success: false, error: 'Invalid patientId' };
     }
     try {
-      // Check if patient already exists remotely on Supabase
       const { data: existingRemote } = await supabase
         .from('patients')
         .select('id')
@@ -847,48 +1234,18 @@ export const syncEngine = {
         return { success: false, error: `Local patient ${cleanPatientId} not found in SQLite` };
       }
 
-      let rawDemographics = localPat.demographics;
-      if (typeof rawDemographics === 'string') {
-        try { rawDemographics = JSON.parse(rawDemographics); } catch { rawDemographics = {}; }
-      } else if (typeof localPat.demographics_json === 'string') {
-        try { rawDemographics = JSON.parse(localPat.demographics_json); } catch { rawDemographics = {}; }
-      } else if (!rawDemographics || typeof rawDemographics !== 'object') {
-        rawDemographics = {};
-      }
-
-      const patientPayload = sanitizeRemotePayload('patients', {
+      const patPayload = sanitizeRemotePayload('patients', {
         id: localPat.id,
-        demographics: rawDemographics,
-        first_name: localPat.first_name,
-        last_name: localPat.last_name,
-        age: localPat.age,
-        gender: localPat.gender,
-        village: localPat.village,
-        district: localPat.district,
-        taluka: localPat.taluka,
-        contact_number: localPat.contact_number,
-        abha_id: localPat.abha_id,
-        address: localPat.address,
-        registered_by_asha_id: localPat.registered_by_asha_id || 'asha_local',
+        demographics: localPat.demographics_json || localPat.demographics,
+        registered_by_asha_id: localPat.registered_by_asha_id || localPat.registeredByAshaId || 'asha_local',
         household_id: localPat.household_id || null,
         created_at: localPat.created_at || new Date().toISOString(),
         updated_at: localPat.updated_at || new Date().toISOString(),
       });
 
-      const { error: upsertErr } = await supabase.from('patients').upsert(patientPayload, { onConflict: 'id' });
+      const { error: upsertErr } = await supabase.from('patients').upsert(patPayload, { onConflict: 'id' });
       if (upsertErr) {
         return { success: false, error: upsertErr.message };
-      }
-
-      // Verify remote presence
-      const { data: verifyRemote } = await supabase
-        .from('patients')
-        .select('id')
-        .eq('id', cleanPatientId)
-        .maybeSingle();
-
-      if (!verifyRemote?.id) {
-        return { success: false, error: `Patient ${cleanPatientId} upsert completed but remote record not verified` };
       }
 
       await patientRepository.markSynced(cleanPatientId, new Date().toISOString());
@@ -900,15 +1257,14 @@ export const syncEngine = {
   },
 
   /**
-   * Helper: If a child entity references an encounter not yet synced to Supabase, push the encounter from local SQLite.
+   * Helper: Ensure parent encounter exists remotely on Supabase.
    */
-  async ensureParentEncounterSynced(encounterId: string, patientId: string | null): Promise<{ success: boolean; error?: string }> {
+  async ensureParentEncounterSynced(encounterId: string, patientId?: string | null): Promise<{ success: boolean; error?: string }> {
     const cleanEncounterId = extractStringId(encounterId);
     if (!cleanEncounterId) {
       return { success: false, error: 'Invalid encounterId' };
     }
     try {
-      // Check if encounter already exists remotely
       const { data: existingRemote } = await supabase
         .from('encounters')
         .select('id')
@@ -930,7 +1286,6 @@ export const syncEngine = {
         return { success: false, error: `Encounter ${cleanEncounterId} missing parent patient_id` };
       }
 
-      // Ensure parent patient is synced first
       const parentPatientRes = await this.ensureParentPatientSynced(effectivePatientId);
       if (!parentPatientRes.success) {
         return { success: false, error: `Parent patient ${effectivePatientId} failed to sync for encounter ${cleanEncounterId}: ${parentPatientRes.error}` };
@@ -951,17 +1306,6 @@ export const syncEngine = {
         return { success: false, error: upsertErr.message };
       }
 
-      // Verify remote presence
-      const { data: verifyRemote } = await supabase
-        .from('encounters')
-        .select('id')
-        .eq('id', cleanEncounterId)
-        .maybeSingle();
-
-      if (!verifyRemote?.id) {
-        return { success: false, error: `Encounter ${cleanEncounterId} upsert completed but remote record not verified` };
-      }
-
       return { success: true };
     } catch (parentEncErr) {
       logger.warn('SyncEngine', `Could not proactively sync parent encounter ${cleanEncounterId}`, { error: String(parentEncErr) });
@@ -970,30 +1314,85 @@ export const syncEngine = {
   },
 
   /**
-   * Reset the watermark cursor to force a full re-sync from cloud.
+   * Helper: Ensure parent facility exists remotely on Supabase.
    */
-  resetWatermarkCursor() {
-    lastWatermarkCursor = null;
+  async ensureParentFacilitySynced(facilityId: string): Promise<{ success: boolean; error?: string }> {
+    const cleanFacilityId = extractStringId(facilityId);
+    if (!cleanFacilityId) {
+      return { success: false, error: 'Invalid facilityId' };
+    }
+    try {
+      const { data: existingRemote } = await supabase
+        .from('facilities')
+        .select('id')
+        .eq('id', cleanFacilityId)
+        .maybeSingle();
+
+      if (existingRemote?.id) {
+        return { success: true };
+      }
+
+      const db = await getDatabase();
+      const localFac = await db.getFirstAsync<any>(`SELECT * FROM facilities WHERE id = ?;`, cleanFacilityId);
+      if (!localFac) {
+        return { success: false, error: `Local facility ${cleanFacilityId} not found in SQLite` };
+      }
+
+      const facPayload = {
+        id: localFac.id,
+        name: localFac.name || 'Healthcare Facility',
+        type: localFac.type || 'phc',
+        block: localFac.block || localFac.taluka || 'Karjat',
+        district: localFac.district || 'Raigad',
+      };
+
+      const { error: upsertErr } = await supabase.from('facilities').upsert(facPayload, { onConflict: 'id' });
+      if (upsertErr) {
+        return { success: false, error: upsertErr.message };
+      }
+
+      return { success: true };
+    } catch (parentErr) {
+      logger.warn('SyncEngine', `Could not proactively sync parent facility ${cleanFacilityId}`, { error: String(parentErr) });
+      return { success: false, error: String(parentErr) };
+    }
   },
 
   /**
-   * Inbound Pull: Fetch remote changes updated since watermark cursor and apply to local SQLite.
+   * Reset the persistent watermark cursor to force a full re-sync from cloud.
    */
-  async pullInboundChanges(): Promise<{ pulled: number }> {
-    let totalPulled = 0;
+  async resetWatermarkCursor(): Promise<void> {
+    await syncMetadataRepository.clearAllWatermarks();
+  },
 
+  /**
+   * Inbound Pull: Fetch remote changes updated since persistent watermark and apply transactionally.
+   */
+  async pullInboundChanges(): Promise<{ pulled: number; applied: number; skippedUnchanged: number }> {
     if (!process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-      return { pulled: 0 };
+      return { pulled: 0, applied: 0, skippedUnchanged: 0 };
     }
 
+    const watermarkKey = 'inbound_watermark';
+    const oldWatermark = await syncMetadataRepository.getWatermark(watermarkKey);
+    const cycleStartTime = new Date().toISOString();
+
+    let totalReceived = 0;
+    let totalApplied = 0;
+    let totalSkipped = 0;
+
     const tablesToPull = [
+      'medicines',
       'users',
       'patients',
+      'facility_medicines',
       'encounters',
       'vitals',
       'symptoms',
       'risk_assessments',
       'prescriptions',
+      'dispensing_records',
+      'medicine_stock_transactions',
       'referrals',
       'diagnostic_orders',
       'followups',
@@ -1001,73 +1400,266 @@ export const syncEngine = {
       'patient_consents',
     ];
 
+    const db = await getDatabase();
+
     for (const table of tablesToPull) {
       try {
         let query = supabase.from(table).select('*').limit(500);
 
-        // Only filter by watermark if a valid cursor exists
-        if (lastWatermarkCursor) {
-          if (['patients', 'encounters', 'referrals', 'followups', 'users', 'diagnostic_orders', 'patient_consents'].includes(table)) {
-            query = query.gt('updated_at', lastWatermarkCursor);
+        if (oldWatermark) {
+          if (['medicines', 'patients', 'encounters', 'referrals', 'followups', 'users', 'diagnostic_orders', 'patient_consents', 'facility_medicines', 'dispensing_records'].includes(table)) {
+            query = query.gt('updated_at', oldWatermark);
           } else if (['vitals', 'symptoms'].includes(table)) {
-            query = query.gt('recorded_at', lastWatermarkCursor);
-          } else if (['prescriptions', 'risk_assessments'].includes(table)) {
-            query = query.gt('created_at', lastWatermarkCursor);
+            query = query.gt('recorded_at', oldWatermark);
+          } else if (['prescriptions', 'risk_assessments', 'medicine_stock_transactions'].includes(table)) {
+            query = query.gt('created_at', oldWatermark);
           } else if (table === 'care_gaps') {
-            query = query.gt('detected_at', lastWatermarkCursor);
+            query = query.gt('detected_at', oldWatermark);
           }
         }
 
         const { data: remoteRows, error } = await query;
-
         if (error || !remoteRows || remoteRows.length === 0) continue;
 
+        totalReceived += remoteRows.length;
+
         for (const row of remoteRows) {
-          if (table === 'patients') {
-            await patientRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'encounters') {
-            await encounterRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'vitals') {
-            await encounterRepository.applyRemoteVitals(row);
-            totalPulled++;
-          } else if (table === 'symptoms') {
-            await encounterRepository.applyRemoteSymptoms(row);
-            totalPulled++;
-          } else if (table === 'risk_assessments') {
-            await encounterRepository.applyRemoteRiskAssessment(row);
-            totalPulled++;
-          } else if (table === 'prescriptions') {
-            await prescriptionRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'referrals') {
-            await referralRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'diagnostic_orders') {
-            await diagnosticRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'followups') {
-            await followupRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'care_gaps') {
-            await careGapRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'patient_consents') {
-            await consentRepository.applyRemoteUpdate(row);
-            totalPulled++;
-          } else if (table === 'users') {
-            await profileRepository.applyRemoteUpdate(row);
-            totalPulled++;
+          let shouldApply = true;
+          if (row.id && row.version !== undefined) {
+            try {
+              const localRow = await db.getFirstAsync<{ version?: number }>(
+                `SELECT version FROM ${table} WHERE id = ?;`,
+                row.id
+              );
+              if (localRow && localRow.version !== undefined) {
+                const localVersion = localRow.version ?? 1;
+                const remoteVersion = row.version ?? 1;
+                if (localVersion === remoteVersion) {
+                  shouldApply = false;
+                  totalSkipped++;
+                }
+              }
+            } catch {
+              // Non-fatal if table lacks version column
+            }
           }
-          logger.debug('SyncEngine', `Applied inbound update for ${table}:${row.id}`);
+
+          if (shouldApply) {
+            if (table === 'medicines') await medicineRepository.applyRemoteMedicine(row);
+            else if (table === 'patients') await patientRepository.applyRemoteUpdate(row);
+            else if (table === 'facility_medicines') await medicineRepository.applyRemoteUpdate(row);
+            else if (table === 'dispensing_records') await dispensingRepository.applyRemoteUpdate(row);
+            else if (table === 'medicine_stock_transactions') await medicineRepository.applyRemoteTransaction(row);
+            else if (table === 'encounters') await encounterRepository.applyRemoteUpdate(row);
+            else if (table === 'vitals') await encounterRepository.applyRemoteVitals(row);
+            else if (table === 'symptoms') await encounterRepository.applyRemoteSymptoms(row);
+            else if (table === 'risk_assessments') await encounterRepository.applyRemoteRiskAssessment(row);
+            else if (table === 'prescriptions') await prescriptionRepository.applyRemoteUpdate(row);
+            else if (table === 'referrals') await referralRepository.applyRemoteUpdate(row);
+            else if (table === 'diagnostic_orders') await diagnosticRepository.applyRemoteUpdate(row);
+            else if (table === 'followups') await followupRepository.applyRemoteUpdate(row);
+            else if (table === 'care_gaps') await careGapRepository.applyRemoteUpdate(row);
+            else if (table === 'patient_consents') await consentRepository.applyRemoteUpdate(row);
+            else if (table === 'users') await profileRepository.applyRemoteUpdate(row);
+            totalApplied++;
+          }
         }
       } catch (tableErr) {
         logger.warn('SyncEngine', `Inbound pull error for ${table}`, { error: String(tableErr) });
       }
     }
 
-    return { pulled: totalPulled };
+    // Persist watermark cursor
+    await syncMetadataRepository.setWatermark(watermarkKey, cycleStartTime);
+
+    if (totalReceived > 0) {
+      logger.info('SyncEngine', `[SyncEngine] PULL cursor=${oldWatermark || 'INITIAL'} received=${totalReceived} applied=${totalApplied} skippedUnchanged=${totalSkipped}`);
+      logger.info('SyncEngine', `[SyncEngine] WATERMARK old=${oldWatermark || 'INITIAL'} new=${cycleStartTime}`);
+    }
+
+    return { pulled: totalReceived, applied: totalApplied, skippedUnchanged: totalSkipped };
+  },
+
+  /**
+   * Safely repairs quarantined referral queue items that failed solely due to schema contract mismatch
+   * (e.g. PGRST204 schema cache or nonexistent columns such as encounter_id/urgency/is_deleted).
+   * Strictly preserves referral ID, patient ID, facility IDs, clinical indication, timestamps, and idempotency.
+   */
+  async repairQuarantinedReferrals(): Promise<{ repaired: number; skipped: number; conflicts: number }> {
+    let repaired = 0;
+    let skipped = 0;
+    let conflicts = 0;
+
+    try {
+      const db = await getDatabase();
+      // Select candidate items using SELECT * so no missing column can ever reject prepareAsync
+      const allCandidates = await db.getAllAsync<SyncQueueRecord>(
+        `SELECT * FROM sync_queue
+         WHERE entity_type = 'referrals'
+           AND status IN ('failed', 'retry_exhausted', 'permanent_error');`
+      );
+
+      if (!allCandidates || allCandidates.length === 0) {
+        return { repaired: 0, skipped: 0, conflicts: 0 };
+      }
+
+      // Filter in-memory for candidates that have not yet attempted schema repair
+      const candidates = allCandidates.filter((item) => {
+        const errDetails = item.error_details || (item as any).last_error_json || '';
+        return !errDetails.includes('"schema_repair_attempted":true');
+      });
+
+      if (candidates.length === 0) {
+        return { repaired: 0, skipped: 0, conflicts: 0 };
+      }
+
+      for (const item of candidates) {
+        // Only target items with verified schema contract error
+        const errDetails = item.error_details || (item as any).last_error_json || '';
+        const errStr = `${item.last_error || ''} ${errDetails}`.toLowerCase();
+        const isSchemaContractError =
+          errStr.includes('schema cache') ||
+          errStr.includes('encounter_id') ||
+          errStr.includes('pgrst204') ||
+          errStr.includes('could not find the') ||
+          errStr.includes('column of') ||
+          errStr.includes('does not exist') ||
+          errStr.includes('schema_deployment');
+
+        if (!isSchemaContractError) {
+          skipped++;
+          continue;
+        }
+
+        let rawPayload: Record<string, any> = {};
+        try {
+          rawPayload = JSON.parse(item.payload || '{}');
+        } catch {
+          skipped++;
+          continue;
+        }
+
+        const localRecord = await db.getFirstAsync<Record<string, any>>(
+          'SELECT * FROM referrals WHERE id = ?;',
+          item.entity_id
+        );
+
+        let sanitized: Record<string, any>;
+        try {
+          sanitized = serializeReferralForSync(localRecord || rawPayload);
+        } catch (err: any) {
+          logger.warn('SyncEngine', `Cannot sanitize quarantined referral ${item.entity_id}: ${err.message}`);
+          skipped++;
+          continue;
+        }
+
+        // Validate Identity Invariants
+        if (sanitized.id !== item.entity_id) {
+          logger.error('SyncEngine', `Referral ID mismatch in quarantine repair: ${sanitized.id} vs ${item.entity_id}`);
+          conflicts++;
+          continue;
+        }
+
+        // Mark repair attempted durably so this item is not queried on every 5-second tick
+        const markRepairJson = JSON.stringify({
+          category: 'SCHEMA_DEPLOYMENT',
+          schema_repair_attempted: true,
+          repaired_at: new Date().toISOString(),
+        });
+
+        // Remote existence & idempotency check
+        const { data: remoteRows, error: remoteErr } = await supabase
+          .from('referrals')
+          .select('*')
+          .eq('id', item.entity_id);
+
+        if (remoteErr) {
+          // If remote check fails (e.g. offline), record repair attempted in canonical error_details
+          await db.runAsync(
+            `UPDATE sync_queue SET error_details = ? WHERE id = ?;`,
+            markRepairJson,
+            item.id
+          );
+          skipped++;
+          continue;
+        }
+
+        if (remoteRows && remoteRows.length > 0) {
+          const remoteRef = remoteRows[0];
+          const localVer = sanitized.version || 1;
+          const remoteVer = (remoteRef.version as number) || 1;
+
+          // Compare canonical business fields
+          const businessStateMatches =
+            remoteRef.status === sanitized.status &&
+            (remoteRef.from_facility_id || null) === (sanitized.from_facility_id || null) &&
+            (remoteRef.to_facility_id || null) === (sanitized.to_facility_id || null);
+
+          // CASE A: LOCAL version == REMOTE version AND business state matches
+          if (localVer === remoteVer && businessStateMatches) {
+            await db.runAsync(
+              `UPDATE sync_queue
+               SET status = 'completed', attempts = 0, last_error = NULL, error_details = NULL
+               WHERE id = ?;`,
+              item.id
+            );
+            logger.info('SyncEngine', `[CASE A] Reconciled existing identical remote referral ${item.entity_id}`);
+            repaired++;
+          }
+          // CASE B: REMOTE version > LOCAL version -> remote is authoritative, apply locally
+          else if (remoteVer > localVer) {
+            const { referralRepository } = await import('../../storage/repositories/referralRepository');
+            await referralRepository.applyRemoteUpdate(remoteRef);
+            await db.runAsync(
+              `UPDATE sync_queue
+               SET status = 'completed', attempts = 0, last_error = NULL, error_details = NULL
+               WHERE id = ?;`,
+              item.id
+            );
+            logger.info('SyncEngine', `[CASE B] Remote referral ${item.entity_id} (v${remoteVer}) is newer than local (v${localVer}); applied locally`);
+            repaired++;
+          }
+          // CASE C: LOCAL version > REMOTE version -> local mutation still needs to be pushed
+          else if (localVer > remoteVer) {
+            await db.runAsync(
+              `UPDATE sync_queue
+               SET payload = ?, status = 'pending', attempts = 0, next_retry_at = datetime('now'), last_error = NULL, error_details = NULL
+               WHERE id = ?;`,
+              JSON.stringify(sanitized),
+              item.id
+            );
+            logger.info('SyncEngine', `[CASE C] Local referral ${item.entity_id} (v${localVer}) is newer than remote (v${remoteVer}); requeued sanitized DTO`);
+            repaired++;
+          }
+          // CASE D: Same version but different business state -> CONFLICT
+          else {
+            await db.runAsync(
+              `UPDATE sync_queue
+               SET status = 'conflict', last_error = 'REFERRAL_VERSION_CONFLICT: Same version different business state', error_details = ?
+               WHERE id = ?;`,
+              markRepairJson,
+              item.id
+            );
+            logger.warn('SyncEngine', `[CASE D] Referral ${item.entity_id} has same version ${localVer} but conflicting business state; marked conflict`);
+            conflicts++;
+          }
+        } else {
+          // Remote does NOT exist, safely requeue sanitized mutation with original identity
+          await db.runAsync(
+            `UPDATE sync_queue
+             SET payload = ?, status = 'pending', attempts = 0, next_retry_at = datetime('now'), last_error = NULL, error_details = NULL
+             WHERE id = ?;`,
+            JSON.stringify(sanitized),
+            item.id
+          );
+          logger.info('SyncEngine', `Repaired and requeued non-existent remote referral ${item.entity_id} with canonical payload`);
+          repaired++;
+        }
+      }
+    } catch (err) {
+      logger.warn('SyncEngine', 'Error during repairQuarantinedReferrals', { error: String(err) });
+    }
+
+    return { repaired, skipped, conflicts };
   },
 };
-

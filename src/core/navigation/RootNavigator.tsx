@@ -11,6 +11,7 @@ import { AuthNavigator } from '../../features/auth/navigation/AuthNavigator';
 import { PatientNavigator } from './PatientNavigator';
 import { AshaNavigator } from './AshaNavigator';
 import { DoctorNavigator } from './DoctorNavigator';
+import { ChemistNavigator } from './ChemistNavigator';
 import { AdminNavigator } from './AdminNavigator';
 import { colors } from '../theme';
 
@@ -41,6 +42,7 @@ export const RootNavigator: React.FC = () => {
           {currentRole === 'patient' && <PatientNavigator />}
           {currentRole === 'asha' && <AshaNavigator />}
           {currentRole === 'doctor' && <DoctorNavigator />}
+          {currentRole === 'chemist' && <ChemistNavigator />}
           {currentRole === 'admin' && <AdminNavigator />}
         </>
       )}

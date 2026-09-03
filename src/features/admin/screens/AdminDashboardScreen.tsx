@@ -179,6 +179,39 @@ export const AdminDashboardScreen: React.FC = () => {
                 <AppIcon name="chevron-forward" size="xs" color={colors.textMuted} />
               </TouchableOpacity>
 
+              {/* Add Chemist */}
+              <TouchableOpacity
+                style={[styles.actionCard, !isOnline && styles.actionCardDisabled]}
+                onPress={() => navigation.navigate('CreateChemist')}
+                disabled={!isOnline}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.actionIconBox, { backgroundColor: roleColors.chemist.subtle }]}>
+                  <AppIcon name="add" size="sm" color={roleColors.chemist.primary} />
+                </View>
+                <View style={styles.actionTextContent}>
+                  <Text style={styles.actionTitle}>Provision Pharmacist</Text>
+                  <Text style={styles.actionDesc}>Assign hospital pharmacy & dispensing credentials</Text>
+                </View>
+                <AppIcon name="chevron-forward" size="xs" color={colors.textMuted} />
+              </TouchableOpacity>
+
+              {/* Facility Inventory */}
+              <TouchableOpacity
+                style={styles.actionCard}
+                onPress={() => navigation.navigate('AdminInventory')}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.actionIconBox, { backgroundColor: roleColors.chemist.subtle }]}>
+                  <AppIcon name="medical" size="sm" color={roleColors.chemist.primary} />
+                </View>
+                <View style={styles.actionTextContent}>
+                  <Text style={styles.actionTitle}>Facility Pharmacy Inventory</Text>
+                  <Text style={styles.actionDesc}>Audit & replenish medicine catalog stocks</Text>
+                </View>
+                <AppIcon name="chevron-forward" size="xs" color={colors.textMuted} />
+              </TouchableOpacity>
+
               {/* User Directory */}
               <TouchableOpacity
                 style={styles.actionCard}

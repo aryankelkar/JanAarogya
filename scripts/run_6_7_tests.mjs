@@ -114,10 +114,31 @@ const testSuites = [
   'test_doctor_referral_routing_complete_e2e.mjs',
   'test_5_second_sync_scheduler_e2e.mjs',
   'test_doctor_direct_intake_e2e.mjs',
+  // Pharmacy, Medicine Inventory & Dispensing Test Suites (Phase 29)
+  'test_chemist_auth_identity_e2e.mjs',
+  'test_chemist_provisioning_e2e.mjs',
+  'test_chemist_facility_authorization_e2e.mjs',
+  'test_medicine_catalogue_e2e.mjs',
+  'test_facility_inventory_e2e.mjs',
+  'test_prescription_inventory_check_e2e.mjs',
+  'test_full_dispensing_e2e.mjs',
+  'test_partial_dispensing_e2e.mjs',
+  'test_out_of_stock_e2e.mjs',
+  'test_low_stock_e2e.mjs',
+  'test_duplicate_dispensing_e2e.mjs',
+  'test_wrong_patient_dispensing_e2e.mjs',
+  'test_inventory_offline_sync_e2e.mjs',
+  'test_inventory_multidevice_conflict_e2e.mjs',
+  'test_inventory_atomicity_e2e.mjs',
+  'test_inventory_rls_e2e.mjs',
+  'test_inventory_fk_integrity_e2e.mjs',
+  'test_inventory_localization_e2e.mjs',
+  'test_inventory_voice_e2e.mjs',
+  'test_chemist_cross_device_e2e.mjs',
 ];
 
 console.log('============================================================');
-console.log('JAN-AAROGYA: EXECUTING ALL 92 AUTOMATED E2E TEST SUITES');
+console.log('JAN-AAROGYA: EXECUTING ALL 112 AUTOMATED E2E TEST SUITES');
 console.log(`Timestamp: ${new Date().toISOString()}`);
 console.log('============================================================\n');
 

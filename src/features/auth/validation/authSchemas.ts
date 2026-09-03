@@ -62,7 +62,7 @@ export const userRegistrationSchema = z.object({
     .string()
     .trim()
     .min(2, { message: 'Name must be at least 2 characters' }),
-  role: z.enum(['patient', 'asha', 'doctor', 'admin']),
+  role: z.enum(['patient', 'asha', 'doctor', 'chemist', 'admin']),
   phone: z
     .string()
     .trim()

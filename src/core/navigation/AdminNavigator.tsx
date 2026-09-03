@@ -11,8 +11,10 @@ import { AdminDashboardScreen } from '../../features/admin/screens/AdminDashboar
 import { AdminUsersScreen } from '../../features/admin/screens/AdminUsersScreen';
 import { CreateDoctorScreen } from '../../features/admin/screens/CreateDoctorScreen';
 import { CreateASHAWorkerScreen } from '../../features/admin/screens/CreateASHAWorkerScreen';
+import { CreateChemistScreen } from '../../features/admin/screens/CreateChemistScreen';
 import { UserDetailsScreen } from '../../features/admin/screens/UserDetailsScreen';
 import { FacilityManagementScreen } from '../../features/admin/screens/FacilityManagementScreen';
+import { AdminInventoryScreen } from '../../features/admin/screens/AdminInventoryScreen';
 import { CatchmentManagementScreen } from '../../features/admin/screens/CatchmentManagementScreen';
 import { SystemHealthScreen } from '../../features/admin/screens/SystemHealthScreen';
 import { AuditLogScreen } from '../../features/admin/screens/AuditLogScreen';
@@ -51,6 +53,16 @@ export const AdminNavigator: React.FC = () => {
         name="CreateASHAWorker"
         component={CreateASHAWorkerScreen}
         options={{ title: 'Provision ASHA Worker' }}
+      />
+      <Stack.Screen
+        name="CreateChemist"
+        component={CreateChemistScreen}
+        options={{ title: 'Provision Chemist' }}
+      />
+      <Stack.Screen
+        name="AdminInventory"
+        component={AdminInventoryScreen}
+        options={{ title: 'Pharmacy Inventory' }}
       />
       <Stack.Screen
         name="CreatePatient"
