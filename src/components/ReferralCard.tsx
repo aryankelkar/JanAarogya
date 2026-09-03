@@ -11,6 +11,7 @@ import { Referral, ReferralStatus, UserRole } from '../types/domain';
 import { StatusBadge } from './StatusBadge';
 import { AppButton } from './AppButton';
 import { AppIcon } from './icons/AppIcon';
+import { formatPatientDate } from '../core/dateFormatter';
 import { ReferralStatusStepper } from './ReferralStatusStepper';
 import { referralStateMachine } from '../features/referral/services/referralStateMachine';
 import { colors, spacing, typography, layout } from '../core/theme';
@@ -21,6 +22,16 @@ interface ReferralCardProps {
   userRole?: UserRole;
   onUpdateStatus?: (referral: Referral, nextStatus: ReferralStatus) => void;
   isUpdating?: boolean;
+}
+
+
+function sanitizeClinicalNotes(notes?: string | null): string {
+  if (!notes) return '';
+  return notes
+    .replace(/Referred by ASHA:\s*[0-9a-fA-F-]+/g, 'Referred by ASHA Worker')
+    .replace(/at fac_[a-z0-9_]+/g, 'at hospital')
+    .replace(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, '')
+    .trim();
 }
 
 export const ReferralCard: React.FC<ReferralCardProps> = ({
@@ -36,11 +47,7 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
   const allowedNext = referralStateMachine.getAllowedNextStatuses(referral.status);
   const isDoctor = userRole === 'doctor';
 
-  const formattedDate = new Date(referral.createdAt).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const formattedDate = formatPatientDate(referral.createdAt);
 
   const getStatusVariant = (status: ReferralStatus) => {
     switch (status) {
@@ -179,7 +186,7 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
                     {t('referrals.updated', { defaultValue: 'Updated' })}: {actorDisplay}
                   </Text>
                   {entry.notes ? (
-                    <Text style={styles.historyNotes}>{entry.notes}</Text>
+                    <Text style={styles.historyNotes}>{sanitizeClinicalNotes(entry.notes)}</Text>
                   ) : null}
                 </View>
               </View>

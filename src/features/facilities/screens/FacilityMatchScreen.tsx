@@ -199,7 +199,7 @@ export const FacilityMatchScreen: React.FC = () => {
             <Text style={styles.capacityText}>
               {item.reportedAvailable !== undefined
                 ? `${item.reportedAvailable} beds reported available`
-                : 'Availability unknown'}
+                : 'Availability unavailable'}
             </Text>
           </View>
           <Text
@@ -225,6 +225,16 @@ export const FacilityMatchScreen: React.FC = () => {
             </View>
           ))}
         </View>
+
+        {/* Transparent Explainability & Warnings */}
+        {(!isRecommended && item.warnings.length === 0) ? (
+          <View style={styles.warningsList}>
+            <View style={styles.warningRow}>
+              <Text style={styles.warnIcon}>ℹ</Text>
+              <Text style={styles.warningText}>Not recommended for this specific clinical care need</Text>
+            </View>
+          </View>
+        ) : null}
 
         {/* Transparent Warnings */}
         {item.warnings.length > 0 && (
@@ -256,7 +266,7 @@ export const FacilityMatchScreen: React.FC = () => {
             />
           ) : (
             <AppButton
-              title="View beds"
+              title="View details"
               onPress={() => handleViewDetails(item)}
               variant={isRecommended ? 'primary' : 'outline'}
               size="sm"
@@ -272,7 +282,7 @@ export const FacilityMatchScreen: React.FC = () => {
     <View style={styles.container}>
       <AppHeader
         title={careNeedId && careNeedId !== 'cn_general_browse' ? 'Suitable facilities' : 'Hospital Bed Availability'}
-        subtitle={patientName ? `Care need for ${patientName}` : 'Live bed capacity & facility capabilities'}
+        subtitle={patientName ? `Care need for ${patientName}` : 'Reported bed availability'}
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
       />
 

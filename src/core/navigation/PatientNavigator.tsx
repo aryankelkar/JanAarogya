@@ -183,7 +183,8 @@ export const PatientNavigator = () => {
         name="CareJourney"
         component={PatientCareJourneyTab}
         options={{
-          title: t('navigation.careJourney', { defaultValue: 'My Care' }),
+          title: t('navigation.health', { defaultValue: 'Health' }),
+          tabBarLabel: t('navigation.health', { defaultValue: 'Health' }),
           tabBarIcon: ({ color, focused }) => (
             <AppIcon name="nav-care" size="md" color={color} focused={focused} />
           ),
@@ -193,7 +194,7 @@ export const PatientNavigator = () => {
         name="Facilities"
         component={PatientFacilityStackNavigator}
         options={{
-          title: t('navigation.facilities', { defaultValue: 'Hospitals & Beds' }),
+          title: t('navigation.facilities', { defaultValue: 'Hospitals' }),
           tabBarLabel: t('navigation.facilities', { defaultValue: 'Hospitals' }),
           tabBarIcon: ({ color, focused }) => (
             <AppIcon name="medical" size="md" color={color} focused={focused} />

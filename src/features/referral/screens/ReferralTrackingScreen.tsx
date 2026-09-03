@@ -217,7 +217,7 @@ export const ReferralTrackingScreen: React.FC<ReferralTrackingScreenProps> = ({
         subtitle={
           isDoctor
             ? 'Track patient care journeys'
-            : t('referrals.trackingSubtitle', { defaultValue: 'Closed-loop status progression across facilities' })
+            : t('referrals.trackingSubtitle', { defaultValue: 'Track your referral progress' })
         }
         variant={onBack ? 'page' : 'app'}
         onBack={onBack}

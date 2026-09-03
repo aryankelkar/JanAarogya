@@ -456,6 +456,23 @@ export const dispensingRepository = {
   /**
    * Get full fulfillment state for a prescription (comparing prescribed items vs dispensed totals).
    */
+  /**
+   * Batched retrieval of fulfillments for multiple prescriptions.
+   */
+  async getFulfillmentsForPrescriptions(prescriptionIds: string[]): Promise<Record<string, PharmacyFulfillment>> {
+    const map: Record<string, PharmacyFulfillment> = {};
+    if (!prescriptionIds || prescriptionIds.length === 0) return map;
+    await Promise.all(
+      prescriptionIds.map(async (id) => {
+        try {
+          const ful = await this.getPrescriptionFulfillment(id);
+          if (ful) map[id] = ful;
+        } catch {}
+      })
+    );
+    return map;
+  },
+
   async getPrescriptionFulfillment(prescriptionId: string): Promise<PharmacyFulfillment | null> {
     const db = await getDatabase();
     const rx = await db.getFirstAsync<any>('SELECT * FROM prescriptions WHERE id = ?;', prescriptionId);

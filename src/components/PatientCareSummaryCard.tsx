@@ -17,6 +17,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Vitals, Prescription, Referral } from '../types/domain';
 import { AppIcon } from './icons/AppIcon';
+import { formatPatientDate } from '../core/dateFormatter';
 import { colors, spacing, typography, layout } from '../core/theme';
 
 interface PatientCareSummaryCardProps {
@@ -70,8 +71,8 @@ export const PatientCareSummaryCard: React.FC<PatientCareSummaryCardProps> = ({
           </Text>
           <Text style={styles.metricSub}>
             {latestVitals?.recordedAt
-              ? new Date(latestVitals.recordedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })
-              : t('careSummary.notRecorded', { defaultValue: 'No record' })}
+              ? formatPatientDate(latestVitals.recordedAt, { contextual: true })
+              : t('careSummary.noRecentReading', { defaultValue: 'No recent reading' })}
           </Text>
         </TouchableOpacity>
 

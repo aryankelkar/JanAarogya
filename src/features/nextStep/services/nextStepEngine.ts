@@ -41,13 +41,22 @@ export const nextStepEngine = {
 
     // If no active care obligations exist -> Patient is up to date
     if (!obligations || obligations.length === 0) {
+      let explanation = 'No urgent clinical actions or visits are currently due.';
+      try {
+        const { prescriptionRepository } = await import('../../../storage/repositories/prescriptionRepository');
+        const activeRx = await prescriptionRepository.getByPatient(patientId);
+        if (activeRx && activeRx.length > 0) {
+          explanation = 'Take your prescribed medicines according to the schedule.';
+        }
+      } catch {}
+
       return {
         patientId,
         obligationId: `uptodate_${patientId}`,
         type: 'FOLLOW_UP',
         clinicalUrgency: 'routine',
         title: "You're up to date",
-        explanation: 'No urgent clinical actions or visits are currently due. Keep taking prescribed medications on time.',
+        explanation,
         dueAt: now.toISOString(),
         assignedRole: role,
         sourceEntity: 'patients',

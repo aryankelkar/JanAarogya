@@ -374,6 +374,14 @@ export const encounterRepository = {
   },
 
   /**
+   * Retrieve the latest verified vitals screening for a patient.
+   */
+  async getLatestVitals(patientId: string): Promise<Vitals | null> {
+    const list = await this.getVitalsByPatient(patientId);
+    return list && list.length > 0 ? list[0] : null;
+  },
+
+  /**
    * Retrieve symptoms for a given encounter.
    */
   async getSymptomsByEncounter(encounterId: string): Promise<SymptomRecord[]> {

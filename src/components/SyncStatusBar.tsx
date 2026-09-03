@@ -41,11 +41,49 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({ style, showTex
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   // Derive compact badge state strictly from canonical SQLite sync state
-  let badgeLabel = t('common.synced', { defaultValue: 'Synced' });
+  const currentRole = useSessionStore((state) => state.currentRole);
+  const isPatient = currentRole === 'patient';
+
+  // If patient role is fully synced, do not display an intrusive sync pill
+  if (isPatient && isOnline && !isSyncing && conflictCount === 0 && totalWaitingCount === 0) {
+    return null;
+  }
+
+  let badgeLabel = isPatient ? '' : t('common.synced', { defaultValue: 'Synced' });
   let iconName: AppIconName = 'synced';
   let badgeBg = colors.successBg;
   let badgeBorder = colors.successBorder;
   let badgeColor = colors.successText;
+
+  if (!isOnline) {
+    badgeLabel = isPatient ? t('common.youAreOffline', { defaultValue: "You're offline" }) : t('common.offline', { defaultValue: 'Offline' });
+    iconName = 'offline';
+    badgeBg = colors.warningBg;
+    badgeBorder = colors.warningBorder;
+    badgeColor = colors.warningText;
+  } else if (isSyncing) {
+    badgeLabel = isPatient ? t('common.updating', { defaultValue: 'Updating...' }) : t('common.syncing', { defaultValue: 'Syncing...' });
+    iconName = 'sync';
+    badgeBg = colors.primarySubtle;
+    badgeBorder = colors.primaryLight;
+    badgeColor = colors.primaryDark;
+  } else if (conflictCount > 0) {
+    badgeLabel = isPatient
+      ? t('common.updatingSoon', { defaultValue: 'Updating' })
+      : `${conflictCount} ${t('common.conflict', { defaultValue: 'conflict' })}`;
+    iconName = 'conflict';
+    badgeBg = colors.dangerBg;
+    badgeBorder = colors.dangerBorder;
+    badgeColor = colors.dangerText;
+  } else if (totalWaitingCount > 0) {
+    badgeLabel = isPatient
+      ? t('common.changesWillUpdate', { defaultValue: "Changes will update online" })
+      : `${totalWaitingCount} ${totalWaitingCount === 1 ? 'change waiting to sync' : 'changes waiting to sync'}`;
+    iconName = 'sync';
+    badgeBg = colors.warningBg;
+    badgeBorder = colors.warningBorder;
+    badgeColor = colors.warningText;
+  }
 
   if (!isOnline) {
     badgeLabel = t('common.offline', { defaultValue: 'Offline' });
