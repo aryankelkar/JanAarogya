@@ -881,11 +881,26 @@ export const referralRepository = {
       );
     } else {
       await db.runAsync(
-        `INSERT OR REPLACE INTO referrals (
+        `INSERT INTO referrals (
           id, patient_id, encounter_id, created_by, from_facility, to_facility,
           from_facility_id, to_facility_id, urgency, reason, status, status_history,
           version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          patient_id = excluded.patient_id,
+          encounter_id = excluded.encounter_id,
+          created_by = excluded.created_by,
+          from_facility = excluded.from_facility,
+          to_facility = excluded.to_facility,
+          from_facility_id = excluded.from_facility_id,
+          to_facility_id = excluded.to_facility_id,
+          urgency = excluded.urgency,
+          reason = excluded.reason,
+          status = excluded.status,
+          status_history = excluded.status_history,
+          version = excluded.version,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
         remoteRecord.id,
         remoteRecord.patient_id,
         encounterId,

@@ -15,8 +15,11 @@ import { LoadingSkeleton, ErrorState } from '../../../components/layout/StateVie
 import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
-import { Referral, Patient, Vitals } from '../../../types/domain';
+import { Referral, Patient, Vitals, PrescriptionSummary } from '../../../types/domain';
 import { encounterRepository, referralRepository, followupRepository, patientRepository } from '../../../storage';
+import { ClinicalDocumentViewerModal } from '../../../components/ClinicalDocumentViewerModal';
+import { PrescriptionDetailsScreen } from '../../patient/screens/PrescriptionDetailsScreen';
+import { prescriptionSummaryService } from '../../../services/prescriptionSummaryService';
 import { referralStateMachine } from '../services/referralStateMachine';
 import { getCareJourneyConfig, CANONICAL_CARE_STEPS } from '../services/referralCareJourneyConfig';
 import { DoctorReferralRoutingModal } from '../components/DoctorReferralRoutingModal';
@@ -56,6 +59,9 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
   const [isExecutingAction, setIsExecutingAction] = useState(false);
   const [isRoutingModalVisible, setIsRoutingModalVisible] = useState(false);
   const [isIntakeModalVisible, setIsIntakeModalVisible] = useState(false);
+  const [latestRxSummary, setLatestRxSummary] = useState<PrescriptionSummary | null>(null);
+  const [isDocViewerVisible, setIsDocViewerVisible] = useState<boolean>(false);
+  const [isStructuredRxVisible, setIsStructuredRxVisible] = useState<boolean>(false);
 
   useEffect(() => {
     async function loadData() {
@@ -90,6 +96,10 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
             const followups = await followupRepository.getByPatientId(pat.id);
             if (followups.length > 0) {
               setFollowupDetails(followups[0]);
+            }
+            const rxSummaries = await prescriptionSummaryService.getSummariesForPatient(pat.id);
+            if (rxSummaries.length > 0) {
+              setLatestRxSummary(rxSummaries[0]);
             }
           }
         }
@@ -266,6 +276,17 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
     hour: '2-digit',
     minute: '2-digit',
   });
+
+  if (isStructuredRxVisible && latestRxSummary) {
+    return (
+      <PrescriptionDetailsScreen
+        prescriptionId={latestRxSummary.prescriptionId}
+        patientName={pName}
+        role="doctor"
+        onBack={() => setIsStructuredRxVisible(false)}
+      />
+    );
+  }
 
   return (
     <AppShell>
@@ -564,6 +585,67 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
             )}
           </View>
 
+          {/* 2b. PRESCRIPTION & CLINICAL DOCUMENTATION CARD */}
+          {latestRxSummary ? (
+            <View style={styles.card}>
+              <View style={styles.cardHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sectionLabel}>PRESCRIPTION & MEDICINES</Text>
+                  <Text style={styles.rxPrescribedBy}>
+                    Prescribed by {latestRxSummary.prescribedBy} · {latestRxSummary.facility}
+                  </Text>
+                </View>
+                <StatusBadge
+                  label={latestRxSummary.fulfillmentStatus.replace('_', ' ')}
+                  variant={
+                    latestRxSummary.fulfillmentStatus === 'DISPENSED'
+                      ? 'success'
+                      : latestRxSummary.fulfillmentStatus === 'PARTIALLY_GIVEN'
+                      ? 'info'
+                      : 'warning'
+                  }
+                  size="sm"
+                />
+              </View>
+
+              <Text style={styles.rxMedicinesListText}>
+                {latestRxSummary.medicines.map((m) => `${m.medicineName} (${m.dosage || ''})`).join(', ')}
+              </Text>
+
+              <View style={styles.divider} />
+
+              <View style={styles.rxActionsRow}>
+                <TouchableOpacity
+                  style={styles.rxActionButton}
+                  onPress={() => setIsStructuredRxVisible(true)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                >
+                  <AppIcon name="medication" size="xs" color={colors.primary} />
+                  <Text style={styles.rxActionButtonText}>Structured prescription [View &gt;]</Text>
+                </TouchableOpacity>
+
+                {latestRxSummary.originalDocument ? (
+                  <TouchableOpacity
+                    style={[styles.rxActionButton, styles.rxActionButtonDoc]}
+                    onPress={() => setIsDocViewerVisible(true)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                  >
+                    <AppIcon name="document" size="xs" color={colors.primaryDark} />
+                    <Text style={[styles.rxActionButtonText, { color: colors.primaryDark }]}>
+                      Original prescription [View &gt;]
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.rxDocMissingInline}>
+                    <Text style={styles.rxDocMissingText}>No uploaded prescription document</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          ) : null}
+
           {/* 3. CLINICAL CARE PROGRESSION */}
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>CARE JOURNEY PROGRESSION</Text>
@@ -828,11 +910,69 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
           </View>
         </Modal>
       ) : null}
+
+      {/* Dedicated Full-Screen Clinical Document Viewer */}
+      {latestRxSummary?.originalDocument && (
+        <ClinicalDocumentViewerModal
+          visible={isDocViewerVisible}
+          document={latestRxSummary.originalDocument}
+          patient={currentPatient}
+          facilityName={latestRxSummary.facility}
+          date={latestRxSummary.prescribedAt}
+          onClose={() => setIsDocViewerVisible(false)}
+        />
+      )}
     </AppShell>
   );
 };
 
 const styles = StyleSheet.create({
+  rxPrescribedBy: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  rxMedicinesListText: {
+    ...typography.body,
+    fontSize: 13,
+    color: colors.textPrimary,
+    marginTop: spacing.xs,
+  },
+  rxActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  rxActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    backgroundColor: colors.surfaceSubtle,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  rxActionButtonDoc: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+  },
+  rxActionButtonText: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.primary,
+  },
+  rxDocMissingInline: {
+    paddingHorizontal: spacing.xs,
+  },
+  rxDocMissingText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+  },
   modalitySelectorRow: {
     flexDirection: 'row',
     gap: spacing.xs,

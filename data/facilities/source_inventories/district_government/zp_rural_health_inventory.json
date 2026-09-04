@@ -1,0 +1,297 @@
+[
+  {
+    "source_record_id": "ZP-MH-NGP-001",
+    "official_name": "Saoner Rural Health & Training Centre (RHTC)",
+    "canonical_id": "fac_ngp_phc_saoner",
+    "facility_type": "primary_health_unit",
+    "district": "Nagpur",
+    "taluka": "Savner",
+    "village_city": "Saoner",
+    "address": "Saoner Town, Nagpur District - 441107",
+    "pincode": "441107",
+    "phone": "07113-232120",
+    "emergency_phone": "108",
+    "email": "rhtc.saoner@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "GMC Nagpur & Public Health Dept",
+    "latitude": 21.3852,
+    "longitude": 78.9142,
+    "coordinate_source": "GMC Nagpur Community Medicine Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 20,
+    "source_authority": "District Administration & Zilla Parishad Health Dept",
+    "source_url": "https://nagpur.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "PRIMARY_CARE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "OUTPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "ZP-MH-PUN-001",
+    "official_name": "Paud Rural Hospital",
+    "canonical_id": "fac_mh_rh_pun_paud",
+    "facility_type": "rural_hospital",
+    "district": "Pune",
+    "taluka": "Mulshi",
+    "village_city": "Paud",
+    "address": "Pirangut-Lavasa Road, Paud, Mulshi Taluka, Pune - 412108",
+    "pincode": "412108",
+    "phone": "020-22922120",
+    "emergency_phone": "108",
+    "email": "rh.paud@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "District Administration & Zilla Parishad Health Dept",
+    "latitude": 18.5289,
+    "longitude": 73.6125,
+    "coordinate_source": "Pune ZP Health Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "District Administration & Zilla Parishad Health Dept",
+    "source_url": "https://pune.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "ZP-MH-PUN-002",
+    "official_name": "Velhe Remote Hilly Rural Hospital",
+    "canonical_id": "fac_mh_rh_pun_velhe",
+    "facility_type": "rural_hospital",
+    "district": "Pune",
+    "taluka": "Velhe",
+    "village_city": "Velhe",
+    "address": "Torna Fort Foothills Road, Velhe, Pune - 412212",
+    "pincode": "412212",
+    "phone": "02130-221220",
+    "emergency_phone": "108",
+    "email": "rh.velhe@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "District Administration & Zilla Parishad Health Dept",
+    "latitude": 18.2945,
+    "longitude": 73.6345,
+    "coordinate_source": "Pune ZP Health Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "District Administration & Zilla Parishad Health Dept",
+    "source_url": "https://pune.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "ZP-MH-GAD-001",
+    "official_name": "Chamorshi Rural Hospital",
+    "canonical_id": "fac_mh_rh_gad_chamorshi",
+    "facility_type": "rural_hospital",
+    "district": "Gadchiroli",
+    "taluka": "Chamorshi",
+    "village_city": "Chamorshi",
+    "address": "Chamorshi Main Road, Gadchiroli - 442603",
+    "pincode": "442603",
+    "phone": "07135-234120",
+    "emergency_phone": "108",
+    "email": "rh.chamorshi@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "District Administration & Zilla Parishad Health Dept",
+    "latitude": 19.9245,
+    "longitude": 79.9345,
+    "coordinate_source": "Gadchiroli ZP Health Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "District Administration & Zilla Parishad Health Dept",
+    "source_url": "https://gadchiroli.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "ZP-MH-GAD-002",
+    "official_name": "Dhanora Tribal Rural Hospital",
+    "canonical_id": "fac_mh_rh_gad_dhanora",
+    "facility_type": "rural_hospital",
+    "district": "Gadchiroli",
+    "taluka": "Dhanora",
+    "village_city": "Dhanora",
+    "address": "Rajnandgaon Border Highway, Dhanora Tribal Taluka - 442606",
+    "pincode": "442606",
+    "phone": "07138-232110",
+    "emergency_phone": "108",
+    "email": "rh.dhanora@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "District Administration & Zilla Parishad Health Dept",
+    "latitude": 20.2452,
+    "longitude": 80.2845,
+    "coordinate_source": "Gadchiroli ZP Health Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "District Administration & Zilla Parishad Health Dept",
+    "source_url": "https://gadchiroli.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  }
+]

@@ -43,9 +43,14 @@ export const consultationDraftRepository = {
     const draftJson = JSON.stringify({ ...draft, lastSavedAt: now });
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO consultation_drafts (
+      `INSERT INTO consultation_drafts (
         referral_id, patient_id, doctor_id, draft_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(referral_id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        doctor_id = excluded.doctor_id,
+        draft_json = excluded.draft_json,
+        updated_at = excluded.updated_at;`,
       draft.referralId,
       draft.patientId,
       draft.doctorId,

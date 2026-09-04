@@ -16,9 +16,10 @@ interface TimelineEventCardProps {
   event: TimelineEvent;
   isLast?: boolean;
   onViewDocument?: (documentId: string) => void;
+  onViewPrescription?: (prescriptionId: string) => void;
 }
 
-export const TimelineEventCard = ({ event, isLast = false, onViewDocument }: TimelineEventCardProps) => {
+export const TimelineEventCard = ({ event, isLast = false, onViewDocument, onViewPrescription }: TimelineEventCardProps) => {
   const { t } = useTranslation();
 
   const formattedDate = new Date(event.date).toLocaleDateString(undefined, {
@@ -81,6 +82,18 @@ export const TimelineEventCard = ({ event, isLast = false, onViewDocument }: Tim
             label={t('accessibility.readEvent', { defaultValue: 'Listen' })}
             compact
           />
+
+          {event.type === 'prescription' && onViewPrescription ? (
+            <TouchableOpacity
+              style={styles.viewDocBadge}
+              onPress={() => onViewPrescription(event.id)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="View prescription details"
+            >
+              <Text style={styles.viewDocBadgeText}>💊 {t('prescriptions.viewPrescription', { defaultValue: 'View Prescription >' })}</Text>
+            </TouchableOpacity>
+          ) : null}
 
           {event.details?.hasDocument && documentId && onViewDocument ? (
             <TouchableOpacity

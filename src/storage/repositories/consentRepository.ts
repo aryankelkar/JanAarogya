@@ -258,11 +258,27 @@ export const consentRepository = {
       : JSON.stringify(remoteRecord.resource_types || ['all']);
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO patient_consents (
+      `INSERT INTO patient_consents (
         id, patient_id, requester_id, requester_role, requester_facility_id, purpose,
         resource_types, status, valid_from, valid_to, granted_at, granted_by,
         revoked_at, revoked_by, reason, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        requester_id = excluded.requester_id,
+        requester_role = excluded.requester_role,
+        requester_facility_id = excluded.requester_facility_id,
+        purpose = excluded.purpose,
+        resource_types = excluded.resource_types,
+        status = excluded.status,
+        valid_from = excluded.valid_from,
+        valid_to = excluded.valid_to,
+        granted_at = excluded.granted_at,
+        granted_by = excluded.granted_by,
+        revoked_at = excluded.revoked_at,
+        revoked_by = excluded.revoked_by,
+        reason = excluded.reason,
+        updated_at = excluded.updated_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       remoteRecord.requester_id || 'remote_requester',

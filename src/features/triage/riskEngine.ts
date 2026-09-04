@@ -26,6 +26,24 @@ export interface RiskAssessmentResult {
   recommendedAction: string;
 }
 
+export const RED_FLAG_KEYWORDS = [
+  'chest pain',
+  'breathless',
+  'difficulty breathing',
+  'unconscious',
+  'convulsion',
+  'seizure',
+  'heavy bleeding',
+  'severe bleeding',
+  'cyanosis',
+] as const;
+
+export function isRedFlagSymptom(description: string): boolean {
+  if (!description) return false;
+  const desc = description.toLowerCase();
+  return RED_FLAG_KEYWORDS.some((k) => desc.includes(k));
+}
+
 /**
  * Pure evaluation function calculating clinical risk tier and rule triggers.
  */
@@ -147,17 +165,7 @@ export function evaluateRisk(input: TriageInput): RiskAssessmentResult {
     const desc = (s.description || '').toLowerCase();
     const severity = s.severity || 'mild';
 
-    const hasRedFlagKeywords = [
-      'chest pain',
-      'breathless',
-      'difficulty breathing',
-      'unconscious',
-      'convulsion',
-      'seizure',
-      'heavy bleeding',
-      'severe bleeding',
-      'cyanosis',
-    ].some((k) => desc.includes(k));
+    const hasRedFlagKeywords = isRedFlagSymptom(desc);
 
     if (hasRedFlagKeywords || severity === 'severe') {
       triggeredRules.push(
@@ -177,7 +185,7 @@ export function evaluateRisk(input: TriageInput): RiskAssessmentResult {
   if (score >= 100) {
     tier = 'emergency';
     recommendedAction =
-      'IMMEDIATE ESCALATION: Transfer to nearest Community Health Centre (CHC) or District Hospital.';
+      'IMMEDIATE ESCALATION: Immediate emergency escalation required. Consult emergency protocol and route to appropriate facility.';
   } else if (score >= 35) {
     tier = 'high';
     recommendedAction =
@@ -202,6 +210,33 @@ export function evaluateRisk(input: TriageInput): RiskAssessmentResult {
   };
 }
 
+/**
+ * Checks whether any physiological measurement or reported symptom has been captured.
+ * Ensures the UI never claims "LOW RISK" before clinical data has been collected.
+ */
+export function hasClinicalInputs(input: TriageInput): boolean {
+  const v = input.vitals || {};
+  const hasVitals =
+    (v.systolicBp !== undefined && !isNaN(v.systolicBp)) ||
+    (v.diastolicBp !== undefined && !isNaN(v.diastolicBp)) ||
+    (v.heartRate !== undefined && !isNaN(v.heartRate)) ||
+    (v.spO2 !== undefined && !isNaN(v.spO2)) ||
+    (v.temperatureFahrenheit !== undefined && !isNaN(v.temperatureFahrenheit)) ||
+    (v.bloodGlucoseMgDl !== undefined && !isNaN(v.bloodGlucoseMgDl)) ||
+    (v.respiratoryRate !== undefined && !isNaN(v.respiratoryRate));
+
+  const hasSymptoms =
+    !!input.symptoms &&
+    input.symptoms.length > 0 &&
+    input.symptoms.some((s) => !!s.description && s.description.trim().length > 0);
+
+  return hasVitals || hasSymptoms;
+}
+
 export const riskEngine = {
   evaluateRisk,
+  hasClinicalInputs,
+  isRedFlagSymptom,
+  RED_FLAG_KEYWORDS,
 };
+

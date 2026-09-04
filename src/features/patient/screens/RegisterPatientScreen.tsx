@@ -547,7 +547,14 @@ export const RegisterPatientScreen: React.FC<RegisterPatientScreenProps> = ({
 
             {/* District Selector Card */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Maharashtra District *</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <Text style={styles.fieldLabel}>Maharashtra District *</Text>
+                {assignedCatchment ? (
+                  <Text style={{ fontSize: 11, color: colors.primaryDark, fontWeight: '600' }}>
+                    Prefilled from assignment
+                  </Text>
+                ) : null}
+              </View>
               <View style={styles.dropdownSelector}>
                 <View style={styles.dropdownLeft}>
                   <AppIcon name="location" size="xs" color={colors.primary} />
@@ -723,28 +730,41 @@ export const RegisterPatientScreen: React.FC<RegisterPatientScreenProps> = ({
                 <View style={styles.duplicateWarningHeader}>
                   <AppIcon name="warning" size="sm" color={colors.warningText} />
                   <Text style={styles.duplicateWarningTitle}>
-                    {t('patient.possibleDuplicateFound', {
-                      defaultValue: 'Potential Duplicate Record Detected',
-                    })}
+                    {duplicateMatches.some((m) => m.patientIdentifier === patientId)
+                      ? 'Definite Duplicate Record Detected (EXACT IDENTITY)'
+                      : duplicateMatches.some((m) => abhaId && m.demographics.abhaId === abhaId.trim())
+                      ? 'Definite Duplicate Record Detected (IDENTITY CONFLICT: Matching ABHA)'
+                      : 'Possible Duplicate / Shared Household Match'}
                   </Text>
                 </View>
                 <Text style={styles.duplicateWarningBody}>
-                  The following matching patient(s) already exist in {village}, {selectedDistrict.name}:
+                  {duplicateMatches.some((m) => m.patientIdentifier === patientId)
+                    ? 'A patient record with this canonical Patient ID already exists. Do not duplicate:'
+                    : duplicateMatches.some((m) => abhaId && m.demographics.abhaId === abhaId.trim())
+                    ? 'A registered patient already shares this unique ABHA number. Records cannot be automatically merged:'
+                    : `Matching contact number or similar profile in ${village}, ${selectedDistrict.name}. Shared household mobile phones are allowed:`}
                 </Text>
                 {duplicateMatches.map((match) => {
+                  const isIdMatch = match.patientIdentifier === patientId;
                   const isAbhaMatch = abhaId && match.demographics.abhaId === abhaId.trim();
+                  const isPhoneMatch = contactNumber && match.demographics.contactNumber === contactNumber.trim();
                   return (
                     <View key={match.id} style={styles.duplicateMatchRow}>
-                      <AppIcon name="user" size="xs" color={isAbhaMatch ? colors.danger : colors.textSecondary} />
+                      <AppIcon name="user" size="xs" color={isIdMatch || isAbhaMatch ? colors.danger : colors.primaryDark} />
                       <View style={{ flex: 1, marginLeft: spacing.xs }}>
-                        <Text style={[styles.duplicateMatchText, isAbhaMatch && { color: colors.danger, fontWeight: '700' }]}>
+                        <Text style={[styles.duplicateMatchText, (isIdMatch || isAbhaMatch) && { color: colors.danger, fontWeight: '700' }]}>
                           {match.demographics.firstName} {match.demographics.lastName} ({match.demographics.age}y, {match.demographics.gender}) · ID: {match.patientIdentifier || "JA-PAT-PENDING"}
                         </Text>
-                        {match.demographics.abhaId ? (
-                          <Text style={{ fontSize: 11, color: colors.textSecondary }}>
-                            ABHA ID: {match.demographics.abhaId} {isAbhaMatch ? '⚠️ (EXACT MATCH)' : ''}
-                          </Text>
-                        ) : null}
+                        <Text style={{ fontSize: 11, color: colors.textSecondary }}>
+                          {isIdMatch
+                            ? '🔴 EXACT IDENTITY (Canonical Patient ID) · '
+                            : isAbhaMatch
+                            ? '⚠️ IDENTITY CONFLICT (Same ABHA) · '
+                            : isPhoneMatch
+                            ? '📞 POSSIBLE MATCH (Shared Household Phone) · '
+                            : '📍 POSSIBLE MATCH · '}
+                          {match.demographics.village}, {selectedDistrict.name}
+                        </Text>
                       </View>
                     </View>
                   );
@@ -769,8 +789,8 @@ export const RegisterPatientScreen: React.FC<RegisterPatientScreenProps> = ({
                     ]}
                   >
                     {confirmDuplicateAccepted
-                      ? '✓ Confirmed: Verified as distinct individual / shared household'
-                      : 'I confirm this is a new patient (tap to verify)'}
+                      ? '✓ Confirmed: Distinct individual / Shared household phone'
+                      : 'I confirm this is a distinct new individual (Tap to verify)'}
                   </Text>
                 </TouchableOpacity>
               </View>

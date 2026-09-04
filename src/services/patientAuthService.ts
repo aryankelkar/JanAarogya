@@ -13,13 +13,12 @@ import { User, Patient } from '../types/domain';
 import { normalizePatientIdentifier, isValidPatientIdentifier } from '../core/patientIdGenerator';
 import { normalizePhoneNumber, isValidIndianMobile } from '../core/phoneUtils';
 import {
-  generateSalt,
-  hashPin,
   verifyPin,
   isAccountLocked,
   PIN_LOCKOUT_MINUTES,
 } from '../core/pinCrypto';
 import { logger } from '../core/logger';
+import { credentialService } from './credentialService';
 
 const AUTH_TOKEN_KEY = 'jan_aarogya_auth_token';
 const AUTH_USER_KEY = 'jan_aarogya_auth_user';
@@ -542,27 +541,20 @@ export const patientAuthService = {
   },
 
   /**
-   * Reset / Setup 6-digit PIN for a patient (ASHA-assisted).
+   * Reset / Setup 6-digit PIN for a patient (ASHA-assisted or Admin-assisted).
+   * Strict Invariant: Delegates to authoritative online-only credentialService.
+   * Zero client-side trust mutations in SQLite sync_queue.
    */
   async setupOrResetPin(
     patientId: string,
     newPin: string
   ): Promise<{ success: boolean; error?: string }> {
-    if (!newPin || newPin.length !== 6 || !/^\d{6}$/.test(newPin)) {
-      return { success: false, error: 'PIN must be exactly 6 numeric digits' };
-    }
-
-    try {
-      const salt = generateSalt();
-      const hash = hashPin(newPin, salt);
-
-      await patientRepository.updatePin(patientId, hash, salt);
-      logger.info('PatientAuthService', `PIN updated successfully for patient ${patientId}`);
-      return { success: true };
-    } catch (err) {
-      logger.error('PatientAuthService', 'Failed to update PIN', { error: String(err) });
-      return { success: false, error: 'Could not update PIN. Please try again.' };
-    }
+    return credentialService.resetPin({
+      targetId: patientId,
+      targetType: 'PATIENT',
+      newPin,
+      reason: 'ASHA-assisted patient PIN setup/recovery',
+    });
   },
 
   /**

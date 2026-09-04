@@ -670,6 +670,7 @@ export const authService = {
         assignedCatchment: user.assignedCatchment,
         assignedBlock: user.assignedBlock,
         administrativeScope: user.administrativeScope,
+        staffIdentifier: mappedProfile.staffIdentifier,
       });
       useSessionStore.getState().setAuthenticated(true, user.id);
 

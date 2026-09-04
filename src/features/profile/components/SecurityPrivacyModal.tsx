@@ -45,7 +45,9 @@ export const SecurityPrivacyModal: React.FC<SecurityPrivacyModalProps> = ({
                 <Text style={styles.featureTitle}>Protected Account Authentication</Text>
               </View>
               <Text style={styles.featureBody}>
-                Your account is protected using a 6-digit PIN with multi-round cryptographic hashing. Plaintext PINs are never stored.
+                {role === 'doctor' || role === 'chemist' || role === 'admin'
+                  ? 'Your account is protected using an encrypted password with secure authentication standards. Plaintext passwords are never stored.'
+                  : 'Your account is protected using a 6-digit PIN with multi-round cryptographic hashing. Plaintext PINs are never stored.'}
               </Text>
             </View>
 

@@ -53,7 +53,10 @@ CREATE TABLE IF NOT EXISTS facilities (
   id TEXT PRIMARY KEY,
   facility_code TEXT,
   name TEXT NOT NULL,
+  official_name TEXT,
+  normalized_name TEXT,
   type TEXT NOT NULL,
+  department_authority TEXT,
   ownership TEXT NOT NULL DEFAULT 'government',
   status TEXT NOT NULL DEFAULT 'active',
   state TEXT NOT NULL DEFAULT 'Maharashtra',
@@ -67,7 +70,12 @@ CREATE TABLE IF NOT EXISTS facilities (
   pincode TEXT,
   latitude REAL,
   longitude REAL,
+  coordinate_source TEXT,
+  coordinate_method TEXT,
+  coordinate_confidence TEXT DEFAULT 'HIGH',
+  coordinate_verified_at TEXT,
   phone TEXT,
+  emergency_phone TEXT,
   email TEXT,
   parent_facility_id TEXT,
   referral_level INTEGER DEFAULT 1,
@@ -82,13 +90,39 @@ CREATE TABLE IF NOT EXISTS facilities (
   child_services INTEGER,
   specialist_services TEXT,
   source_name TEXT,
+  source_authority TEXT,
+  source_record_id TEXT,
   source_url TEXT,
   source_reference TEXT,
+  source_date TEXT,
   source_last_updated TEXT,
   imported_at TEXT,
+  retrieved_at TEXT,
   verified_at TEXT,
+  coverage_status TEXT DEFAULT 'VERIFIED_INCLUDED',
+  area_type TEXT DEFAULT 'RURAL',
+  version INTEGER NOT NULL DEFAULT 1,
+  synced_at TEXT,
+  last_seen_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Facility Source Record Mapping (Idempotent Provenance & Deduplication)
+CREATE TABLE IF NOT EXISTS facility_source_records (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL,
+  source_authority TEXT NOT NULL,
+  source_record_id TEXT NOT NULL,
+  source_name TEXT,
+  source_url TEXT,
+  source_date TEXT,
+  last_seen_at TEXT,
+  record_hash TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE
 );
 
 -- User Profiles (Staff & Patients)
@@ -142,6 +176,9 @@ CREATE TABLE IF NOT EXISTS patients (
   pin_salt TEXT,
   failed_auth_attempts INTEGER NOT NULL DEFAULT 0,
   lockout_until TEXT,
+  credential_version INTEGER NOT NULL DEFAULT 1,
+  pin_updated_at TEXT,
+  pin_updated_by TEXT,
   version INTEGER NOT NULL DEFAULT 1,
   is_deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -442,6 +479,18 @@ CREATE TABLE IF NOT EXISTS consultation_drafts (
   updated_at TEXT NOT NULL
 );
 
+-- ASHA Visit Drafts (Local offline draft storage for field visit interruption recovery)
+CREATE TABLE IF NOT EXISTS visit_drafts (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL,
+  asha_id TEXT NOT NULL,
+  draft_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(patient_id, asha_id)
+);
+
+
 -- ============================================================================
 -- MEDICINE MASTER CATALOG & FACILITY AVAILABILITY
 -- ============================================================================
@@ -712,8 +761,11 @@ CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications_reminder
 CREATE INDEX IF NOT EXISTS idx_sync_queue_created ON sync_queue(created_at);
 CREATE INDEX IF NOT EXISTS idx_facilities_district_taluka ON facilities(district, taluka);
 CREATE INDEX IF NOT EXISTS idx_facilities_type ON facilities(type);
+CREATE INDEX IF NOT EXISTS idx_facilities_lat_lon ON facilities(latitude, longitude);
+CREATE INDEX IF NOT EXISTS idx_facilities_source_rec ON facilities(source_record_id);
 CREATE INDEX IF NOT EXISTS idx_facilities_ownership_status ON facilities(ownership, status);
 CREATE INDEX IF NOT EXISTS idx_facilities_code ON facilities(facility_code);
+CREATE INDEX IF NOT EXISTS idx_facility_source_lookup ON facility_source_records(source_authority, source_record_id);
 CREATE INDEX IF NOT EXISTS idx_facility_medicines_fac ON facility_medicines(facility_id);
 CREATE INDEX IF NOT EXISTS idx_facility_medicines_med ON facility_medicines(medicine_id);
 CREATE INDEX IF NOT EXISTS idx_stock_tx_facility ON medicine_stock_transactions(facility_id, created_at);
@@ -822,6 +874,40 @@ CREATE INDEX IF NOT EXISTS idx_facility_capacity_rep ON facility_capacity(report
 CREATE INDEX IF NOT EXISTS idx_care_needs_patient ON care_needs(patient_id);
 CREATE INDEX IF NOT EXISTS idx_care_needs_encounter ON care_needs(encounter_id);
 CREATE INDEX IF NOT EXISTS idx_care_needs_urgency ON care_needs(urgency);
+
+CREATE TABLE IF NOT EXISTS consultation_messages (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL,
+  sender_id TEXT NOT NULL,
+  sender_role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  status TEXT DEFAULT 'DELIVERED',
+  created_at TEXT NOT NULL,
+  synced_at TEXT,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_consult_messages_patient ON consultation_messages(patient_id);
+
+CREATE TABLE IF NOT EXISTS teleconsultation_sessions (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL,
+  clinician_id TEXT NOT NULL,
+  referral_id TEXT,
+  facility_id TEXT,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL,
+  media_status TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  scheduled_at TEXT,
+  started_at TEXT,
+  ended_at TEXT,
+  notes TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_teleconsult_patient ON teleconsultation_sessions(patient_id);
 
 `;
 

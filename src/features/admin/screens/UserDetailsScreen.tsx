@@ -35,6 +35,9 @@ import { useSessionStore } from '../../../core/sessionStore';
 import { Profile, Patient, Facility, AuditEvent, AccountPatient } from '../../../types/domain';
 import { AdminStackParamList } from '../../../types/navigation';
 import { colors, spacing, typography, layout } from '../../../core/theme';
+import { PinInput } from '../../../components/PinInput';
+import { PasswordInput } from '../../../components/PasswordInput';
+import { credentialService, CredentialTargetType } from '../../../services/credentialService';
 import { logger } from '../../../core/logger';
 
 type UserDetailsRouteProp = RouteProp<AdminStackParamList, 'UserDetails'>;
@@ -50,6 +53,7 @@ export const UserDetailsScreen: React.FC = () => {
   // Data States
   const [profile, setProfile] = useState<Profile | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
+  const isPasswordTarget = role === 'doctor' || role === 'chemist' || profile?.role === 'doctor' || profile?.role === 'chemist';
   const [linkedAccounts, setLinkedAccounts] = useState<AccountPatient[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [facility, setFacility] = useState<Facility | null>(null);
@@ -67,6 +71,14 @@ export const UserDetailsScreen: React.FC = () => {
 
   // Action Loading
   const [isUpdating, setIsUpdating] = useState(false);
+
+  // Reset PIN Modal State
+  const [isResetPinModalVisible, setIsResetPinModalVisible] = useState(false);
+  const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [resetPinError, setResetPinError] = useState<string | null>(null);
+  const [resetPinSuccess, setResetPinSuccess] = useState(false);
+  const [isResettingPin, setIsResettingPin] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -269,6 +281,81 @@ export const UserDetailsScreen: React.FC = () => {
     );
   };
 
+  const handleResetPinSubmit = async () => {
+    setResetPinError(null);
+    if (!isOnline) {
+      setResetPinError(
+        isPasswordTarget
+          ? 'An internet connection is required to change this password.'
+          : 'An internet connection is required to change this PIN.'
+      );
+      return;
+    }
+    if (isPasswordTarget) {
+      if (!newPin || newPin.length < 6) {
+        setResetPinError('Password must be at least 6 characters.');
+        return;
+      }
+      if (newPin !== confirmPin) {
+        setResetPinError('Passwords do not match.');
+        return;
+      }
+    } else {
+      if (!newPin || newPin.length !== 6 || !/^\d{6}$/.test(newPin)) {
+        setResetPinError('Enter a 6-digit PIN.');
+        return;
+      }
+      if (newPin !== confirmPin) {
+        setResetPinError('The PINs do not match.');
+        return;
+      }
+      if (/^(\d)\1{5}$/.test(newPin) || newPin === '123456' || newPin === '654321') {
+        setResetPinError('Please choose a PIN that does not use repeated or sequential digits.');
+        return;
+      }
+    }
+
+    setIsResettingPin(true);
+    try {
+      const targetType: CredentialTargetType = role === 'patient'
+        ? 'PATIENT'
+        : (profile?.role?.toUpperCase() as any) || 'ASHA';
+
+      const res = await credentialService.resetPin({
+        targetId: role === 'patient' ? (patient?.id || userId) : (profile?.id || userId),
+        targetType,
+        newPin,
+        reason: 'Administrator privileged credential reset',
+      });
+
+      if (res.success) {
+        setResetPinSuccess(true);
+        setTimeout(() => {
+          setIsResetPinModalVisible(false);
+          setResetPinSuccess(false);
+          setNewPin('');
+          setConfirmPin('');
+          loadData();
+        }, 1500);
+      } else {
+        setResetPinError(
+          res.error ||
+            (isPasswordTarget
+              ? 'Unable to update the password right now. Please try again.'
+              : 'Unable to update the PIN right now. Please try again.')
+        );
+      }
+    } catch (err) {
+      setResetPinError(
+        isPasswordTarget
+          ? 'Unable to update the password right now. Please try again.'
+          : 'Unable to update the PIN right now. Please try again.'
+      );
+    } finally {
+      setIsResettingPin(false);
+    }
+  };
+
   return (
     <AppShell>
       <AppHeader
@@ -360,6 +447,46 @@ export const UserDetailsScreen: React.FC = () => {
                   <Text style={styles.emptyCardText}>No shared family mappings</Text>
                 </View>
               )}
+            </Section>
+
+            {/* Security & Access: Patient Credential Reset */}
+            <Section>
+              <SectionHeader
+                title="Security & Access"
+                subtitle="Patient credential recovery & PIN reset"
+              />
+              <View style={styles.detailCard}>
+                <View style={styles.infoGrid}>
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Account Status</Text>
+                    <Text style={styles.infoValue}>ACTIVE</Text>
+                  </View>
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Credential Version</Text>
+                    <Text style={styles.infoValue}>v{patient.credentialVersion || 1}</Text>
+                  </View>
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Failed Attempts</Text>
+                    <Text style={styles.infoValue}>{patient.failedAuthAttempts || 0}</Text>
+                  </View>
+                </View>
+                <View style={{ marginTop: spacing.md }}>
+                  <AppButton
+                    title="Reset Patient PIN"
+                    variant="outline"
+                    size="md"
+                    onPress={() => {
+                      setResetPinError(null);
+                      setResetPinSuccess(false);
+                      setNewPin('');
+                      setConfirmPin('');
+                      setIsResetPinModalVisible(true);
+                    }}
+                    disabled={!isOnline}
+                    style={styles.actionBtn}
+                  />
+                </View>
+              </View>
             </Section>
 
             {/* Administrative Record Control: Delete Patient */}
@@ -548,6 +675,46 @@ export const UserDetailsScreen: React.FC = () => {
               </View>
             </Section>
 
+            {/* Security & Access: Staff Credential Reset */}
+            <Section>
+              <SectionHeader
+                title="Security & Access"
+                subtitle="Staff credential management & recovery"
+              />
+              <View style={styles.detailCard}>
+                <View style={styles.infoGrid}>
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Staff Account Status</Text>
+                    <Text style={styles.infoValue}>{(profile.status || 'active').toUpperCase()}</Text>
+                  </View>
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Credential Authority</Text>
+                    <Text style={styles.infoValue}>Supabase Auth GoTrue</Text>
+                  </View>
+                </View>
+                <View style={{ marginTop: spacing.md }}>
+                  <AppButton
+                    title={
+                      isPasswordTarget
+                        ? `Reset ${profile.role === 'doctor' ? 'Doctor' : 'Chemist'} Password`
+                        : `Reset ${profile.role === 'asha' ? 'ASHA' : 'Staff'} PIN`
+                    }
+                    variant="outline"
+                    size="md"
+                    onPress={() => {
+                      setResetPinError(null);
+                      setResetPinSuccess(false);
+                      setNewPin('');
+                      setConfirmPin('');
+                      setIsResetPinModalVisible(true);
+                    }}
+                    disabled={!isOnline}
+                    style={styles.actionBtn}
+                  />
+                </View>
+              </View>
+            </Section>
+
             {/* Danger Zone: Permanent Staff Removal */}
             {profile.role !== 'admin' && (
               <Section>
@@ -700,6 +867,130 @@ export const UserDetailsScreen: React.FC = () => {
               isLoading={isUpdating}
               style={{ marginTop: spacing.md }}
             />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Reset PIN Confirmation Modal */}
+      <Modal
+        visible={isResetPinModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsResetPinModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.resetPinModalCard}>
+            <View style={styles.modalHeaderRow}>
+              <View style={styles.modalTitleGroup}>
+                <AppIcon name="lock" size="sm" color={colors.primary} />
+                <Text style={styles.modalTitleText}>{isPasswordTarget ? 'Reset Password' : 'Reset PIN'}</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsResetPinModalVisible(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityLabel="Close"
+              >
+                <AppIcon name="close" size="xs" color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {resetPinSuccess ? (
+              <View style={styles.successStateBox}>
+                <AppIcon name="check" size="lg" color={colors.success} />
+                <Text style={styles.successStateTitle}>
+                  {isPasswordTarget ? 'Password Reset Successfully' : 'PIN Reset Successfully'}
+                </Text>
+                <Text style={styles.successStateSub}>
+                  {isPasswordTarget
+                    ? 'The new password is active. Previous sessions have been invalidated.'
+                    : 'The new 6-digit PIN is active. Previous sessions have been invalidated.'}
+                </Text>
+              </View>
+            ) : (
+              <View>
+                <View style={styles.targetBadge}>
+                  <Text style={styles.targetBadgeName}>
+                    {role === 'patient'
+                      ? `${patient?.demographics.firstName} ${patient?.demographics.lastName}`
+                      : profile?.name}
+                  </Text>
+                  <Text style={styles.targetBadgeId}>
+                    {role === 'patient'
+                      ? patient?.patientIdentifier || patient?.id
+                      : profile?.staffIdentifier || profile?.id}
+                  </Text>
+                </View>
+
+                {resetPinError && (
+                  <View style={styles.modalErrorBanner}>
+                    <AppIcon name="warning" size="xs" color={colors.danger} />
+                    <Text style={styles.modalErrorText}>{resetPinError}</Text>
+                  </View>
+                )}
+
+                {isPasswordTarget ? (
+                  <>
+                    <PasswordInput
+                      label="New Password *"
+                      value={newPin}
+                      onChangeText={(t) => {
+                        setNewPin(t);
+                        if (resetPinError) setResetPinError(null);
+                      }}
+                      placeholder="Minimum 6 characters"
+                      helperText="Must be at least 6 characters"
+                    />
+                    <PasswordInput
+                      label="Confirm New Password *"
+                      value={confirmPin}
+                      onChangeText={(t) => {
+                        setConfirmPin(t);
+                        if (resetPinError) setResetPinError(null);
+                      }}
+                      placeholder="Re-enter new password"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <PinInput
+                      label="New 6-Digit PIN *"
+                      value={newPin}
+                      onChangeText={(t) => {
+                        setNewPin(t);
+                        if (resetPinError) setResetPinError(null);
+                      }}
+                      helperText="Enter 6 numeric digits"
+                    />
+                    <PinInput
+                      label="Confirm New 6-Digit PIN *"
+                      value={confirmPin}
+                      onChangeText={(t) => {
+                        setConfirmPin(t);
+                        if (resetPinError) setResetPinError(null);
+                      }}
+                      placeholder="Re-enter 6-digit PIN"
+                    />
+                  </>
+                )}
+
+                <View style={styles.modalBtnRow}>
+                  <AppButton
+                    title="Cancel"
+                    variant="outline"
+                    size="md"
+                    onPress={() => setIsResetPinModalVisible(false)}
+                    style={styles.modalBtn}
+                  />
+                  <AppButton
+                    title={isPasswordTarget ? 'Reset Password' : 'Reset PIN'}
+                    size="md"
+                    onPress={handleResetPinSubmit}
+                    isLoading={isResettingPin}
+                    style={styles.modalBtn}
+                  />
+                </View>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -965,5 +1256,87 @@ const styles = StyleSheet.create({
   deleteButton: {
     borderColor: colors.danger,
     marginTop: spacing.xs,
+  },
+  resetPinModalCard: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.lg,
+    ...layout.cardShadow,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  modalTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  modalTitleText: {
+    ...typography.cardHeading,
+    fontSize: 16,
+    color: colors.textPrimary,
+  },
+  targetBadge: {
+    backgroundColor: colors.background,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  targetBadgeName: {
+    ...typography.bodyMedium,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  targetBadgeId: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    marginTop: 2,
+  },
+  modalErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.dangerBg,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+    gap: 4,
+  },
+  modalErrorText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.dangerText,
+    flex: 1,
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  modalBtn: {
+    flex: 1,
+  },
+  successStateBox: {
+    alignItems: 'center',
+    paddingVertical: spacing.lg,
+  },
+  successStateTitle: {
+    ...typography.cardHeading,
+    fontSize: 16,
+    color: colors.textPrimary,
+    marginTop: spacing.sm,
+  },
+  successStateSub: {
+    ...typography.caption,
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 2,
   },
 });

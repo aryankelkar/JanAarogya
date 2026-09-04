@@ -65,6 +65,9 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'patients', 'pin_salt', 'TEXT');
   await ensureColumnExists(db, 'patients', 'failed_auth_attempts', 'INTEGER DEFAULT 0');
   await ensureColumnExists(db, 'patients', 'lockout_until', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'credential_version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'patients', 'pin_updated_at', 'TEXT');
+  await ensureColumnExists(db, 'patients', 'pin_updated_by', 'TEXT');
   await ensureColumnExists(db, 'patients', 'version', 'INTEGER DEFAULT 1');
   await ensureColumnExists(db, 'patients', 'is_deleted', 'INTEGER DEFAULT 0');
 
@@ -177,7 +180,15 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'facilities', 'pincode', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'latitude', 'REAL');
   await ensureColumnExists(db, 'facilities', 'longitude', 'REAL');
+  await ensureColumnExists(db, 'facilities', 'official_name', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'normalized_name', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'department_authority', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'coordinate_source', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'coordinate_method', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'coordinate_confidence', "TEXT DEFAULT 'HIGH'");
+  await ensureColumnExists(db, 'facilities', 'coordinate_verified_at', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'phone', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'emergency_phone', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'email', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'parent_facility_id', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'referral_level', 'INTEGER DEFAULT 1');
@@ -192,10 +203,19 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'facilities', 'child_services', 'INTEGER');
   await ensureColumnExists(db, 'facilities', 'specialist_services', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'source_name', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_authority', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'source_url', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'source_reference', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_date', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'source_last_updated', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'source_record_id', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'coverage_status', "TEXT DEFAULT 'VERIFIED_INCLUDED'");
+  await ensureColumnExists(db, 'facilities', 'area_type', "TEXT DEFAULT 'RURAL'");
+  await ensureColumnExists(db, 'facilities', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'facilities', 'synced_at', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'last_seen_at', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'imported_at', 'TEXT');
+  await ensureColumnExists(db, 'facilities', 'retrieved_at', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'verified_at', 'TEXT');
   await ensureColumnExists(db, 'facilities', 'updated_at', 'TEXT');
 
@@ -233,6 +253,40 @@ async function ensureAllTableColumnsExist(
       server_ref_id TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS consultation_messages (
+      id TEXT PRIMARY KEY,
+      patient_id TEXT NOT NULL,
+      sender_id TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      status TEXT DEFAULT 'DELIVERED',
+      created_at TEXT NOT NULL,
+      synced_at TEXT,
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_consult_messages_patient ON consultation_messages(patient_id);
+
+    CREATE TABLE IF NOT EXISTS teleconsultation_sessions (
+      id TEXT PRIMARY KEY,
+      patient_id TEXT NOT NULL,
+      clinician_id TEXT NOT NULL,
+      referral_id TEXT,
+      facility_id TEXT,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL,
+      media_status TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      scheduled_at TEXT,
+      started_at TEXT,
+      ended_at TEXT,
+      notes TEXT,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_teleconsult_patient ON teleconsultation_sessions(patient_id);
   `);
 
   // Profiles table columns
@@ -663,6 +717,68 @@ const MIGRATIONS: Migration[] = [
       } catch (e) {
         logger.warn('Migrations', 'Notice creating idx_referrals_care_need index in v15', { error: String(e) });
       }
+    },
+  },
+  {
+    version: 16,
+    description: 'Add provenance, coordinate confidence, and contact fields to facilities table',
+    up: async (db) => {
+      await ensureColumnExists(db, 'facilities', 'official_name', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'normalized_name', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'department_authority', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'coordinate_source', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'coordinate_method', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'coordinate_confidence', "TEXT DEFAULT 'HIGH'");
+      await ensureColumnExists(db, 'facilities', 'coordinate_verified_at', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'emergency_phone', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'source_authority', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'source_date', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'retrieved_at', 'TEXT');
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 17,
+    description: 'Add facility synchronization metadata, area_type, and facility_source_records table',
+    up: async (db) => {
+      await ensureColumnExists(db, 'facilities', 'source_record_id', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'coverage_status', "TEXT DEFAULT 'VERIFIED_INCLUDED'");
+      await ensureColumnExists(db, 'facilities', 'area_type', "TEXT DEFAULT 'RURAL'");
+      await ensureColumnExists(db, 'facilities', 'version', 'INTEGER DEFAULT 1');
+      await ensureColumnExists(db, 'facilities', 'synced_at', 'TEXT');
+      await ensureColumnExists(db, 'facilities', 'last_seen_at', 'TEXT');
+
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS facility_source_records (
+          id TEXT PRIMARY KEY,
+          facility_id TEXT NOT NULL,
+          source_authority TEXT NOT NULL,
+          source_record_id TEXT NOT NULL,
+          source_name TEXT,
+          source_url TEXT,
+          source_date TEXT,
+          last_seen_at TEXT,
+          record_hash TEXT,
+          active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_facilities_lat_lon ON facilities(latitude, longitude);
+        CREATE INDEX IF NOT EXISTS idx_facilities_source_rec ON facilities(source_record_id);
+        CREATE INDEX IF NOT EXISTS idx_facility_source_lookup ON facility_source_records(source_authority, source_record_id);
+      `);
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 18,
+    description: 'Add credential_version, pin_updated_at, pin_updated_by to patients table',
+    up: async (db) => {
+      await ensureColumnExists(db, 'patients', 'credential_version', 'INTEGER DEFAULT 1');
+      await ensureColumnExists(db, 'patients', 'pin_updated_at', 'TEXT');
+      await ensureColumnExists(db, 'patients', 'pin_updated_by', 'TEXT');
+      await ensureAllTableColumnsExist(db);
     },
   },
 ];

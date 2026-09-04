@@ -54,6 +54,12 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
 
   const localizedRoleTitle = t(`roles.${role}`, { defaultValue: roleTitle });
 
+  const displayId = identifier
+    ? identifier.length > 16 && identifier.includes('-')
+      ? `${role === 'patient' ? 'PAT' : 'STF'}-${identifier.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`
+      : identifier
+    : undefined;
+
   return (
     <View style={styles.card}>
       <View style={styles.contentRow}>
@@ -77,23 +83,27 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
 
           {/* Context & Identifier Tags Row */}
           <View style={styles.tagsRow}>
-            {identifier ? (
+            {displayId ? (
               <TouchableOpacity
                 style={styles.identifierBadge}
                 onPress={onCopyIdentifier}
                 activeOpacity={onCopyIdentifier ? 0.7 : 1}
                 disabled={!onCopyIdentifier}
                 accessibilityRole={onCopyIdentifier ? 'button' : 'text'}
-                accessibilityLabel={`${role === 'patient' ? t('patient.myId', { defaultValue: 'Patient ID' }) : t('profile.staffId', { defaultValue: 'Staff ID' })} ${identifier}`}
+                accessibilityLabel={`${role === 'patient' ? t('patient.myId', { defaultValue: 'Patient ID' }) : t('profile.staffId', { defaultValue: 'Staff ID' })} ${displayId}`}
               >
                 <Text style={styles.identifierLabel}>
                   {role === 'patient'
                     ? t('patient.myId', { defaultValue: 'Patient ID' })
                     : t('profile.staffId', { defaultValue: 'Staff ID' })}
                   :{' '}
-                  <Text style={styles.identifierValue}>{identifier}</Text>
+                  <Text style={styles.identifierValue}>{displayId}</Text>
                 </Text>
               </TouchableOpacity>
+            ) : role !== 'patient' ? (
+              <View style={styles.unavailableBadge}>
+                <Text style={styles.unavailableBadgeText}>Staff ID: Unavailable</Text>
+              </View>
             ) : null}
 
             {contextTag ? (
@@ -201,5 +211,19 @@ const styles = StyleSheet.create({
     ...typography.captionBold,
     fontSize: 11,
     color: colors.primaryDark,
+  },
+  unavailableBadge: {
+    backgroundColor: colors.surfaceSubtle,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  unavailableBadgeText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
   },
 });

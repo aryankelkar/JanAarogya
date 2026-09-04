@@ -8,8 +8,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { PatientTabParamList } from '../../types/navigation';
-import { CareJourneyScreen } from '../../features/patient/screens/CareJourneyScreen';
+import { PatientHealthHomeScreen } from '../../features/patient/screens/PatientHealthHomeScreen';
 import { ReferralTrackingScreen } from '../../features/referral/screens/ReferralTrackingScreen';
 import { PatientRemindersScreen } from '../../features/patient/screens/PatientRemindersScreen';
 import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
@@ -95,7 +96,7 @@ function PatientCareJourneyTab() {
         activePatient={activePatient}
         onSelectPatient={handleSelectPatient}
       />
-      <CareJourneyScreen patient={activePatient} />
+      <PatientHealthHomeScreen patient={activePatient} />
     </View>
   );
 }
@@ -193,12 +194,30 @@ export const PatientNavigator = () => {
       <Tab.Screen
         name="Facilities"
         component={PatientFacilityStackNavigator}
-        options={{
-          title: t('navigation.facilities', { defaultValue: 'Hospitals' }),
-          tabBarLabel: t('navigation.facilities', { defaultValue: 'Hospitals' }),
-          tabBarIcon: ({ color, focused }) => (
-            <AppIcon name="medical" size="md" color={color} focused={focused} />
-          ),
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route);
+          const isDetail = routeName === 'FacilityDetail';
+          return {
+            title: t('navigation.facilities', { defaultValue: 'Hospitals' }),
+            tabBarLabel: t('navigation.facilities', { defaultValue: 'Hospitals' }),
+            tabBarIcon: ({ color, focused }) => (
+              <AppIcon name="medical" size="md" color={color} focused={focused} />
+            ),
+            tabBarStyle: isDetail
+              ? { display: 'none' }
+              : isMobile
+              ? {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.borderSubtle,
+                  height: 60,
+                  paddingBottom: 8,
+                  paddingTop: 6,
+                }
+              : {
+                  display: 'none',
+                  height: 0,
+                },
+          };
         }}
       />
 

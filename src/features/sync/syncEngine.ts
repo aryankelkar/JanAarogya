@@ -34,6 +34,8 @@ import { appointmentRepository } from '../../storage/repositories/appointmentRep
 import { careNeedRepository } from '../../storage/repositories/careNeedRepository';
 import { facilityCapabilityRepository } from '../../storage/repositories/facilityCapabilityRepository';
 import { facilityCapacityRepository } from '../../storage/repositories/facilityCapacityRepository';
+import { clinicalDocumentRepository } from '../../storage/repositories/clinicalDocumentRepository';
+import { facilityRepository } from '../../storage/repositories/facilityRepository';
 import { useSessionStore } from '../../core/sessionStore';
 import { logger } from '../../core/logger';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -64,12 +66,12 @@ const LOCAL_ONLY_ENTITIES = new Set([
   'care_obligations',
   'audit_events',
   'notifications_reminders',
-  'facilities',
   'profiles',
 ]);
 
 // Topological priority weights for foreign key ordering
 const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
+  facilities: 5,
   medicines: 10,
   patients: 10,
   facility_medicines: 15,
@@ -124,6 +126,7 @@ export const REFERRAL_REMOTE_COLUMNS = [
 export type ReferralRemoteColumn = (typeof REFERRAL_REMOTE_COLUMNS)[number];
 
 const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
+  facilities: ['id', 'name', 'type', 'district', 'block', 'created_at'],
   medicines: ['id', 'generic_name', 'brand_name', 'strength', 'dosage_form', 'category', 'therapeutic_class', 'is_essential', 'created_at', 'updated_at'],
   patients: ['id', 'demographics', 'registered_by_asha_id', 'household_id', 'created_at', 'updated_at'],
   facility_medicines: ['id', 'facility_id', 'medicine_id', 'quantity_on_hand', 'reorder_level', 'availability_status', 'last_updated_at', 'source', 'is_active', 'version', 'created_at', 'updated_at'],
@@ -515,6 +518,12 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
     sanitized.items = [];
   }
 
+  if (table === 'facility_capacity') {
+    if (sanitized.capacity_type) sanitized.capacity_type = String(sanitized.capacity_type).toUpperCase();
+    if (sanitized.status) sanitized.status = String(sanitized.status).toUpperCase();
+    if (sanitized.receiving_status) sanitized.receiving_status = String(sanitized.receiving_status).toUpperCase();
+  }
+
   return sanitized;
 }
 
@@ -858,7 +867,10 @@ export const syncEngine = {
         table === 'patients' ||
         table === 'medicines' ||
         table === 'facility_medicines' ||
-        table === 'medicine_stock_transactions';
+        table === 'medicine_stock_transactions' ||
+        table === 'facility_capabilities' ||
+        table === 'facility_capacity' ||
+        table === 'facilities';
 
       let patientId = extractPatientIdFromItem(item);
       if (!isNonPatientEntity && !patientId) {
@@ -925,7 +937,13 @@ export const syncEngine = {
       const payloadRecord = getSyncPayload(item);
 
       // Parent facility resolution
-      if (table === 'facility_medicines' || table === 'medicine_stock_transactions' || table === 'dispensing_records') {
+      if (
+        table === 'facility_medicines' ||
+        table === 'medicine_stock_transactions' ||
+        table === 'dispensing_records' ||
+        table === 'facility_capabilities' ||
+        table === 'facility_capacity'
+      ) {
         const facilityId = getStringField(payloadRecord, 'facility_id') || getStringField(payloadRecord, 'facilityId');
         if (facilityId) {
           const facRes = await this.ensureParentFacilitySynced(facilityId);
@@ -1405,6 +1423,7 @@ export const syncEngine = {
     let totalSkipped = 0;
 
     const tablesToPull = [
+      'facilities',
       'medicines',
       'users',
       'patients',
@@ -1425,6 +1444,7 @@ export const syncEngine = {
       'followups',
       'care_gaps',
       'patient_consents',
+      'clinical_documents',
     ];
 
     const db = await getDatabase();
@@ -1434,7 +1454,7 @@ export const syncEngine = {
         let query = supabase.from(table).select('*').limit(500);
 
         if (oldWatermark) {
-          if (['medicines', 'patients', 'encounters', 'referrals', 'followups', 'users', 'diagnostic_orders', 'patient_consents', 'facility_medicines', 'dispensing_records'].includes(table)) {
+          if (['medicines', 'patients', 'encounters', 'referrals', 'followups', 'users', 'diagnostic_orders', 'patient_consents', 'facility_medicines', 'dispensing_records', 'clinical_documents'].includes(table)) {
             query = query.gt('updated_at', oldWatermark);
           } else if (['vitals', 'symptoms'].includes(table)) {
             query = query.gt('recorded_at', oldWatermark);
@@ -1442,6 +1462,8 @@ export const syncEngine = {
             query = query.gt('created_at', oldWatermark);
           } else if (table === 'care_gaps') {
             query = query.gt('detected_at', oldWatermark);
+          } else if (table === 'facilities') {
+            query = query.gt('created_at', oldWatermark);
           }
         }
 
@@ -1472,7 +1494,8 @@ export const syncEngine = {
           }
 
           if (shouldApply) {
-            if (table === 'medicines') await medicineRepository.applyRemoteMedicine(row);
+            if (table === 'facilities') await facilityRepository.applyRemoteUpdate(row);
+            else if (table === 'medicines') await medicineRepository.applyRemoteMedicine(row);
             else if (table === 'patients') await patientRepository.applyRemoteUpdate(row);
             else if (table === 'facility_medicines') await medicineRepository.applyRemoteUpdate(row);
             else if (table === 'dispensing_records') await dispensingRepository.applyRemoteUpdate(row);
@@ -1491,6 +1514,7 @@ export const syncEngine = {
             else if (table === 'followups') await followupRepository.applyRemoteUpdate(row);
             else if (table === 'care_gaps') await careGapRepository.applyRemoteUpdate(row);
             else if (table === 'patient_consents') await consentRepository.applyRemoteUpdate(row);
+            else if (table === 'clinical_documents') await clinicalDocumentRepository.applyRemoteUpdate(row);
             else if (table === 'users') await profileRepository.applyRemoteUpdate(row);
             totalApplied++;
           }
@@ -1523,6 +1547,15 @@ export const syncEngine = {
 
     try {
       const db = await getDatabase();
+      // Automatically unquarantine facility items that failed due to missing patient_id check
+      await db.runAsync(
+        `UPDATE sync_queue
+         SET status = 'pending', attempts = 0, next_retry_at = NULL, last_error = NULL, error_details = NULL
+         WHERE entity_type IN ('facility_capacity', 'facility_capabilities')
+           AND status IN ('failed', 'retry_exhausted', 'permanent_error')
+           AND (last_error LIKE '%Missing patient_id%' OR error_details LIKE '%Missing patient_id%');`
+      ).catch(() => {});
+
       // Select candidate items using SELECT * so no missing column can ever reject prepareAsync
       const allCandidates = await db.getAllAsync<SyncQueueRecord>(
         `SELECT * FROM sync_queue

@@ -28,7 +28,12 @@ export type AshaPatientStackParamList = {
   PatientRegistry: undefined;
   CareJourneyDetail: { patient: Patient };
   RecordVitalsDetail: { patient: Patient };
-  CreateReferralDetail: { patient: Patient };
+  CreateReferralDetail: {
+    patient: Patient;
+    initialFacilityId?: string;
+    initialFacilityName?: string;
+    careNeedId?: string;
+  };
   FacilityMatch: FacilityMatchScreenParams;
   FacilityDetail: FacilityDetailScreenParams;
 };
@@ -71,6 +76,9 @@ function AshaPatientStackNavigator({ navigation }: any) {
             patient={props.route.params.patient}
             onSaved={() => props.navigation.goBack()}
             onCancel={() => props.navigation.goBack()}
+            onNavigateToCreateReferral={(patient, careNeedId) =>
+              props.navigation.navigate('CreateReferralDetail', { patient, careNeedId })
+            }
           />
         )}
       </Stack.Screen>
@@ -79,6 +87,9 @@ function AshaPatientStackNavigator({ navigation }: any) {
         {(props: NativeStackScreenProps<AshaPatientStackParamList, 'CreateReferralDetail'>) => (
           <CreateReferralScreen
             patient={props.route.params.patient}
+            initialFacilityId={props.route.params.initialFacilityId}
+            initialFacilityName={props.route.params.initialFacilityName}
+            careNeedId={props.route.params.careNeedId}
             onCreated={() => props.navigation.goBack()}
             onCancel={() => props.navigation.goBack()}
           />

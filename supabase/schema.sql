@@ -342,8 +342,12 @@ RETURNS TEXT AS $$
 DECLARE
   v_role TEXT;
 BEGIN
-  -- 1. Derive from public.profiles
-  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
+  IF auth.uid() IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  -- 1. Derive from public.profiles strictly when active
+  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid() AND status = 'active';
   IF v_role IS NOT NULL THEN
     RETURN v_role;
   END IF;
@@ -364,14 +368,10 @@ BEGIN
     RETURN v_role;
   END IF;
 
-  -- 4. Unauthenticated / anonymous developer fallback
-  IF auth.uid() IS NULL THEN
-    RETURN 'admin';
-  END IF;
-
-  RETURN 'patient';
+  -- 4. Fail-closed: Never fall back to 'admin'
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
 CREATE OR REPLACE FUNCTION public.auth_user_facility()
 RETURNS TEXT AS $$
@@ -1147,21 +1147,26 @@ FROM public.profiles;
 
 GRANT ALL ON public.users TO anon, authenticated, service_role;
 
--- Step 3: Resilient auth_user_role() Helper
+-- Step 3: Resilient auth_user_role() Helper (Fail-Closed)
 CREATE OR REPLACE FUNCTION public.auth_user_role()
 RETURNS TEXT AS $$
 DECLARE
   v_role TEXT;
 BEGIN
-  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
+  IF auth.uid() IS NULL THEN RETURN NULL; END IF;
+
+  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid() AND status = 'active';
+  IF v_role IS NOT NULL THEN RETURN v_role; END IF;
+
+  SELECT role INTO v_role FROM public.users WHERE id::text = auth.uid()::text;
   IF v_role IS NOT NULL THEN RETURN v_role; END IF;
 
   v_role := COALESCE(auth.jwt() -> 'user_metadata' ->> 'role', auth.jwt() ->> 'role');
   IF v_role IS NOT NULL THEN RETURN v_role; END IF;
 
-  RETURN 'admin';
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
 -- Step 4: Clinical Documents Table
 CREATE TABLE IF NOT EXISTS public.clinical_documents (
@@ -1571,21 +1576,26 @@ FROM public.profiles;
 
 GRANT ALL ON public.users TO anon, authenticated, service_role;
 
--- Step 3: Resilient auth_user_role() Helper
+-- Step 3: Resilient auth_user_role() Helper (Fail-Closed)
 CREATE OR REPLACE FUNCTION public.auth_user_role()
 RETURNS TEXT AS $$
 DECLARE
   v_role TEXT;
 BEGIN
-  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
+  IF auth.uid() IS NULL THEN RETURN NULL; END IF;
+
+  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid() AND status = 'active';
+  IF v_role IS NOT NULL THEN RETURN v_role; END IF;
+
+  SELECT role INTO v_role FROM public.users WHERE id::text = auth.uid()::text;
   IF v_role IS NOT NULL THEN RETURN v_role; END IF;
 
   v_role := COALESCE(auth.jwt() -> 'user_metadata' ->> 'role', auth.jwt() ->> 'role');
   IF v_role IS NOT NULL THEN RETURN v_role; END IF;
 
-  RETURN 'admin';
+  RETURN NULL;
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
 
 -- Step 4: Clinical Documents Table
 CREATE TABLE IF NOT EXISTS public.clinical_documents (

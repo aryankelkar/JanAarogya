@@ -42,30 +42,30 @@ export const PatientCard: React.FC<PatientCardProps> = ({
   const getStatusBadge = () => {
     if (!isSynced) {
       return {
-        label: t('common.pendingSync', { defaultValue: 'Saved Locally' }),
+        label: t('common.pendingSync', { defaultValue: 'Saved on device' }),
         variant: 'warning' as const,
       };
     }
     if (careStatus === 'missed_followup') {
       return {
-        label: '🔴 Overdue Visit',
+        label: 'Overdue Visit',
         variant: 'error' as const,
       };
     }
     if (careStatus === 'stalled_referral') {
       return {
-        label: '🟠 Stalled Referral',
+        label: 'Referral Action',
         variant: 'warning' as const,
       };
     }
     if (careStatus === 'high_risk') {
       return {
-        label: '🔴 High Risk',
+        label: 'High Risk',
         variant: 'error' as const,
       };
     }
     return {
-      label: '✓ Up to date',
+      label: 'Up to date',
       variant: 'success' as const,
     };
   };

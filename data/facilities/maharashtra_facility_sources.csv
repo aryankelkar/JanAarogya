@@ -1,0 +1,230 @@
+facility_id,source_authority,source_record_id,source_url,source_date,retrieved_at,verified_at
+fac_mum_gmc_jj,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-001,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_mum_cama_hosp,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-002,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_mum_st_george,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-003,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_mum_gdc_mumbai,Directorate of Medical Education & Research (DMER),DMER-MH-GDC-001,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_mum_ayur_podar,Directorate of AYUSH Maharashtra,AYUSH-MH-MUM-001,https://ayush.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_mum_sewri_tb,National Health Authority - ABDM HFR,HFR-IN-MH-100237,https://facility.abdm.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_msb_kem_hosp,National Health Authority - ABDM HFR,HFR-IN-MH-100234,https://facility.abdm.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_msb_cooper_hosp,National Health Authority - ABDM HFR,HFR-IN-MH-100235,https://facility.abdm.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_msb_shatabdi_govandi,National Health Authority - ABDM HFR,HFR-IN-MH-100236,https://facility.abdm.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_thn_civil_hosp,Maharashtra Public Health Department,DHS-MH-DH-001,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_thn_mental_hosp,Maharashtra Public Health Department,DHS-MH-RMH-001,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_thn_sdh_ulhasnagar,Maharashtra Public Health Department,DHS-MH-SDH-002,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_plg_dh_palghar,Maharashtra Public Health Department,DHS-MH-DH-002,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_plg_rh_jawhar,Maharashtra Public Health Department,DHS-MH-RH-001,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_rgd_gmc_alibag,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_rgd_gmc_alibag,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_karjat_sdh,Maharashtra Public Health Department,DHS-MH-SDH-001,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_kashele_chc,National Health Mission Maharashtra,NHM-MH-RGD-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.585Z,2026-09-04T08:45:45.586Z
+fac_khandas_phc,National Health Mission Maharashtra,NHM-MH-RGD-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.586Z,2026-09-04T08:45:45.586Z
+fac_shivajinagar_sc,National Health Mission Maharashtra,NHM-MH-RGD-003,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.586Z,2026-09-04T08:45:45.586Z
+fac_rtg_gmc_ratnagiri,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_rtg_gmc_ratnagiri,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_rtg_sdh_kamothe,Maharashtra Public Health Department,DHS-MH-SDH-005,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_sdd_gmc_sindhudurg,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_sdd_gmc_sindhudurg,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_pun_gmc_sassoon,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-004,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_pun_dh_aundh,Maharashtra Public Health Department,DHS-MH-DH-003,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_pun_sdh_baramati,Maharashtra Public Health Department,DHS-MH-SDH-007,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_pun_mental_yerawada,Maharashtra Public Health Department,DHS-MH-RMH-002,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_str_gmc_satara,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_str_gmc_satara,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_str_sdh_karad,Public Health Department Maharashtra,DHS-MH-LEGACY-fac_str_sdh_karad,https://arogya.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_sgl_gmc_miraj,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_sgl_gmc_miraj,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_sgl_gh_sangli,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_sgl_gh_sangli,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_klp_gmc_cpr,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-005,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_klp_sdh_gadhinglaj,Maharashtra Public Health Department,DHS-MH-SDH-009,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_slp_gmc_solapur,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-006,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_slp_sdh_pandharpur,Maharashtra Public Health Department,DHS-MH-SDH-010,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_nsk_civil_hosp,Maharashtra Public Health Department,DHS-MH-DH-004,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_nsk_gmc_nashik,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_nsk_gmc_nashik,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_nsk_sdh_malegaon,Public Health Department Maharashtra,DHS-MH-LEGACY-fac_nsk_sdh_malegaon,https://arogya.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_ahn_dh_ahilyanagar,Maharashtra Public Health Department,DHS-MH-DH-005,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_ahn_sdh_shirdi,Maharashtra Public Health Department,DHS-MH-SDH-013,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_dhu_gmc_dhule,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_dhu_gmc_dhule,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_jlg_gmc_jalgaon,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_jlg_gmc_jalgaon,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_ndb_gmc_nandurbar,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_ndb_gmc_nandurbar,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_csn_gmch_ghati,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-007,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_csn_mental_hosp,Maharashtra Public Health Department,DHS-MH-RMH-005,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_csn_gdc_aurangabad,Directorate of Medical Education & Research (DMER),DMER-MH-GDC-003,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_jln_dh_jalna,Maharashtra Public Health Department,DHS-MH-DH-006,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_pbn_gmc_parbhani,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_pbn_gmc_parbhani,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_hng_dh_hingoli,Maharashtra Public Health Department,DHS-MH-DH-007,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_bed_sdh_ambajogai,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_bed_sdh_ambajogai,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_bed_dh_beed,Maharashtra Public Health Department,DHS-MH-DH-008,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_nnd_gmc_nanded,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-008,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_dhs_gmc_dharashiv,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_dhs_gmc_dharashiv,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_ltr_gmc_latur,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_ltr_gmc_latur,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_amr_pdmc_amravati,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_amr_pdmc_amravati,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_amr_sdh_dharni,Public Health Department Maharashtra,DHS-MH-LEGACY-fac_amr_sdh_dharni,https://arogya.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_akl_gmc_akola,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_akl_gmc_akola,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_bld_gmc_buldhana,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_bld_gmc_buldhana,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_yvt_gmc_yavatmal,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_yvt_gmc_yavatmal,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_wsh_dh_washim,Maharashtra Public Health Department,DHS-MH-DH-009,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_ngp_gmch_nagpur,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-009,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_ngp_ssh_nagpur,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-011,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_ngp_gdc_nagpur,Directorate of Medical Education & Research (DMER),DMER-MH-GDC-002,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_ngp_mental_hosp,Maharashtra Public Health Department,DHS-MH-RMH-003,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_wrd_mgims_sevagram,Kasturba Health Society / Government Aided,DHS-MH-LEGACY-fac_wrd_mgims_sevagram,https://www.mgims.ac.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_wrd_dh_wardha,Maharashtra Public Health Department,DHS-MH-DH-010,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_bhn_gmc_bhandara,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_bhn_gmc_bhandara,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_gnd_gmc_gondia,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_gnd_gmc_gondia,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_cnd_gmc_chandrapur,Directorate of Medical Education & Research (DMER),DHS-MH-LEGACY-fac_cnd_gmc_chandrapur,https://dmer.maharashtra.gov.in,2026-08-01,2026-08-28T09:00:00Z,2026-08-28T10:00:00Z
+fac_gdc_dh_gadchiroli,Maharashtra Public Health Department,DHS-MH-DH-011,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_mh_phc_rgd_neral,National Health Mission Maharashtra,NHM-MH-RGD-004,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.586Z,2026-09-04T08:45:45.586Z
+fac_mh_phc_rgd_chowk,National Health Mission Maharashtra,NHM-MH-RGD-005,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_rgd_poynad,National Health Mission Maharashtra,NHM-MH-RGD-006,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_pal_chc_kasa,National Health Mission Maharashtra,NHM-MH-PAL-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_pal_phc_manor,National Health Mission Maharashtra,NHM-MH-PAL-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_pal_dabhosa,National Health Mission Maharashtra,NHM-MH-PAL-003,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_pal_gholvad,National Health Mission Maharashtra,NHM-MH-PAL-004,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_thn_phc_padgha,National Health Mission Maharashtra,NHM-MH-THN-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_thn_tokawade,National Health Mission Maharashtra,NHM-MH-THN-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_pun_phc_junnar,National Health Mission Maharashtra,NHM-MH-PUN-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_pun_phc_ambegaon,National Health Mission Maharashtra,NHM-MH-PUN-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_pun_chc_chakan,National Health Mission Maharashtra,NHM-MH-PUN-003,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_narayangaon_phc,National Health Mission Maharashtra,NHM-MH-PUN-004,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_pun_lonikalbhor,National Health Mission Maharashtra,NHM-MH-PUN-005,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_str_shirwal,National Health Mission Maharashtra,NHM-MH-STR-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_str_helwak,National Health Mission Maharashtra,NHM-MH-STR-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_sgl_madgyal,National Health Mission Maharashtra,NHM-MH-SGL-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_kop_phc_panhala,National Health Mission Maharashtra,NHM-MH-KOP-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_kop_bambavade,National Health Mission Maharashtra,NHM-MH-KOP-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_slp_natepute,National Health Mission Maharashtra,NHM-MH-SLP-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_slp_mandrup,National Health Mission Maharashtra,NHM-MH-SLP-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_nsk_phc_trimbak,National Health Mission Maharashtra,NHM-MH-NSK-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_nsk_harsul,National Health Mission Maharashtra,NHM-MH-NSK-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_nsk_barhe,National Health Mission Maharashtra,NHM-MH-NSK-003,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_ahn_rajur,National Health Mission Maharashtra,NHM-MH-AHN-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_ndb_khapar,National Health Mission Maharashtra,NHM-MH-NDB-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_ndb_toranmal,National Health Mission Maharashtra,NHM-MH-NDB-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_csn_bidkin,National Health Mission Maharashtra,NHM-MH-CSN-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_csn_verul,National Health Mission Maharashtra,NHM-MH-CSN-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_ned_mandvi,National Health Mission Maharashtra,NHM-MH-NED-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_ltr_killari,National Health Mission Maharashtra,NHM-MH-LTR-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_amr_phc_chikhaldara,National Health Mission Maharashtra,NHM-MH-AMR-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_amr_semadoh,National Health Mission Maharashtra,NHM-MH-AMR-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_amr_harisal,National Health Mission Maharashtra,NHM-MH-AMR-003,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_yvt_bittergaon,National Health Mission Maharashtra,NHM-MH-YVT-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_gad_phc_bhamragad,National Health Mission Maharashtra,NHM-MH-GAD-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_gad_kasansur,National Health Mission Maharashtra,NHM-MH-GAD-002,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_sc_gad_hedri,National Health Mission Maharashtra,NHM-MH-GAD-003,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_mh_phc_gnd_chichgarh,National Health Mission Maharashtra,NHM-MH-GND-001,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.587Z,2026-09-04T08:45:45.587Z
+fac_thn_sdh_shahapur,Maharashtra Public Health Department,DHS-MH-SDH-003,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_pal_sdh_dahanu,Maharashtra Public Health Department,DHS-MH-SDH-004,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_sng_sdh_sawantwadi,Maharashtra Public Health Department,DHS-MH-SDH-006,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_pun_sdh_manchar,Maharashtra Public Health Department,DHS-MH-SDH-008,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_malegaon_sdh,Maharashtra Public Health Department,DHS-MH-SDH-011,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_nsk_sdh_kalwan,Maharashtra Public Health Department,DHS-MH-SDH-012,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_ndb_sdh_navapur,Maharashtra Public Health Department,DHS-MH-SDH-014,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_gad_sdh_aheri,Maharashtra Public Health Department,DHS-MH-SDH-015,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_gad_sdh_kurkheda,Maharashtra Public Health Department,DHS-MH-SDH-016,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_amr_sdh_achalpur,Maharashtra Public Health Department,DHS-MH-SDH-017,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_ramtek_sdh,Maharashtra Public Health Department,DHS-MH-SDH-018,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_nsk_chc_niphad,Maharashtra Public Health Department,DHS-MH-RH-002,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_csn_phc_paithan,Maharashtra Public Health Department,DHS-MH-RH-003,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_mh_rh_rgd_roha,Maharashtra Public Health Department,DHS-MH-RH-004,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_mh_rh_pal_mokhada,Maharashtra Public Health Department,DHS-MH-RH-005,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_mh_rh_nsk_surgana,Maharashtra Public Health Department,DHS-MH-RH-006,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.588Z,2026-09-04T08:45:45.588Z
+fac_rtg_mental_hosp,Maharashtra Public Health Department,DHS-MH-RMH-004,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_ngp_gmc_mayo,Directorate of Medical Education & Research (DMER),DMER-MH-GMC-010,https://dmer.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.589Z,2026-09-04T08:45:45.589Z
+fac_ngp_ayur_sakkardara,Directorate of AYUSH Maharashtra,AYUSH-MH-NGP-001,https://ayush.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_ned_ayur_nanded,Directorate of AYUSH Maharashtra,AYUSH-MH-NED-001,https://ayush.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_dhr_ayur_osmanabad,Directorate of AYUSH Maharashtra,AYUSH-MH-DHR-001,https://ayush.maharashtra.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_ngp_phc_saoner,District Administration & Zilla Parishad Health Dept,ZP-MH-NGP-001,https://nagpur.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_mh_rh_pun_paud,District Administration & Zilla Parishad Health Dept,ZP-MH-PUN-001,https://pune.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_mh_rh_pun_velhe,District Administration & Zilla Parishad Health Dept,ZP-MH-PUN-002,https://pune.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_mh_rh_gad_chamorshi,District Administration & Zilla Parishad Health Dept,ZP-MH-GAD-001,https://gadchiroli.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_mh_rh_gad_dhanora,District Administration & Zilla Parishad Health Dept,ZP-MH-GAD-002,https://gadchiroli.gov.in,2026-08-01,2026-09-04T08:45:45.590Z,2026-09-04T08:45:45.590Z
+fac_mh_sdh_rgd_mangaon,Maharashtra Public Health Department,DHS-MH-RGD-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_rgd_mahad,Maharashtra Public Health Department,DHS-MH-RGD-SDH03,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_rgd_shrivardhan,Maharashtra Public Health Department,DHS-MH-RGD-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_rgd_poladpur,Maharashtra Public Health Department,DHS-MH-RGD-RH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_rtg_khed,Maharashtra Public Health Department,DHS-MH-RTG-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_rtg_dapoli,Maharashtra Public Health Department,DHS-MH-RTG-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_rtg_guhagar,Maharashtra Public Health Department,DHS-MH-RTG-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_rtg_rajapur,Maharashtra Public Health Department,DHS-MH-RTG-RH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_rtg_makhjan,National Health Mission Maharashtra,NHM-MH-RTG-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_sdd_kankavli,Maharashtra Public Health Department,DHS-MH-SDD-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_sdd_malvan,Maharashtra Public Health Department,DHS-MH-LEGACY-fac_mh_rh_sdd_malvan,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_sdd_dodamarg,Maharashtra Public Health Department,DHS-MH-SDD-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_sdd_banda,National Health Mission Maharashtra,NHM-MH-SDD-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_str_karad,Maharashtra Public Health Department,DHS-MH-STR-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_str_phaltan,Maharashtra Public Health Department,DHS-MH-STR-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_str_mahabaleshwar,Maharashtra Public Health Department,DHS-MH-STR-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_str_patan,Maharashtra Public Health Department,DHS-MH-STR-RH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_sgl_islampur,Maharashtra Public Health Department,DHS-MH-SGL-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_sgl_jath,Maharashtra Public Health Department,DHS-MH-SGL-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_sgl_shirala,Maharashtra Public Health Department,DHS-MH-SGL-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_klp_ichalkaranji,Maharashtra Public Health Department,DHS-MH-KLP-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_klp_radhanagari,Maharashtra Public Health Department,DHS-MH-KLP-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_klp_chandgad,Maharashtra Public Health Department,DHS-MH-KLP-RH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_slp_barshi,Maharashtra Public Health Department,DHS-MH-SLP-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_slp_akkalkot,Maharashtra Public Health Department,DHS-MH-SLP-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_slp_mangalwedha,Maharashtra Public Health Department,DHS-MH-SLP-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_ahn_sangamner,Maharashtra Public Health Department,DHS-MH-AHN-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_ahn_akole,Maharashtra Public Health Department (Tribal Health),DHS-MH-AHN-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_dhu_shirpur,Maharashtra Public Health Department,DHS-MH-DHU-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_dhu_sakri,Maharashtra Public Health Department (Tribal Health),DHS-MH-DHU-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_dhu_pimpalner,National Health Mission Maharashtra,NHM-MH-DHU-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jlg_bhusawal,Maharashtra Public Health Department,DHS-MH-JLG-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jlg_chalisgaon,Maharashtra Public Health Department,DHS-MH-JLG-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_jlg_jamner,Maharashtra Public Health Department,DHS-MH-JLG-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_jlg_varangaon,National Health Mission Maharashtra,NHM-MH-JLG-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_ndb_dhadgaon,Maharashtra Public Health Department (Tribal Division),DHS-MH-NDB-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_ndb_taloda,Maharashtra Public Health Department (Tribal Health),DHS-MH-NDB-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_ndb_molgi,Maharashtra Public Health Department (Tribal Health),DHS-MH-NDB-RH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_csn_vaijapur,Maharashtra Public Health Department,DHS-MH-CSN-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_csn_sillod,Maharashtra Public Health Department,DHS-MH-CSN-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_csn_khuldabad,Maharashtra Public Health Department,DHS-MH-CSN-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jln_ambad,Maharashtra Public Health Department,DHS-MH-JLN-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jln_partur,Maharashtra Public Health Department,DHS-MH-JLN-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_jln_jafrabad,Maharashtra Public Health Department,DHS-MH-JLN-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_jln_rajur,National Health Mission Maharashtra,NHM-MH-JLN-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_pbn_gangakhed,Maharashtra Public Health Department,DHS-MH-PBN-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_pbn_jintur,Maharashtra Public Health Department,DHS-MH-PBN-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_pbn_pathri,Maharashtra Public Health Department,DHS-MH-PBN-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_pbn_bori,National Health Mission Maharashtra,NHM-MH-PBN-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_sdh_hng_basmath,Maharashtra Public Health Department,DHS-MH-HNG-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_rh_hng_aundha,Maharashtra Public Health Department,DHS-MH-HNG-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.474Z,2026-09-04T08:22:00.474Z
+fac_mh_phc_hng_akhada,National Health Mission Maharashtra,NHM-MH-HNG-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bed_parli,Maharashtra Public Health Department,DHS-MH-BED-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bed_kaij,Maharashtra Public Health Department,DHS-MH-BED-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_bed_ashti,Maharashtra Public Health Department,DHS-MH-BED-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_bed_chousala,National Health Mission Maharashtra,NHM-MH-BED-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ned_kinwat,Maharashtra Public Health Department (Tribal Division),DHS-MH-NED-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ned_degloor,Maharashtra Public Health Department,DHS-MH-NED-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_ned_bhokar,Maharashtra Public Health Department,DHS-MH-NED-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_dhr_tuljapur,Maharashtra Public Health Department,DHS-MH-DHR-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_dhr_omerga,Maharashtra Public Health Department,DHS-MH-DHR-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_dhr_bhoom,Maharashtra Public Health Department,DHS-MH-DHR-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_dhr_murum,National Health Mission Maharashtra,NHM-MH-DHR-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ltr_udgir,Maharashtra Public Health Department,DHS-MH-LTR-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ltr_nilanga,Maharashtra Public Health Department,DHS-MH-LTR-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_ltr_chakur,Maharashtra Public Health Department,DHS-MH-LTR-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_akl_akot,Maharashtra Public Health Department,DHS-MH-AKL-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_akl_telhara,Maharashtra Public Health Department,DHS-MH-AKL-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_akl_wadegaon,National Health Mission Maharashtra,NHM-MH-AKL-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bld_khamgaon,Maharashtra Public Health Department,DHS-MH-BLD-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bld_shegaon,Maharashtra Public Health Department,DHS-MH-BLD-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_bld_lonar,Maharashtra Public Health Department,DHS-MH-BLD-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_bld_pimpalgaon,National Health Mission Maharashtra,NHM-MH-BLD-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_yvt_pusad,Maharashtra Public Health Department,DHS-MH-YVT-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_yvt_kelapur,Maharashtra Public Health Department (Tribal Division),DHS-MH-YVT-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_yvt_ghatanji,Maharashtra Public Health Department (Tribal Health),DHS-MH-YVT-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_wsh_karanja,Maharashtra Public Health Department,DHS-MH-WSH-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_wsh_manora,Maharashtra Public Health Department,DHS-MH-WSH-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_wsh_shirpur,National Health Mission Maharashtra,NHM-MH-WSH-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_wrd_hinganghat,Maharashtra Public Health Department,DHS-MH-WRD-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_wrd_deoli,Maharashtra Public Health Department,DHS-MH-WRD-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_wrd_sewagram,National Health Mission Maharashtra,NHM-MH-WRD-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bhn_tumsar,Maharashtra Public Health Department,DHS-MH-BHN-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_bhn_pauni,Maharashtra Public Health Department,DHS-MH-BHN-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_bhn_adyal,National Health Mission Maharashtra,NHM-MH-BHN-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_gnd_deori,Maharashtra Public Health Department (Tribal Division),DHS-MH-GND-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_gnd_salekasa,Maharashtra Public Health Department (Tribal Health),DHS-MH-GND-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_chd_warora,Maharashtra Public Health Department,DHS-MH-CHD-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_chd_rajura,Maharashtra Public Health Department (Tribal Division),DHS-MH-CHD-SDH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_chd_jiwati,Maharashtra Public Health Department (Tribal Health),DHS-MH-CHD-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_chd_nokari,National Health Mission Maharashtra,NHM-MH-CHD-P01,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_sdh_gad_armori,Maharashtra Public Health Department,DHS-MH-GAD-SDH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_gad_etapalli,Maharashtra Public Health Department (Tribal Health),DHS-MH-GAD-RH01,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_rh_gad_sironcha,Maharashtra Public Health Department,DHS-MH-GAD-RH02,https://arogya.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z
+fac_mh_phc_gad_allapalli,National Health Mission Maharashtra (Gadchiroli Project),NHM-MH-GAD-P02,https://nhm.maharashtra.gov.in,2026-08-01,2026-09-04T08:22:00.475Z,2026-09-04T08:22:00.475Z

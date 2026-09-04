@@ -47,9 +47,18 @@ export async function materializeRemoteCareGap(remoteRecord: any): Promise<boole
   }
 
   await db.runAsync(
-    `INSERT OR REPLACE INTO care_gaps (
+    `INSERT INTO care_gaps (
       id, patient_id, facility_id, assigned_asha_id, type, description, detected_at, resolved_at, resolved_by_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      patient_id = excluded.patient_id,
+      facility_id = excluded.facility_id,
+      assigned_asha_id = excluded.assigned_asha_id,
+      type = excluded.type,
+      description = excluded.description,
+      detected_at = excluded.detected_at,
+      resolved_at = excluded.resolved_at,
+      resolved_by_id = excluded.resolved_by_id;`,
     remoteRecord.id,
     remoteRecord.patient_id,
     remoteRecord.facility_id || null,

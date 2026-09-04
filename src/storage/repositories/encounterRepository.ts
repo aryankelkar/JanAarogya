@@ -53,6 +53,8 @@ export interface TimelineEvent {
   };
 }
 
+const activePatientSyncs = new Map<string, Promise<void>>();
+
 export const encounterRepository = {
   /**
    * Create an encounter along with optional vitals, symptoms, and advisory triage assessment atomically.
@@ -68,6 +70,7 @@ export const encounterRepository = {
     mode?: EncounterMode;
     teleconsultationMode?: TeleconsultationMode;
     vitals?: VitalValues;
+    repeatVitals?: VitalValues;
     symptoms?: Array<{
       description: string;
       severity: 'mild' | 'moderate' | 'severe';
@@ -81,6 +84,7 @@ export const encounterRepository = {
   }): Promise<{
     encounter: Encounter;
     vitalsRecord?: Vitals;
+    repeatVitalsRecord?: Vitals;
     symptomRecords: SymptomRecord[];
     riskAssessmentRecord?: any;
   }> {
@@ -105,6 +109,7 @@ export const encounterRepository = {
     };
 
     let vitalsRecord: Vitals | undefined;
+    let repeatVitalsRecord: Vitals | undefined;
     const symptomRecords: SymptomRecord[] = [];
     let riskAssessmentRecord: any = undefined;
 
@@ -230,6 +235,81 @@ export const encounterRepository = {
         );
       }
 
+      // 2b. Insert Repeat Vitals if provided (Clinically important repeat measurements)
+      if (data.repeatVitals && Object.keys(data.repeatVitals).length > 0) {
+        const repeatVitalsId = `vit_${Date.now() + 10}_${Math.random().toString(36).substring(2, 7)}`;
+        const repeatNow = new Date(Date.now() + 1000).toISOString();
+        const rv = data.repeatVitals;
+        const repeatValuesJson = JSON.stringify(rv);
+
+        repeatVitalsRecord = {
+          id: repeatVitalsId,
+          patientId: data.patientId,
+          encounterId,
+          recordedBy: data.performedBy,
+          provenance,
+          systolicBp: rv.systolicBp,
+          diastolicBp: rv.diastolicBp,
+          heartRate: rv.heartRate,
+          spO2: rv.spO2,
+          temperatureFahrenheit: rv.temperatureFahrenheit,
+          respiratoryRate: rv.respiratoryRate,
+          bloodGlucoseMgDl: rv.bloodGlucoseMgDl,
+          values: rv,
+          version: 1,
+          recordedAt: repeatNow,
+        };
+
+        await db.runAsync(
+          `INSERT INTO vitals (
+            id, patient_id, encounter_id, recorded_by, provenance,
+            systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f, respiratory_rate, blood_glucose_mg_dl,
+            values_json, version, recorded_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?);`,
+          repeatVitalsId,
+          data.patientId,
+          encounterId,
+          data.performedBy,
+          provenance,
+          rv.systolicBp ?? null,
+          rv.diastolicBp ?? null,
+          rv.heartRate ?? null,
+          rv.spO2 ?? null,
+          rv.temperatureFahrenheit ?? null,
+          rv.respiratoryRate ?? null,
+          rv.bloodGlucoseMgDl ?? null,
+          repeatValuesJson,
+          repeatNow
+        );
+
+        await syncQueueRepository.enqueue(
+          {
+            entityType: 'vitals',
+            entityId: repeatVitalsId,
+            operation: 'insert',
+            payload: {
+              id: repeatVitalsId,
+              patient_id: data.patientId,
+              encounter_id: encounterId,
+              recorded_by: data.performedBy,
+              provenance,
+              systolic_bp: rv.systolicBp ?? null,
+              diastolic_bp: rv.diastolicBp ?? null,
+              heart_rate: rv.heartRate ?? null,
+              sp_o2: rv.spO2 ?? null,
+              temperature_f: rv.temperatureFahrenheit ?? null,
+              respiratory_rate: rv.respiratoryRate ?? null,
+              blood_glucose_mg_dl: rv.bloodGlucoseMgDl ?? null,
+              values: rv,
+              version: 1,
+              recorded_at: repeatNow,
+            },
+            userId: data.performedBy,
+          },
+          db
+        );
+      }
+
       // 3. Insert Symptoms if provided
       if (data.symptoms && data.symptoms.length > 0) {
         for (const s of data.symptoms) {
@@ -329,7 +409,7 @@ export const encounterRepository = {
       }
     });
 
-    return { encounter, vitalsRecord, symptomRecords, riskAssessmentRecord };
+    return { encounter, vitalsRecord, repeatVitalsRecord, symptomRecords, riskAssessmentRecord };
   },
 
   /**
@@ -363,6 +443,29 @@ export const encounterRepository = {
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     }));
+  },
+
+  /**
+   * Retrieve a single encounter by id.
+   */
+  async getById(id: string): Promise<Encounter | null> {
+    const db = await getDatabase();
+    const r = await db.getFirstAsync<any>(
+      'SELECT * FROM encounters WHERE id = ? AND is_deleted = 0;',
+      id
+    );
+    if (!r) return null;
+    return {
+      id: r.id,
+      patientId: r.patient_id,
+      facilityId: r.facility_id ?? undefined,
+      type: r.type,
+      status: r.status,
+      performedBy: r.performed_by,
+      actorType: r.actor_type || 'asha',
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
   },
 
   /**
@@ -420,263 +523,300 @@ export const encounterRepository = {
    * Level 2: Encounters
    * Level 3: Vitals, Symptoms, Risk Assessments
    * Level 4: Referrals, Prescriptions, Followups, Care Gaps, Diagnostic Orders, Consents
+   * Level 5: Dispensing Records
    */
   async syncRemoteClinicalDataForPatient(patientId: string): Promise<void> {
     if (!patientId || !process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
       return;
     }
 
-    try {
-      const db = await getDatabase();
+    const existingSync = activePatientSyncs.get(patientId);
+    if (existingSync) {
+      return existingSync;
+    }
 
-      // Step 0: Ensure baseline reference datasets (facilities and medicines) are seeded in SQLite
+    const syncPromise = (async () => {
       try {
-        const facCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
-        if (!facCount || facCount.count < 50) {
-          const { facilityRepository } = await import('./facilityRepository');
-          await facilityRepository.seedDefaultFacilities();
-        }
-        const { medicineRepository } = await import('./medicineRepository');
-        await medicineRepository.seedBaseline();
-      } catch (seedErr) {
-        logger.warn('EncounterRepository', 'Non-blocking reference baseline check notice', { error: String(seedErr) });
-      }
+        const db = await getDatabase();
 
-      // Step 1: Ensure parent patient exists locally in SQLite WAL
-      let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId);
-      if (!localPatient) {
+        // Step 0: Ensure baseline reference datasets (facilities and medicines) are seeded in SQLite
         try {
-          const { data: remotePat, error: patErr } = await supabase
-            .from('patients')
-            .select('*')
-            .eq('id', patientId)
-            .maybeSingle();
-
-          if (remotePat && !patErr) {
-            await patientRepository.applyRemoteUpdate(remotePat);
-            localPatient = { id: remotePat.id };
+          const facCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
+          if (!facCount || facCount.count < 50) {
+            const { facilityRepository } = await import('./facilityRepository');
+            await facilityRepository.seedDefaultFacilities();
           }
-        } catch (patErr) {
-          logger.warn('EncounterRepository', 'Parent patient hydration error', { patientId, error: String(patErr) });
+          const { medicineRepository } = await import('./medicineRepository');
+          await medicineRepository.seedBaseline();
+        } catch (seedErr) {
+          logger.warn('EncounterRepository', 'Non-blocking reference baseline check notice', { error: String(seedErr) });
         }
 
+        // Step 1: Ensure parent patient exists locally in SQLite WAL
+        let localPatient = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId);
         if (!localPatient) {
-          logger.warn('EncounterRepository', 'Parent patient not found remotely for clinical sync', {
-            table: 'patients',
-            operation: 'SELECT',
-            patientId,
-            requiredParent: 'patients',
-            requiredParentId: patientId,
-            reason: 'PARENT_NOT_HYDRATED',
-            recoverable: false,
-          });
-          return;
-        }
-      }
+          try {
+            const { data: remotePat, error: patErr } = await supabase
+              .from('patients')
+              .select('*')
+              .eq('id', patientId)
+              .maybeSingle();
 
-      // Step 2: Fetch and materialize parent encounters
-      try {
-        const { data: encRows } = await supabase
-          .from('encounters')
-          .select('*')
-          .eq('patient_id', patientId);
+            if (remotePat && !patErr) {
+              await patientRepository.applyRemoteUpdate(remotePat);
+              localPatient = { id: remotePat.id };
+            }
+          } catch (patErr) {
+            logger.warn('EncounterRepository', 'Parent patient hydration error', { patientId, error: String(patErr) });
+          }
 
-        if (encRows && encRows.length > 0) {
-          for (const enc of encRows) {
-            await this.applyRemoteUpdate(enc);
+          if (!localPatient) {
+            logger.warn('EncounterRepository', 'Parent patient not found remotely for clinical sync', {
+              table: 'patients',
+              operation: 'SELECT',
+              patientId,
+              requiredParent: 'patients',
+              requiredParentId: patientId,
+              reason: 'PARENT_NOT_HYDRATED',
+              recoverable: false,
+            });
+            return;
           }
         }
-      } catch (encErr) {
-        logger.warn('EncounterRepository', 'Could not sync encounters for patient', { patientId, table: 'encounters', error: String(encErr) });
-      }
 
-      // Step 3: Fetch and materialize dependent vitals
-      try {
-        const { data: vitalsRows } = await supabase
-          .from('vitals')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 2: Fetch and materialize parent encounters
+        try {
+          const { data: encRows } = await supabase
+            .from('encounters')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (vitalsRows && vitalsRows.length > 0) {
-          for (const v of vitalsRows) {
-            await this.applyRemoteVitals(v);
+          if (encRows && encRows.length > 0) {
+            for (const enc of encRows) {
+              await this.applyRemoteUpdate(enc);
+            }
           }
+        } catch (encErr) {
+          logger.warn('EncounterRepository', 'Could not sync encounters for patient', { patientId, table: 'encounters', error: String(encErr) });
         }
-      } catch (vitalsErr) {
-        logger.warn('EncounterRepository', 'Could not sync vitals for patient', { patientId, table: 'vitals', error: String(vitalsErr) });
-      }
 
-      // Step 4: Fetch and materialize symptoms
-      try {
-        const { data: symRows } = await supabase
-          .from('symptoms')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 3: Fetch and materialize dependent vitals
+        try {
+          const { data: vitalsRows } = await supabase
+            .from('vitals')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (symRows && symRows.length > 0) {
-          for (const s of symRows) {
-            await this.applyRemoteSymptoms(s);
+          if (vitalsRows && vitalsRows.length > 0) {
+            for (const v of vitalsRows) {
+              await this.applyRemoteVitals(v);
+            }
           }
+        } catch (vitalsErr) {
+          logger.warn('EncounterRepository', 'Could not sync vitals for patient', { patientId, table: 'vitals', error: String(vitalsErr) });
         }
-      } catch (symErr) {
-        logger.warn('EncounterRepository', 'Could not sync symptoms for patient', { patientId, table: 'symptoms', error: String(symErr) });
-      }
 
-      // Step 5: Fetch and materialize risk assessments
-      try {
-        const { data: riskRows } = await supabase
-          .from('risk_assessments')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 4: Fetch and materialize symptoms
+        try {
+          const { data: symRows } = await supabase
+            .from('symptoms')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (riskRows && riskRows.length > 0) {
-          for (const r of riskRows) {
-            await this.applyRemoteRiskAssessment(r);
+          if (symRows && symRows.length > 0) {
+            for (const s of symRows) {
+              await this.applyRemoteSymptoms(s);
+            }
           }
+        } catch (symErr) {
+          logger.warn('EncounterRepository', 'Could not sync symptoms for patient', { patientId, table: 'symptoms', error: String(symErr) });
         }
-      } catch (riskErr) {
-        logger.warn('EncounterRepository', 'Could not sync risk assessments for patient', { patientId, table: 'risk_assessments', error: String(riskErr) });
-      }
 
-      // Step 6: Fetch and materialize referrals
-      try {
-        const { data: refRows } = await supabase
-          .from('referrals')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 5: Fetch and materialize risk assessments
+        try {
+          const { data: riskRows } = await supabase
+            .from('risk_assessments')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (refRows && refRows.length > 0) {
-          for (const ref of refRows) {
-            await referralRepository.applyRemoteUpdate(ref);
+          if (riskRows && riskRows.length > 0) {
+            for (const r of riskRows) {
+              await this.applyRemoteRiskAssessment(r);
+            }
           }
+        } catch (riskErr) {
+          logger.warn('EncounterRepository', 'Could not sync risk assessments for patient', { patientId, table: 'risk_assessments', error: String(riskErr) });
         }
-      } catch (refErr) {
-        logger.warn('EncounterRepository', 'Could not sync referrals for patient', { patientId, table: 'referrals', error: String(refErr) });
-      }
 
-      // Step 7: Fetch and materialize prescriptions
-      try {
-        const { data: rxRows } = await supabase
-          .from('prescriptions')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 6: Fetch and materialize referrals
+        try {
+          const { data: refRows } = await supabase
+            .from('referrals')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (rxRows && rxRows.length > 0) {
-          for (const rx of rxRows) {
-            await prescriptionRepository.applyRemoteUpdate(rx);
+          if (refRows && refRows.length > 0) {
+            for (const ref of refRows) {
+              await referralRepository.applyRemoteUpdate(ref);
+            }
           }
+        } catch (refErr) {
+          logger.warn('EncounterRepository', 'Could not sync referrals for patient', { patientId, table: 'referrals', error: String(refErr) });
         }
-      } catch (rxErr) {
-        logger.warn('EncounterRepository', 'Could not sync prescriptions for patient', { patientId, table: 'prescriptions', error: String(rxErr) });
-      }
 
-      // Step 8: Fetch and materialize followups
-      try {
-        const { data: followupRows } = await supabase
-          .from('followups')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 7: Fetch and materialize prescriptions
+        try {
+          const { data: rxRows } = await supabase
+            .from('prescriptions')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (followupRows && followupRows.length > 0) {
-          for (const f of followupRows) {
-            await followupRepository.applyRemoteUpdate(f);
+          if (rxRows && rxRows.length > 0) {
+            for (const rx of rxRows) {
+              await prescriptionRepository.applyRemoteUpdate(rx, { suppressNotify: true });
+            }
           }
+        } catch (rxErr) {
+          logger.warn('EncounterRepository', 'Could not sync prescriptions for patient', { patientId, table: 'prescriptions', error: String(rxErr) });
         }
-      } catch (fupErr) {
-        logger.warn('EncounterRepository', 'Could not sync followups for patient', { patientId, table: 'followups', error: String(fupErr) });
-      }
 
-      // Step 9: Fetch and materialize care gaps
-      try {
-        const { data: careGapRows } = await supabase
-          .from('care_gaps')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 8: Fetch and materialize followups
+        try {
+          const { data: followupRows } = await supabase
+            .from('followups')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (careGapRows && careGapRows.length > 0) {
-          for (const cg of careGapRows) {
-            await materializeRemoteCareGap(cg);
+          if (followupRows && followupRows.length > 0) {
+            for (const f of followupRows) {
+              await followupRepository.applyRemoteUpdate(f, { suppressNotify: true });
+            }
           }
+        } catch (fupErr) {
+          logger.warn('EncounterRepository', 'Could not sync followups for patient', { patientId, table: 'followups', error: String(fupErr) });
         }
-      } catch (cgErr) {
-        logger.warn('EncounterRepository', 'Could not sync care gaps for patient', { patientId, table: 'care_gaps', error: String(cgErr) });
-      }
 
-      // Step 10: Fetch and materialize patient consents (if remote table exists)
-      try {
-        const { data: consentRows, error: consentErr } = await supabase
-          .from('patient_consents')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 9: Fetch and materialize care gaps
+        try {
+          const { data: careGapRows } = await supabase
+            .from('care_gaps')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (!consentErr && consentRows && consentRows.length > 0) {
-          for (const c of consentRows) {
-            await consentRepository.applyRemoteUpdate(c);
+          if (careGapRows && careGapRows.length > 0) {
+            for (const cg of careGapRows) {
+              await materializeRemoteCareGap(cg);
+            }
           }
+        } catch (cgErr) {
+          logger.warn('EncounterRepository', 'Could not sync care gaps for patient', { patientId, table: 'care_gaps', error: String(cgErr) });
         }
-      } catch (consentErr) {
-        // Non-blocking
-      }
 
-      // Step 11: Fetch and materialize diagnostic orders
-      try {
-        const { data: diagRows } = await supabase
-          .from('diagnostic_orders')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 10: Fetch and materialize patient consents (if remote table exists)
+        try {
+          const { data: consentRows, error: consentErr } = await supabase
+            .from('patient_consents')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (diagRows && diagRows.length > 0) {
-          for (const d of diagRows) {
-            await diagnosticRepository.applyRemoteUpdate(d);
+          if (!consentErr && consentRows && consentRows.length > 0) {
+            for (const c of consentRows) {
+              await consentRepository.applyRemoteUpdate(c);
+            }
           }
+        } catch (consentErr) {
+          // Non-blocking
         }
-      } catch (diagErr) {
-        logger.warn('EncounterRepository', 'Could not sync diagnostic orders for patient', { patientId, table: 'diagnostic_orders', error: String(diagErr) });
-      }
 
-      // Step 12: Fetch and materialize dispensing records
-      try {
-        const { data: dispRows } = await supabase
-          .from('dispensing_records')
-          .select('*')
-          .eq('patient_id', patientId);
+        // Step 11: Fetch and materialize diagnostic orders
+        try {
+          const { data: diagRows } = await supabase
+            .from('diagnostic_orders')
+            .select('*')
+            .eq('patient_id', patientId);
 
-        if (dispRows && dispRows.length > 0) {
-          for (const dr of dispRows) {
-            await dispensingRepository.applyRemoteUpdate(dr);
+          if (diagRows && diagRows.length > 0) {
+            for (const d of diagRows) {
+              await diagnosticRepository.applyRemoteUpdate(d);
+            }
           }
+        } catch (diagErr) {
+          logger.warn('EncounterRepository', 'Could not sync diagnostic orders for patient', { patientId, table: 'diagnostic_orders', error: String(diagErr) });
         }
-      } catch (dispErr) {
-        logger.warn('EncounterRepository', 'Could not sync dispensing records for patient', { patientId, table: 'dispensing_records', error: String(dispErr) });
+
+        // Step 12: Fetch and materialize dispensing records
+        try {
+          const { data: dispRows } = await supabase
+            .from('dispensing_records')
+            .select('*')
+            .eq('patient_id', patientId);
+
+          if (dispRows && dispRows.length > 0) {
+            for (const dr of dispRows) {
+              await dispensingRepository.applyRemoteUpdate(dr, { suppressNotify: true });
+            }
+          }
+        } catch (dispErr) {
+          logger.warn('EncounterRepository', 'Could not sync dispensing records for patient', { patientId, table: 'dispensing_records', error: String(dispErr) });
+        }
+
+        // Step 12b: Fetch and materialize clinical documents (supporting prescription attachments)
+        try {
+          const { data: docRows } = await supabase
+            .from('clinical_documents')
+            .select('*')
+            .eq('patient_id', patientId);
+
+          if (docRows && docRows.length > 0) {
+            const { clinicalDocumentRepository: docRepo } = await import('./clinicalDocumentRepository');
+            for (const doc of docRows) {
+              await docRepo.applyRemoteUpdate(doc, { suppressNotify: true });
+            }
+          }
+        } catch (docErr) {
+          logger.warn('EncounterRepository', 'Could not sync clinical documents for patient', { patientId, table: 'clinical_documents', error: String(docErr) });
+        }
+
+        // Step 13: Emit ONE coalesced subscriber notification across repositories now that entire clinical graph is committed
+        try {
+          const { prescriptionRepository: rxRepo } = await import('./prescriptionRepository');
+          rxRepo.notifySubscribers();
+        } catch {}
+        try {
+          const { dispensingRepository: dispRepo } = await import('./dispensingRepository');
+          dispRepo.notifySubscribers();
+        } catch {}
+        try {
+          const { followupRepository: fupRepo } = await import('./followupRepository');
+          fupRepo.notifySubscribers();
+        } catch {}
+        try {
+          const { clinicalDocumentRepository: docRepo } = await import('./clinicalDocumentRepository');
+          docRepo.notifySubscribers();
+        } catch {}
+      } catch (err) {
+        logger.warn('EncounterRepository', 'Could not complete clinical sync cycle for patient', {
+          patientId,
+          operation: 'HYDRATE',
+          error: String(err),
+        });
       }
-    } catch (err) {
-      logger.warn('EncounterRepository', 'Could not complete clinical sync cycle for patient', {
-        patientId,
-        operation: 'HYDRATE',
-        error: String(err),
-      });
+    })();
+
+    activePatientSyncs.set(patientId, syncPromise);
+    try {
+      await syncPromise;
+    } finally {
+      activePatientSyncs.delete(patientId);
     }
   },
 
   /**
    * Aggregate chronological timeline events for a patient's Care Journey.
+   * Reads canonical local SQLite WAL data without triggering redundant sub-syncs.
    */
   async getCareJourneyTimeline(patientId: string): Promise<TimelineEvent[]> {
     const db = await getDatabase();
-
-    // If running with Supabase configured, check if local clinical data is missing and sync remotely
-    if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-      try {
-        const localVitals = await db.getAllAsync(`SELECT id FROM vitals WHERE patient_id = ? LIMIT 1;`, patientId);
-        const localRefs = await db.getAllAsync(`SELECT id FROM referrals WHERE patient_id = ? LIMIT 1;`, patientId);
-        if (localVitals.length === 0 && localRefs.length === 0) {
-          await this.syncRemoteClinicalDataForPatient(patientId);
-        }
-      } catch {
-        // Fall back to local querying
-      }
-    }
-
     const events: TimelineEvent[] = [];
 
     // 1. Encounters (Visits & Consultations)
@@ -689,10 +829,19 @@ export const encounterRepository = {
     }>(`SELECT * FROM encounters WHERE patient_id = ? AND is_deleted = 0 ORDER BY created_at DESC;`, patientId);
 
     for (const enc of encRows) {
-      const typeLabel = enc.type === 'consultation' ? 'Doctor Clinical Consultation' : enc.type === 'triage' ? 'ASHA Clinical Screening Visit' : 'Patient Care Encounter';
-      let actorDisplay = enc.actor_type ? enc.actor_type.toUpperCase() : 'HEALTHCARE STAFF';
-      if (enc.actor_type?.toLowerCase() === 'doctor') actorDisplay = 'Medical Officer';
-      else if (enc.actor_type?.toLowerCase() === 'asha') actorDisplay = 'ASHA Worker';
+      const isDoctor = enc.actor_type?.toLowerCase() === 'doctor';
+      const isAsha = enc.actor_type?.toLowerCase() === 'asha';
+      
+      const actorDisplay = isDoctor ? 'Medical Officer' : isAsha ? 'ASHA Worker' : (enc.actor_type ? enc.actor_type.toUpperCase() : 'Healthcare Staff');
+      
+      let typeLabel = 'Patient Care Encounter';
+      if (enc.type === 'consultation') {
+        typeLabel = isDoctor ? 'Doctor Clinical Consultation' : 'Clinical Consultation';
+      } else if (enc.type === 'triage') {
+        typeLabel = isAsha ? 'ASHA Clinical Screening Visit' : isDoctor ? 'Doctor Clinical Screening Visit' : 'Clinical Screening Visit';
+      } else if (enc.type === 'visit') {
+        typeLabel = isAsha ? 'ASHA Field Visit' : 'Healthcare Visit';
+      }
 
       let performerSummary = `Conducted by ${actorDisplay}`;
       if (enc.performed_by && !/^[0-9a-f]{8}-[0-9a-f]{4}/i.test(enc.performed_by) && enc.performed_by.startsWith('JA-')) {
@@ -1018,9 +1167,19 @@ export const encounterRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO encounters (
+      `INSERT INTO encounters (
         id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        facility_id = excluded.facility_id,
+        type = excluded.type,
+        status = excluded.status,
+        performed_by = excluded.performed_by,
+        actor_type = excluded.actor_type,
+        version = excluded.version,
+        is_deleted = excluded.is_deleted,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       remoteRecord.facility_id || null,
@@ -1086,9 +1245,13 @@ export const encounterRepository = {
     // Fallback: materialize triage encounter if not found
     if (!enc) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO encounters (
+        `INSERT INTO encounters (
           id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, NULL, 'triage', 'completed', ?, 'asha', 1, 0, ?, ?, ?);`,
+        ) VALUES (?, ?, NULL, 'triage', 'completed', ?, 'asha', 1, 0, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          status = excluded.status,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
         encounterId,
         remoteRecord.patient_id,
         remoteRecord.recorded_by || 'asha_entered',
@@ -1109,11 +1272,25 @@ export const encounterRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO vitals (
+      `INSERT INTO vitals (
         id, patient_id, encounter_id, recorded_by, provenance,
         systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f, respiratory_rate, blood_glucose_mg_dl,
         values_json, version, recorded_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        recorded_by = excluded.recorded_by,
+        provenance = excluded.provenance,
+        systolic_bp = excluded.systolic_bp,
+        diastolic_bp = excluded.diastolic_bp,
+        heart_rate = excluded.heart_rate,
+        sp_o2 = excluded.sp_o2,
+        temperature_f = excluded.temperature_f,
+        respiratory_rate = excluded.respiratory_rate,
+        blood_glucose_mg_dl = excluded.blood_glucose_mg_dl,
+        values_json = excluded.values_json,
+        version = excluded.version,
+        recorded_at = excluded.recorded_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       encounterId,
@@ -1184,9 +1361,13 @@ export const encounterRepository = {
     // Fallback: materialize triage encounter if not found
     if (!enc) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO encounters (
+        `INSERT INTO encounters (
           id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, NULL, 'triage', 'completed', 'asha_local', 'asha', 1, 0, ?, ?, ?);`,
+        ) VALUES (?, ?, NULL, 'triage', 'completed', 'asha_local', 'asha', 1, 0, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          status = excluded.status,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
         encounterId,
         remoteRecord.patient_id,
         remoteRecord.recorded_at || now,
@@ -1196,9 +1377,16 @@ export const encounterRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO symptoms (
+      `INSERT INTO symptoms (
         id, patient_id, encounter_id, description, severity, duration_days, provenance, recorded_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        description = excluded.description,
+        severity = excluded.severity,
+        duration_days = excluded.duration_days,
+        provenance = excluded.provenance,
+        recorded_at = excluded.recorded_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       encounterId,
@@ -1262,9 +1450,13 @@ export const encounterRepository = {
     // Fallback: materialize triage encounter if not found
     if (!enc) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO encounters (
+        `INSERT INTO encounters (
           id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, NULL, 'triage', 'completed', 'system_triage', 'asha', 1, 0, ?, ?, ?);`,
+        ) VALUES (?, ?, NULL, 'triage', 'completed', 'system_triage', 'asha', 1, 0, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          status = excluded.status,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
         encounterId,
         remoteRecord.patient_id,
         remoteRecord.created_at || now,
@@ -1281,9 +1473,16 @@ export const encounterRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO risk_assessments (
+      `INSERT INTO risk_assessments (
         id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        tier = excluded.tier,
+        triggered_rules = excluded.triggered_rules,
+        explanation = excluded.explanation,
+        provenance = excluded.provenance,
+        created_at = excluded.created_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       encounterId,
       remoteRecord.patient_id,

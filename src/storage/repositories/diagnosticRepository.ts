@@ -451,13 +451,38 @@ export const diagnosticRepository = {
         : null;
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO diagnostic_orders (
+      `INSERT INTO diagnostic_orders (
         id, patient_id, encounter_id, referral_id, test_id, test_name, ordered_by,
         ordering_facility_id, destination_facility_id, status, clinical_indication, urgency,
         scheduled_at, sample_collected_at, sample_collected_by, results_json, result_summary,
         reported_at, reported_by, reviewed_by, reviewed_at, doctor_notes, version,
         created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        encounter_id = excluded.encounter_id,
+        referral_id = excluded.referral_id,
+        test_id = excluded.test_id,
+        test_name = excluded.test_name,
+        ordered_by = excluded.ordered_by,
+        ordering_facility_id = excluded.ordering_facility_id,
+        destination_facility_id = excluded.destination_facility_id,
+        status = excluded.status,
+        clinical_indication = excluded.clinical_indication,
+        urgency = excluded.urgency,
+        scheduled_at = excluded.scheduled_at,
+        sample_collected_at = excluded.sample_collected_at,
+        sample_collected_by = excluded.sample_collected_by,
+        results_json = excluded.results_json,
+        result_summary = excluded.result_summary,
+        reported_at = excluded.reported_at,
+        reported_by = excluded.reported_by,
+        reviewed_by = excluded.reviewed_by,
+        reviewed_at = excluded.reviewed_at,
+        doctor_notes = excluded.doctor_notes,
+        version = excluded.version,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       encounterId,

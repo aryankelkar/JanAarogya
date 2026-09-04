@@ -54,11 +54,51 @@ export type FacilityStatus =
 
 export type ProvenanceType = 'asha_entered' | 'patient_entered' | 'doctor_entered' | 'rule_engine';
 
+export type CoordinateConfidence = 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+export type LocationConfidence = 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+
+export interface UserLocation {
+  latitude: number;
+  longitude: number;
+  source: 'gps' | 'saved' | 'locality' | 'district';
+  confidence: LocationConfidence;
+  label?: string;
+}
+
+export type CoverageStatus =
+  | 'VERIFIED_INCLUDED'
+  | 'PARTIALLY_COVERED'
+  | 'NOT_YET_INGESTED'
+  | 'SOURCE_UNAVAILABLE'
+  | 'DUPLICATE_RESOLVED';
+
+export type AreaType = 'RURAL' | 'URBAN';
+
+export interface FacilitySourceRecord {
+  id: string;
+  facilityId: string;
+  sourceAuthority: string;
+  sourceRecordId: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  sourceDate?: string;
+  lastSeenAt?: string;
+  recordHash?: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FacilityActionType = 'VIEW_FACILITY' | 'CALL' | 'DIRECTIONS' | 'ROUTE_REFERRAL';
+
 export interface Facility {
   id: string;
   facilityCode?: string;
   name: string;
+  officialName?: string;
+  normalizedName?: string;
   type: FacilityType;
+  departmentAuthority?: string;
   ownership?: FacilityOwnership;
   status?: FacilityStatus;
   state?: string;
@@ -72,7 +112,14 @@ export interface Facility {
   pincode?: string;
   latitude?: number | null;
   longitude?: number | null;
+  coordinateSource?: string;
+  coordinateMethod?: string;
+  coordinateConfidence?: CoordinateConfidence;
+  coordinateVerifiedAt?: string;
+  googlePlaceId?: string | null;
+  placeIdVerifiedAt?: string | null;
   phone?: string | null;
+  emergencyPhone?: string | null;
   email?: string | null;
   parentFacilityId?: string | null;
   referralLevel?: number; // 1 = Primary, 2 = Secondary, 3 = Tertiary, 4 = Specialized
@@ -87,11 +134,20 @@ export interface Facility {
   childServices?: boolean | null;
   specialistServices?: string[] | null;
   sourceName?: string;
+  sourceAuthority?: string;
+  sourceRecordId?: string;
   sourceUrl?: string | null;
   sourceReference?: string | null;
+  sourceDate?: string | null;
   sourceLastUpdated?: string | null;
   importedAt?: string;
+  retrievedAt?: string;
   verifiedAt?: string | null;
+  coverageStatus?: CoverageStatus;
+  areaType?: AreaType;
+  version?: number;
+  syncedAt?: string;
+  lastSeenAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -161,6 +217,9 @@ export interface Patient {
   pinSalt?: string;
   failedAuthAttempts?: number;
   lockoutUntil?: string;
+  credentialVersion?: number;
+  pinUpdatedAt?: string;
+  pinUpdatedBy?: string;
   version?: number;
   isDeleted?: boolean;
   createdAt: string;
@@ -349,6 +408,51 @@ export interface Prescription {
   notes?: string;
   version?: number;
   createdAt: string;
+}
+
+export interface PrescriptionSummaryMedicine {
+  medicineName: string;
+  dosage: string;
+  frequency: string;
+  durationDays: number;
+  instructions?: string;
+  prescribedQuantity?: number;
+  dispensedQuantity: number;
+  fulfillmentStatus: 'TO_COLLECT' | 'PARTIALLY_GIVEN' | 'DISPENSED';
+}
+
+export type DocumentLifecycleStatus =
+  | 'NOT_UPLOADED'
+  | 'AVAILABLE'
+  | 'AVAILABLE_OFFLINE'
+  | 'UNAVAILABLE_OFFLINE';
+
+export interface PrescriptionSummary {
+  prescriptionId: string;
+  encounterId: string;
+  patientId: string;
+  prescribedBy: string;
+  facility: string;
+  facilityId?: string;
+  prescribedAt: string;
+  medicines: PrescriptionSummaryMedicine[];
+  clinicalInstructions?: string;
+  followUp?: {
+    dueDate: string;
+    instructions?: string;
+    status: string;
+  };
+  referral?: {
+    toFacility: string;
+    reason: string;
+    status: string;
+  };
+  fulfillmentStatus: 'TO_COLLECT' | 'PARTIALLY_GIVEN' | 'DISPENSED';
+  isFullyDispensed: boolean;
+  isPartiallyDispensed: boolean;
+  originalDocument?: ClinicalDocument | null;
+  documentStatus: DocumentLifecycleStatus;
+  documentStatusLabel: string;
 }
 
 export type ClinicalDocumentType =
@@ -996,7 +1100,10 @@ export interface FacilityMatchCandidate {
   freshness: FreshnessCategory;
   freshnessLabel: string;
   distanceKm?: number | null;
+  distanceFormatted?: string;
+  distanceConfidence?: LocationConfidence;
   positiveReasons: string[];
   warnings: string[];
   recommended: boolean;
+  availableActions?: FacilityActionType[];
 }

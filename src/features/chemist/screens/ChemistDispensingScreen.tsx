@@ -24,15 +24,17 @@ import { PatientIdentityBanner } from '../../../components/PatientIdentityBanner
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { StatusBadge } from '../../../components/StatusBadge';
+import { ClinicalDocumentViewerModal } from '../../../components/ClinicalDocumentViewerModal';
 import { prescriptionRepository } from '../../../storage/repositories/prescriptionRepository';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
 import { dispensingRepository } from '../../../storage/repositories/dispensingRepository';
 import { medicineRepository } from '../../../storage/repositories/medicineRepository';
+import { clinicalDocumentRepository } from '../../../storage/repositories/clinicalDocumentRepository';
 import { voiceService } from '../../../services/voiceService';
 import { languageService } from '../../../localization/languageService';
 import { mapToPresentationError } from '../../../localization/errorMapper';
 import { useSessionStore } from '../../../core/sessionStore';
-import { Patient, Prescription, PharmacyFulfillment, FacilityMedicine } from '../../../types/domain';
+import { Patient, Prescription, PharmacyFulfillment, FacilityMedicine, ClinicalDocument } from '../../../types/domain';
 import { ChemistTabParamList } from '../../../types/navigation';
 import { colors, roleColors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
@@ -58,6 +60,8 @@ export const ChemistDispensingScreen: React.FC = () => {
   const [stockMap, setStockMap] = useState<Record<string, FacilityMedicine>>({});
   const [dispenseQuantities, setDispenseQuantities] = useState<Record<number, number>>({});
   const [isDispensingMap, setIsDispensingMap] = useState<Record<number, boolean>>({});
+  const [clinicalDoc, setClinicalDoc] = useState<ClinicalDocument | null>(null);
+  const [isDocViewerVisible, setIsDocViewerVisible] = useState<boolean>(false);
 
   const loadPrescriptionData = useCallback(async () => {
     if (!prescriptionId) {
@@ -85,6 +89,16 @@ export const ChemistDispensingScreen: React.FC = () => {
       // 3. Load Pharmacy Fulfillment
       const ful = await dispensingRepository.getPrescriptionFulfillment(prescriptionId);
       setFulfillment(ful);
+
+      // 3b. Load Attached Clinical Document
+      const docs = await clinicalDocumentRepository.getByPrescriptionId(prescriptionId);
+      const activeDoc = docs.find((d) => !d.isDeleted && d.documentType === 'PRESCRIPTION') || docs[0] || null;
+      if (!activeDoc && rx.encounterId) {
+        const encDocs = await clinicalDocumentRepository.getByEncounterId(rx.encounterId);
+        setClinicalDoc(encDocs.find((d) => !d.isDeleted && d.documentType === 'PRESCRIPTION') || encDocs[0] || null);
+      } else {
+        setClinicalDoc(activeDoc);
+      }
 
       // 4. Load Facility Inventory for Prescribed Items
       const stockObj: Record<string, FacilityMedicine> = {};
@@ -123,6 +137,9 @@ export const ChemistDispensingScreen: React.FC = () => {
 
   useEffect(() => {
     loadPrescriptionData();
+    return () => {
+      voiceService.stop();
+    };
   }, [loadPrescriptionData]);
 
   // Execute atomic dispensation for an item
@@ -171,19 +188,6 @@ export const ChemistDispensingScreen: React.FC = () => {
         Alert.alert(localized.title, localized.message);
         return;
       }
-
-      // Voice guidance feedback
-      const speech = voiceService.formatDispensingSpeech(
-        {
-          medicineName: item.medicineName,
-          dosage: item.dosage,
-          quantityDispensed: qtyToDispense,
-          quantityRemaining: res.dispensingRecord?.quantityRemaining ?? 0,
-          instructions: item.instructions,
-        },
-        languageService.getLanguage()
-      );
-      voiceService.speak(speech);
 
       if (isOnline) {
         Alert.alert(
@@ -299,6 +303,35 @@ export const ChemistDispensingScreen: React.FC = () => {
                 Doctor Advice: "{prescription.notes}"
               </Text>
             )}
+          </View>
+        )}
+
+        {/* SECTION 2b: Original Doctor-Uploaded Prescription Document */}
+        {clinicalDoc ? (
+          <TouchableOpacity
+            style={styles.originalDocRow}
+            onPress={() => setIsDocViewerVisible(true)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="View original doctor prescription document"
+          >
+            <View style={styles.originalDocLeft}>
+              <View style={styles.originalDocIconBox}>
+                <AppIcon name="document" size="xs" color={colors.primaryDark} />
+              </View>
+              <View style={styles.originalDocTextCol}>
+                <Text style={styles.originalDocTitle}>Original Doctor Prescription</Text>
+                <Text style={styles.originalDocSubtitle}>Doctor-uploaded document · Tap to inspect</Text>
+              </View>
+            </View>
+            <View style={styles.viewBadge}>
+              <Text style={styles.viewBadgeText}>View &gt;</Text>
+            </View>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.noDocRow}>
+            <AppIcon name="info" size="xs" color={colors.textSecondary} />
+            <Text style={styles.noDocText}>Prescription details available · No original document was uploaded</Text>
           </View>
         )}
 
@@ -442,6 +475,19 @@ export const ChemistDispensingScreen: React.FC = () => {
           })}
         </View>
       </ScreenContainer>
+
+      {/* Full-Screen Clinical Document Viewer */}
+      {clinicalDoc && (
+        <ClinicalDocumentViewerModal
+          visible={isDocViewerVisible}
+          document={clinicalDoc}
+          patient={patient}
+          prescription={prescription}
+          facilityName={facilityId}
+          date={prescription?.createdAt}
+          onClose={() => setIsDocViewerVisible(false)}
+        />
+      )}
     </AppShell>
   );
 };
@@ -475,6 +521,70 @@ const styles = StyleSheet.create({
     borderRadius: layout.borderRadius.md,
     borderWidth: 1,
     borderColor: colors.borderLight,
+  },
+  originalDocRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: layout.borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  originalDocLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  originalDocIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  originalDocTextCol: {
+    flex: 1,
+  },
+  originalDocTitle: {
+    ...typography.bodyBold,
+    fontSize: 13,
+    color: colors.textPrimary,
+  },
+  originalDocSubtitle: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
+  viewBadge: {
+    backgroundColor: colors.primaryDark,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: layout.borderRadiusSm,
+  },
+  viewBadgeText: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.surface,
+  },
+  noDocRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.xs,
+  },
+  noDocText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
   },
   contextHeader: {
     flexDirection: 'row',

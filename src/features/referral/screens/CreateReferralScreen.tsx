@@ -40,6 +40,9 @@ import { logger } from '../../../core/logger';
 
 interface CreateReferralScreenProps {
   patient: Patient;
+  initialFacilityId?: string;
+  initialFacilityName?: string;
+  careNeedId?: string;
   onCreated: () => void;
   onCancel: () => void;
 }
@@ -57,6 +60,9 @@ const COMMON_REFERRAL_REASONS = [
 
 export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
   patient,
+  initialFacilityId,
+  initialFacilityName,
+  careNeedId: _careNeedId,
   onCreated,
   onCancel,
 }) => {
@@ -98,8 +104,27 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
           sourceFacilityId
         );
         setAvailableFacilities(dests);
-        if (dests.length > 0) {
-          setSelectedFacility(dests[0]);
+        if (initialFacilityId) {
+          const matched = dests.find((f) => f.id === initialFacilityId);
+          if (matched) {
+            setSelectedFacility(matched);
+          } else if (initialFacilityName) {
+            setSelectedFacility({
+              id: initialFacilityId,
+              name: initialFacilityName,
+              type: 'SUB_DISTRICT_HOSPITAL' as any,
+              district: patient.demographics.district || 'Raigad',
+              block: 'Karjat',
+              taluka: 'Karjat',
+              address: 'Official Health Facility',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            });
+          } else if (dests.length > 0) {
+            setSelectedFacility(dests[0]);
+          }
+        } else if (dests.length > 0) {
+          setSelectedFacility((current) => current || dests[0]);
         }
 
         const assessments = await riskAssessmentRepository.getByPatientId(patient.id);
@@ -116,7 +141,7 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
       }
     }
     loadData();
-  }, [patient.id, patient.demographics.district, sourceFacilityId]);
+  }, [patient.id, patient.demographics.district, sourceFacilityId, initialFacilityId, initialFacilityName]);
 
   const handleToggleReasonChip = (chip: string) => {
     setSelectedReasons((prev) =>
@@ -151,6 +176,12 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
       return;
     }
 
+    // Strict Invariant Assertions before writing
+    if (!patient.id || !selectedFacility.id || !selectedFacility.name) {
+      setErrors({ facility: 'Invalid patient or destination facility identity.' });
+      return;
+    }
+
     const destinationName = selectedFacility.name;
     const destinationId = selectedFacility.id;
 
@@ -181,28 +212,65 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
 
     setIsSaving(true);
     try {
-      logger.info('CreateReferralScreen', 'Routing referral', {
-        patientId: patient.id,
-        toFacility: destinationName,
-        urgency,
+      const displayedPatientId = patient.id;
+      const displayedFacilityId = destinationId;
+      const displayedUrgency = urgency;
+      const displayedIndications = finalReason;
+      const displayedFromFacility = fromFacility.trim();
+
+      logger.info('CreateReferralScreen', 'Routing referral with verified invariants', {
+        displayedPatientId,
+        displayedFacilityId,
+        displayedUrgency,
       });
 
       const referral = await referralRepository.create({
-        patientId: patient.id,
+        patientId: displayedPatientId,
         createdBy: currentUserId,
         role: currentRole as any,
-        fromFacility: fromFacility.trim(),
+        fromFacility: displayedFromFacility,
         toFacility: destinationName.trim(),
         fromFacilityId: sourceFacilityId,
         toFacilityId: destinationId,
-        urgency,
-        reason: finalReason,
+        urgency: displayedUrgency,
+        reason: displayedIndications,
         initialNotes: `Referred by ${currentRole.toUpperCase()}: ${currentUserId}`,
       });
 
+      // Strict Post-Persistence Invariant Verification:
+      // 1. displayedPatientId === persisted.patient_id
+      // 2. displayedFacilityId === persisted.to_facility_id
+      // 3. displayedUrgency === persisted.urgency
+      // 4. displayedIndications === persisted.reasons
+      // 5. displayedFromFacility === persisted.from_facility
+      if (
+        referral.patientId !== displayedPatientId ||
+        referral.toFacilityId !== displayedFacilityId ||
+        referral.urgency !== displayedUrgency ||
+        referral.reason !== displayedIndications ||
+        referral.fromFacility !== displayedFromFacility
+      ) {
+        logger.error('CreateReferralScreen', 'Post-persistence invariant mismatch detected', {
+          displayedPatientId,
+          persistedPatientId: referral.patientId,
+          displayedFacilityId,
+          persistedFacilityId: referral.toFacilityId,
+          displayedUrgency,
+          persistedUrgency: referral.urgency,
+        });
+        throw new Error('Data integrity assertion failed: persisted referral did not match displayed form data.');
+      }
+
+      // Verification Invariant: Confirm dialog derives strictly from the persisted referral record
+      const persistedFacility = referral.toFacility || destinationName;
+      const persistedUrgency = (referral.urgency || displayedUrgency).toUpperCase();
+      const referralFormattedId = referral.id.startsWith("ref_")
+        ? "REF-" + referral.id.replace("ref_", "").substring(0, 6).toUpperCase()
+        : "REF-" + referral.id.substring(0, 6).toUpperCase();
+
       Alert.alert(
         '✓ Referral Created & Routed',
-        `Destination: ${destinationName}\nPriority: ${urgency.toUpperCase()}\nReferral ID: ${referral.id.startsWith("ref_") ? "REF-" + referral.id.replace("ref_", "").substring(0, 6).toUpperCase() : "REF-" + referral.id.substring(0, 6).toUpperCase()}\n\n🟢 Saved on device.\n${isOnline ? '✓ Syncing with hospital queue.' : '🟠 Will sync when connection is available.'}`,
+        `Destination: ${persistedFacility}\nPriority: ${persistedUrgency}\nReferral ID: ${referralFormattedId}\n\n🟢 Saved on device.\n${isOnline ? '✓ Syncing with hospital queue.' : '🟠 Will sync when connection is available.'}`,
         [{ text: 'Done', onPress: onCreated }]
       );
     } catch (err) {

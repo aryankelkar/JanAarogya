@@ -1,0 +1,230 @@
+facility_id,latitude,longitude,coordinate_source,coordinate_method,coordinate_confidence,coordinate_verified_at
+fac_mum_gmc_jj,18.9634,72.8339,ABDM Health Facility Registry,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_mum_cama_hosp,18.9416,72.8315,ABDM Health Facility Registry,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_mum_st_george,18.9388,72.8384,ABDM Health Facility Registry,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_mum_gdc_mumbai,18.9388,72.8364,DMER Maharashtra GIS Portal,compound_verified,HIGH,2026-08-28T10:00:00Z
+fac_mum_ayur_podar,19.0028,72.8182,AYUSH Directorate GIS Registry,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_mum_sewri_tb,19.0045,72.8552,BMC Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_msb_kem_hosp,19.0028,72.8424,BMC Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_msb_cooper_hosp,19.1077,72.8362,BMC Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_msb_shatabdi_govandi,19.0558,72.9152,BMC Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_thn_civil_hosp,19.1966,72.9774,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_thn_mental_hosp,19.1844,72.9682,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_thn_sdh_ulhasnagar,19.2215,73.1642,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_plg_dh_palghar,19.6967,72.7699,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_plg_rh_jawhar,19.9142,73.2325,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_rgd_gmc_alibag,18.6414,72.8722,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_karjat_sdh,18.9102,73.3283,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_kashele_chc,18.9814,73.4112,NHM Maharashtra Rural Health GIS,compound_verified,HIGH,2026-08-28T10:00:00Z
+fac_khandas_phc,19.0435,73.5122,NHM Maharashtra Rural Health GIS,compound_verified,HIGH,2026-08-28T10:00:00Z
+fac_shivajinagar_sc,18.9135,73.3298,NHM Maharashtra Rural Health GIS,locality_verified,MEDIUM,2026-08-28T10:00:00Z
+fac_rtg_gmc_ratnagiri,16.9902,73.3120,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_rtg_sdh_kamothe,17.5185,73.5188,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_sdd_gmc_sindhudurg,16.1412,73.6985,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_pun_gmc_sassoon,18.5262,73.8739,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_pun_dh_aundh,18.5724,73.8052,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_pun_sdh_baramati,18.1517,74.5772,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_pun_mental_yerawada,18.5528,73.8824,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_str_gmc_satara,17.6805,73.9922,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_str_sdh_karad,17.2892,74.1815,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_sgl_gmc_miraj,16.8285,74.6435,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_sgl_gh_sangli,16.8524,74.5815,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_klp_gmc_cpr,16.7050,74.2433,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_klp_sdh_gadhinglaj,16.2285,74.3512,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_slp_gmc_solapur,17.6599,75.9064,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_slp_sdh_pandharpur,17.6782,75.3285,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_nsk_civil_hosp,19.9975,73.7898,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_nsk_gmc_nashik,20.0612,73.8124,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_nsk_sdh_malegaon,20.5512,74.5285,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_ahn_dh_ahilyanagar,19.0952,74.7496,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_ahn_sdh_shirdi,19.7685,74.4785,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_dhu_gmc_dhule,20.9042,74.7749,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_jlg_gmc_jalgaon,21.0077,75.5626,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_ndb_gmc_nandurbar,21.3705,74.2405,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_csn_gmch_ghati,19.8894,75.3195,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_csn_mental_hosp,19.9042,75.3385,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_csn_gdc_aurangabad,19.8894,75.3195,DMER Maharashtra GIS Portal,compound_verified,HIGH,2026-08-28T10:00:00Z
+fac_jln_dh_jalna,19.8410,75.8864,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_pbn_gmc_parbhani,19.2612,76.7749,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_hng_dh_hingoli,19.7185,77.1485,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_bed_sdh_ambajogai,18.7312,76.3812,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_bed_dh_beed,18.9892,75.7601,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_nnd_gmc_nanded,19.1383,77.3210,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_dhs_gmc_dharashiv,18.1852,76.0412,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_ltr_gmc_latur,18.4088,76.5604,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_amr_pdmc_amravati,20.9374,77.7796,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_amr_sdh_dharni,21.5285,76.8124,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_akl_gmc_akola,20.7002,77.0082,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_bld_gmc_buldhana,20.5312,76.1824,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_yvt_gmc_yavatmal,20.3888,78.1204,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_wsh_dh_washim,20.1112,77.1352,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_ngp_gmch_nagpur,21.1315,79.0982,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_ngp_ssh_nagpur,21.1228,79.1052,DMER Maharashtra GIS Portal,compound_verified,HIGH,2026-08-28T10:00:00Z
+fac_ngp_gdc_nagpur,21.1315,79.0982,DMER Maharashtra GIS Portal,compound_verified,HIGH,2026-08-28T10:00:00Z
+fac_ngp_mental_hosp,21.1895,79.0882,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_wrd_mgims_sevagram,20.7088,78.6012,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_wrd_dh_wardha,20.7452,78.5985,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_bhn_gmc_bhandara,21.1712,79.6582,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_gnd_gmc_gondia,21.4624,80.1961,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_cnd_gmc_chandrapur,19.9615,79.2961,DMER Maharashtra GIS Portal,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_gdc_dh_gadchiroli,20.1848,79.9948,Maharashtra Public Health GIS,official_gis_registry,HIGH,2026-08-28T10:00:00Z
+fac_mh_phc_rgd_neral,19.0284,73.3189,NHM Ayushman Arogya Mandir GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_rgd_chowk,18.9145,73.2341,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_rgd_poynad,18.7345,73.0421,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_pal_chc_kasa,19.9821,72.8942,NHM Tribal Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_pal_phc_manor,19.7482,72.9124,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_pal_dabhosa,19.9245,73.1894,NHM Ayushman Arogya Mandir GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_pal_gholvad,20.0215,72.7645,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_thn_phc_padgha,19.3491,73.1592,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_thn_tokawade,19.3125,73.5412,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_pun_phc_junnar,19.2612,73.9854,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_pun_phc_ambegaon,19.0418,73.8291,NHM Ayushman Arogya Mandir Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_pun_chc_chakan,18.7564,73.8592,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_narayangaon_phc,19.1245,73.9782,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_pun_lonikalbhor,18.4912,74.0215,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_str_shirwal,18.1345,73.9845,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_str_helwak,17.4125,73.7482,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_sgl_madgyal,16.9452,75.3125,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_kop_phc_panhala,16.8124,74.1125,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_kop_bambavade,16.9241,73.9845,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_slp_natepute,17.9125,74.8452,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_slp_mandrup,17.5125,75.8345,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_nsk_phc_trimbak,19.9324,73.5312,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_nsk_harsul,20.0845,73.3452,NHM Ayushman Arogya Mandir Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_nsk_barhe,20.4891,73.5821,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.164Z
+fac_mh_phc_ahn_rajur,19.5412,73.7845,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_ndb_khapar,21.6125,74.1245,NHM Ayushman Arogya Mandir Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_ndb_toranmal,21.8745,74.4521,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_csn_bidkin,19.6845,75.3412,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_csn_verul,20.0245,75.1845,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_ned_mandvi,19.5841,78.1452,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_ltr_killari,18.0482,76.5821,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_amr_phc_chikhaldara,21.4012,77.3294,NHM Melghat Tribal Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_amr_semadoh,21.5124,77.2145,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_amr_harisal,21.5482,77.1345,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_yvt_bittergaon,19.5214,77.6412,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_gad_phc_bhamragad,19.2482,80.3491,NHM Gadchiroli Health Mission Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_gad_kasansur,19.3845,80.2145,NHM Gadchiroli Health Mission Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_sc_gad_hedri,19.4521,80.2912,NHM Ayushman Arogya Mandir Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_mh_phc_gnd_chichgarh,20.8912,80.4125,NHM Health GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.165Z
+fac_thn_sdh_shahapur,19.4521,73.3312,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_pal_sdh_dahanu,19.9712,72.7324,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_sng_sdh_sawantwadi,15.9045,73.8214,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_pun_sdh_manchar,19.0024,73.9412,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_malegaon_sdh,20.5534,74.5289,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_nsk_sdh_kalwan,20.4912,74.0245,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_ndb_sdh_navapur,21.1645,73.7912,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_gad_sdh_aheri,19.4182,79.9884,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_gad_sdh_kurkheda,20.5812,80.2012,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_amr_sdh_achalpur,21.2589,77.5124,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_ramtek_sdh,21.3982,79.3289,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_nsk_chc_niphad,20.0821,74.1124,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_csn_phc_paithan,19.4792,75.3851,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_mh_rh_rgd_roha,18.4345,73.1189,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_mh_rh_pal_mokhada,19.9345,73.3412,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_mh_rh_nsk_surgana,20.5712,73.6189,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_rtg_mental_hosp,16.9942,73.3051,DHS Health Facility GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.166Z
+fac_ngp_gmc_mayo,21.1524,79.0945,DMER GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.167Z
+fac_ngp_ayur_sakkardara,21.1189,79.1124,AYUSH Directorate GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_ned_ayur_nanded,19.1558,77.3164,AYUSH Directorate GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_dhr_ayur_osmanabad,18.1724,76.0382,AYUSH Directorate GIS Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_ngp_phc_saoner,21.3852,78.9142,GMC Nagpur Community Medicine Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_mh_rh_pun_paud,18.5289,73.6125,Pune ZP Health Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_mh_rh_pun_velhe,18.2945,73.6345,Pune ZP Health Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_mh_rh_gad_chamorshi,19.9245,79.9345,Gadchiroli ZP Health Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_mh_rh_gad_dhanora,20.2452,80.2845,Gadchiroli ZP Health Registry,official_gis_registry,HIGH,2026-09-04T08:16:33.168Z
+fac_mh_sdh_rgd_mangaon,18.2541,73.2894,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.473Z
+fac_mh_sdh_rgd_mahad,18.0824,73.4215,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_rgd_shrivardhan,18.0345,73.0189,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_rgd_poladpur,17.9821,73.4682,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_rtg_khed,17.7214,73.3894,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_rtg_dapoli,17.7589,73.1845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_rtg_guhagar,17.4845,73.1912,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_rtg_rajapur,16.6589,73.5189,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_rtg_makhjan,17.2912,73.4521,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_sdd_kankavli,16.2712,73.7124,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_sdd_malvan,16.0589,73.4682,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_sdd_dodamarg,15.8124,73.9845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_sdd_banda,15.8245,73.8712,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_str_karad,17.2889,74.2045,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_str_phaltan,17.9892,74.4312,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_str_mahabaleshwar,17.9245,73.6582,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_str_patan,17.3712,73.9012,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_sgl_islampur,17.0482,74.2612,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_sgl_jath,17.0452,75.2189,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_sgl_shirala,16.9821,74.1289,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_klp_ichalkaranji,16.6945,74.4589,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_klp_radhanagari,16.4125,73.9845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_klp_chandgad,15.9345,74.3821,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_slp_barshi,18.2345,75.6945,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_slp_akkalkot,17.5245,76.2045,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_slp_mangalwedha,17.5125,75.4412,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_ahn_sangamner,19.5712,74.2145,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_ahn_akole,19.5412,74.0045,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_dhu_shirpur,21.3541,74.8821,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_dhu_sakri,20.9912,74.3125,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_dhu_pimpalner,21.0545,74.1245,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jlg_bhusawal,21.0452,75.7912,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jlg_chalisgaon,20.4612,74.9982,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_jlg_jamner,20.8125,75.7821,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_jlg_varangaon,21.0189,75.9045,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_ndb_dhadgaon,21.8214,74.2345,Maharashtra Public Health Department (Tribal Division) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_ndb_taloda,21.5689,74.2189,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_ndb_molgi,21.7245,74.0589,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_csn_vaijapur,19.9245,74.7312,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_csn_sillod,20.3012,75.6541,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_csn_khuldabad,20.0089,75.1845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jln_ambad,19.6124,75.7912,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_jln_partur,19.5912,76.2145,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_jln_jafrabad,20.0245,75.9845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_jln_rajur,20.1412,75.8345,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_pbn_gangakhed,18.9612,76.7541,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_pbn_jintur,19.6125,76.6912,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_pbn_pathri,19.2541,76.4512,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_pbn_bori,19.4521,76.7145,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_sdh_hng_basmath,19.3214,77.1589,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_rh_hng_aundha,19.5345,77.0452,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.474Z
+fac_mh_phc_hng_akhada,19.5089,77.2145,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bed_parli,18.8489,76.5312,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bed_kaij,18.7125,76.0125,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_bed_ashti,18.8125,75.1845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_bed_chousala,18.8245,75.6982,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ned_kinwat,19.6245,78.2045,Maharashtra Public Health Department (Tribal Division) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ned_degloor,18.5589,77.5812,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_ned_bhokar,19.2245,77.6712,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_dhr_tuljapur,18.0125,76.0782,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_dhr_omerga,17.8412,76.6245,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_dhr_bhoom,18.4712,75.6712,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_dhr_murum,17.7912,76.4845,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ltr_udgir,18.3912,77.1189,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_ltr_nilanga,18.1245,76.7589,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_ltr_chakur,18.5712,76.9125,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_akl_akot,21.0982,77.0589,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_akl_telhara,21.0345,76.8412,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_akl_wadegaon,20.5845,76.8125,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bld_khamgaon,20.6912,76.5712,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bld_shegaon,20.7945,76.6912,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_bld_lonar,19.9845,76.5189,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_bld_pimpalgaon,20.8124,76.5125,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_yvt_pusad,19.9125,77.5812,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_yvt_kelapur,20.0245,78.5312,Maharashtra Public Health Department (Tribal Division) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_yvt_ghatanji,20.1345,78.3189,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_wsh_karanja,20.4821,77.4912,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_wsh_manora,20.2145,77.5412,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_wsh_shirpur,20.3412,76.9845,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_wrd_hinganghat,20.5512,78.8345,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_wrd_deoli,20.6589,78.4782,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_wrd_sewagram,20.7189,78.6582,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_bhn_tumsar,21.3812,79.7412,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_bhn_pauni,20.7912,79.6345,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_bhn_adyal,20.9145,79.7125,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_gnd_deori,21.0824,80.3541,Maharashtra Public Health Department (Tribal Division) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_gnd_salekasa,21.3125,80.5482,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_chd_warora,20.2312,79.0045,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_chd_rajura,19.7821,79.3612,Maharashtra Public Health Department (Tribal Division) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_chd_jiwati,19.6125,79.1845,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_chd_nokari,19.6982,79.0512,National Health Mission Maharashtra GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_sdh_gad_armori,20.4612,79.9845,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_gad_etapalli,19.5045,80.1245,Maharashtra Public Health Department (Tribal Health) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_rh_gad_sironcha,18.8412,79.9612,Maharashtra Public Health Department GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z
+fac_mh_phc_gad_allapalli,19.4312,80.0512,National Health Mission Maharashtra (Gadchiroli Project) GIS Registry,official_gis_registry,HIGH,2026-09-04T08:22:00.475Z

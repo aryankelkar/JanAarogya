@@ -210,7 +210,7 @@ export const prescriptionRepository = {
   /**
    * Apply remote inbound prescription row from Supabase into local SQLite WAL.
    */
-  async applyRemoteUpdate(remoteRecord: any): Promise<Prescription | null> {
+  async applyRemoteUpdate(remoteRecord: any, options?: { suppressNotify?: boolean }): Promise<Prescription | null> {
     if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return null;
     const db = await getDatabase();
     const now = new Date().toISOString();
@@ -223,11 +223,27 @@ export const prescriptionRepository = {
         if (remotePat) {
           const d = typeof remotePat.demographics === 'string' ? JSON.parse(remotePat.demographics) : (remotePat.demographics || {});
           await db.runAsync(
-            `INSERT OR REPLACE INTO patients (
+            `INSERT INTO patients (
               id, patient_identifier, first_name, last_name, age, gender, village, contact_number, abha_id,
               demographics, household_id, registered_by_asha_id, primary_facility_id, assigned_asha_id,
               pin_hash, pin_salt, failed_auth_attempts, lockout_until, version, is_deleted, created_at, updated_at, synced_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, ?);`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              patient_identifier = COALESCE(excluded.patient_identifier, patients.patient_identifier),
+              first_name = excluded.first_name,
+              last_name = excluded.last_name,
+              age = excluded.age,
+              gender = excluded.gender,
+              village = excluded.village,
+              contact_number = COALESCE(excluded.contact_number, patients.contact_number),
+              abha_id = COALESCE(excluded.abha_id, patients.abha_id),
+              demographics = excluded.demographics,
+              household_id = COALESCE(excluded.household_id, patients.household_id),
+              primary_facility_id = COALESCE(excluded.primary_facility_id, patients.primary_facility_id),
+              assigned_asha_id = COALESCE(excluded.assigned_asha_id, patients.assigned_asha_id),
+              version = excluded.version,
+              updated_at = excluded.updated_at,
+              synced_at = excluded.synced_at;`,
             remotePat.id,
             remotePat.patient_identifier || d.patientIdentifier || null,
             d.firstName || remotePat.first_name || '',
@@ -275,9 +291,19 @@ export const prescriptionRepository = {
         const { data: remoteEnc } = await supabase.from('encounters').select('*').eq('id', encounterId).maybeSingle();
         if (remoteEnc) {
           await db.runAsync(
-            `INSERT OR REPLACE INTO encounters (
+            `INSERT INTO encounters (
               id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              facility_id = excluded.facility_id,
+              type = excluded.type,
+              status = excluded.status,
+              performed_by = excluded.performed_by,
+              actor_type = excluded.actor_type,
+              version = excluded.version,
+              is_deleted = excluded.is_deleted,
+              updated_at = excluded.updated_at,
+              synced_at = excluded.synced_at;`,
             remoteEnc.id,
             remoteEnc.patient_id,
             remoteEnc.facility_id || null,
@@ -300,9 +326,13 @@ export const prescriptionRepository = {
     // Fallback: create encounter locally for patient if not found
     if (!enc) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO encounters (
+        `INSERT INTO encounters (
           id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, NULL, 'consultation', 'completed', ?, 'doctor', 1, 0, ?, ?, ?);`,
+        ) VALUES (?, ?, NULL, 'consultation', 'completed', ?, 'doctor', 1, 0, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          status = excluded.status,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
         encounterId,
         remoteRecord.patient_id,
         remoteRecord.doctor_id || 'doctor_remote',
@@ -320,9 +350,16 @@ export const prescriptionRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO prescriptions (
+      `INSERT INTO prescriptions (
         id, encounter_id, patient_id, doctor_id, items, notes, created_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        encounter_id = excluded.encounter_id,
+        patient_id = excluded.patient_id,
+        doctor_id = excluded.doctor_id,
+        items = excluded.items,
+        notes = excluded.notes,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       encounterId,
       remoteRecord.patient_id,
@@ -333,7 +370,9 @@ export const prescriptionRepository = {
       now
     );
 
-    this.notifySubscribers();
+    if (!options?.suppressNotify) {
+      this.notifySubscribers();
+    }
 
     return this.getById(remoteRecord.id);
   },

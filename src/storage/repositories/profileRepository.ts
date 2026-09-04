@@ -316,11 +316,25 @@ export const profileRepository = {
     const now = new Date().toISOString();
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO profiles (
+      `INSERT INTO profiles (
         id, role, name, email, phone, staff_identifier, specialization,
         facility_id, assigned_catchment, assigned_block, administrative_scope,
         status, last_login_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        role = excluded.role,
+        name = excluded.name,
+        email = excluded.email,
+        phone = excluded.phone,
+        staff_identifier = excluded.staff_identifier,
+        specialization = excluded.specialization,
+        facility_id = excluded.facility_id,
+        assigned_catchment = excluded.assigned_catchment,
+        assigned_block = excluded.assigned_block,
+        administrative_scope = excluded.administrative_scope,
+        status = excluded.status,
+        last_login_at = excluded.last_login_at,
+        updated_at = excluded.updated_at;`,
       remoteRecord.id,
       remoteRecord.role,
       remoteRecord.name || 'Staff User',

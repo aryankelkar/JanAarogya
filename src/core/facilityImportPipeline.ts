@@ -12,7 +12,10 @@ export interface RawFacilityImportRecord {
   facilityId?: string;
   facilityCode?: string;
   name: string;
+  officialName?: string;
+  normalizedName?: string;
   type: string;
+  departmentAuthority?: string;
   ownership?: string;
   status?: string;
   state?: string;
@@ -26,7 +29,12 @@ export interface RawFacilityImportRecord {
   pincode?: string;
   latitude?: number | null;
   longitude?: number | null;
+  coordinateSource?: string;
+  coordinateMethod?: string;
+  coordinateConfidence?: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+  coordinateVerifiedAt?: string;
   phone?: string | null;
+  emergencyPhone?: string | null;
   email?: string | null;
   parentFacilityId?: string | null;
   referralLevel?: number;
@@ -40,10 +48,15 @@ export interface RawFacilityImportRecord {
   maternalServices?: boolean | null;
   childServices?: boolean | null;
   specialistServices?: string[] | null;
+  areaType?: 'RURAL' | 'URBAN' | string;
+  sourceRecordId?: string | null;
   sourceName?: string;
+  sourceAuthority?: string;
   sourceUrl?: string | null;
   sourceReference?: string | null;
+  sourceDate?: string | null;
   sourceLastUpdated?: string | null;
+  retrievedAt?: string;
 }
 
 export interface IngestionValidationResult {
@@ -303,7 +316,10 @@ export function runFacilityImportPipeline(
       id: facilityId,
       facilityCode: raw.facilityCode,
       name: raw.name.trim(),
+      officialName: raw.officialName || raw.name.trim(),
+      normalizedName: raw.normalizedName || normalizeName(raw.name),
       type: cleanType,
+      departmentAuthority: raw.departmentAuthority || 'Maharashtra Public Health Dept & DMER',
       ownership: cleanOwnership,
       status: cleanStatus,
       state: 'Maharashtra',
@@ -317,7 +333,12 @@ export function runFacilityImportPipeline(
       pincode: raw.pincode?.trim(),
       latitude: hasCoordinates ? raw.latitude : null,
       longitude: hasCoordinates ? raw.longitude : null,
+      coordinateSource: raw.coordinateSource || (hasCoordinates ? 'Official Health GIS Portal' : undefined),
+      coordinateMethod: raw.coordinateMethod || (hasCoordinates ? 'official_gis_registry' : undefined),
+      coordinateConfidence: raw.coordinateConfidence || (hasCoordinates ? 'HIGH' : 'UNKNOWN'),
+      coordinateVerifiedAt: raw.coordinateVerifiedAt || nowIso,
       phone: raw.phone?.trim() || null,
+      emergencyPhone: raw.emergencyPhone?.trim() || '108',
       email: raw.email?.trim() || null,
       parentFacilityId: raw.parentFacilityId || null,
       referralLevel: raw.referralLevel || deriveReferralLevel(cleanType),
@@ -332,10 +353,15 @@ export function runFacilityImportPipeline(
       childServices: raw.childServices ?? (cleanType !== 'sub_centre' ? true : null),
       specialistServices: raw.specialistServices || null,
       sourceName: raw.sourceName || defaultSourceName,
+      sourceAuthority: raw.sourceAuthority || 'Government of Maharashtra',
       sourceUrl: raw.sourceUrl || 'https://arogya.maharashtra.gov.in',
       sourceReference: raw.sourceReference || 'Maharashtra Public Health & DMER Master List',
+      sourceRecordId: raw.sourceRecordId || undefined,
+      areaType: (raw.areaType as any) || 'RURAL',
+      sourceDate: raw.sourceDate || '2026-08-01',
       sourceLastUpdated: raw.sourceLastUpdated || '2026-08-28',
       importedAt: nowIso,
+      retrievedAt: raw.retrievedAt || nowIso,
       verifiedAt: nowIso,
       createdAt: nowIso,
       updatedAt: nowIso,

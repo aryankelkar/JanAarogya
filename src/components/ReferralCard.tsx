@@ -134,31 +134,33 @@ export const ReferralCard: React.FC<ReferralCardProps> = ({
         </View>
       ) : null}
 
-      {/* Technical Audit Trail Toggle */}
-      <TouchableOpacity
-        style={styles.historyToggle}
-        onPress={() => setShowTechnicalAudit((prev) => !prev)}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityLabel={t('referrals.toggleAuditTrail', { defaultValue: 'Toggle audit trail' })}
-      >
-        <AppIcon
-          name={showTechnicalAudit ? 'chevron-up' : 'chevron-down'}
-          size="xs"
-          color={colors.primary}
-          style={styles.toggleIcon}
-        />
-        <Text style={styles.historyToggleText}>
-          {showTechnicalAudit
-            ? t('referrals.toggleAuditTrail', { defaultValue: 'Hide Audit Trail' })
-            : (referral.statusHistory?.length || 0) === 1
-            ? t('referrals.auditTrailSingle', { defaultValue: 'View Audit Trail (1 event)' })
-            : t('referrals.viewAuditTrail', { count: referral.statusHistory?.length || 0, defaultValue: `View Audit Trail (${referral.statusHistory?.length || 0} events)` })}
-        </Text>
-      </TouchableOpacity>
+      {/* Technical Audit Trail Toggle (Clinicians and ASHAs only) */}
+      {userRole !== 'patient' && (
+        <TouchableOpacity
+          style={styles.historyToggle}
+          onPress={() => setShowTechnicalAudit((prev) => !prev)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('referrals.toggleAuditTrail', { defaultValue: 'Toggle audit trail' })}
+        >
+          <AppIcon
+            name={showTechnicalAudit ? 'chevron-up' : 'chevron-down'}
+            size="xs"
+            color={colors.primary}
+            style={styles.toggleIcon}
+          />
+          <Text style={styles.historyToggleText}>
+            {showTechnicalAudit
+              ? t('referrals.toggleAuditTrail', { defaultValue: 'Hide Audit Trail' })
+              : (referral.statusHistory?.length || 0) === 1
+              ? t('referrals.auditTrailSingle', { defaultValue: 'View Audit Trail (1 event)' })
+              : t('referrals.viewAuditTrail', { count: referral.statusHistory?.length || 0, defaultValue: `View Audit Trail (${referral.statusHistory?.length || 0} events)` })}
+          </Text>
+        </TouchableOpacity>
+      )}
 
-      {/* Expandable Technical History Feed */}
-      {showTechnicalAudit && (
+      {/* Expandable Technical History Feed (Clinicians and ASHAs only) */}
+      {userRole !== 'patient' && showTechnicalAudit && (
         <View style={styles.historyFeed}>
           {(referral.statusHistory || []).map((entry, idx) => {
             const timeStr = new Date(entry.timestamp).toLocaleString(undefined, {

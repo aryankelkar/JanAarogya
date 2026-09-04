@@ -57,6 +57,17 @@ function mapRowToCapacity(row: FacilityCapacityRow): FacilityCapacity {
 
 export const facilityCapacityRepository = {
   /**
+   * Get all operational capacity records across all facilities.
+   */
+  async getAllCapacities(): Promise<FacilityCapacity[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<FacilityCapacityRow>(
+      `SELECT * FROM facility_capacity ORDER BY facility_id, capacity_type;`
+    );
+    return rows.map(mapRowToCapacity);
+  },
+
+  /**
    * Get all capacity records for a facility.
    */
   async getFacilityCapacity(facilityId: string): Promise<FacilityCapacity[]> {
@@ -128,11 +139,24 @@ export const facilityCapacityRepository = {
 
       // Upsert current capacity state
       await db.runAsync(
-        `INSERT OR REPLACE INTO facility_capacity (
+        `INSERT INTO facility_capacity (
           id, facility_id, capacity_type, total, occupied, reserved, blocked,
           reported_available, status, receiving_status, reported_at, reported_by,
           source, version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          total = excluded.total,
+          occupied = excluded.occupied,
+          reserved = excluded.reserved,
+          blocked = excluded.blocked,
+          reported_available = excluded.reported_available,
+          status = excluded.status,
+          receiving_status = excluded.receiving_status,
+          reported_at = excluded.reported_at,
+          reported_by = excluded.reported_by,
+          source = excluded.source,
+          version = excluded.version,
+          updated_at = excluded.updated_at;`,
         id,
         params.facilityId,
         params.capacityType,
@@ -277,11 +301,24 @@ export const facilityCapacityRepository = {
     const now = new Date().toISOString();
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO facility_capacity (
+      `INSERT INTO facility_capacity (
         id, facility_id, capacity_type, total, occupied, reserved, blocked,
         reported_available, status, receiving_status, reported_at, reported_by,
         source, version, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        total = excluded.total,
+        occupied = excluded.occupied,
+        reserved = excluded.reserved,
+        blocked = excluded.blocked,
+        reported_available = excluded.reported_available,
+        status = excluded.status,
+        receiving_status = excluded.receiving_status,
+        reported_at = excluded.reported_at,
+        reported_by = excluded.reported_by,
+        source = excluded.source,
+        version = excluded.version,
+        updated_at = excluded.updated_at;`,
       remoteRow.id,
       remoteRow.facility_id,
       remoteRow.capacity_type,

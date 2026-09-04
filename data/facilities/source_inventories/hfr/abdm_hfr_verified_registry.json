@@ -1,0 +1,264 @@
+[
+  {
+    "source_record_id": "HFR-IN-MH-100234",
+    "official_name": "King Edward Memorial (KEM) Hospital & Seth GS Medical College",
+    "canonical_id": "fac_msb_kem_hosp",
+    "facility_type": "medical_college_hospital",
+    "district": "Mumbai Suburban",
+    "taluka": "Kurla",
+    "village_city": "Mumbai",
+    "address": "Acharya Donde Marg, Parel, Mumbai - 400012",
+    "pincode": "400012",
+    "phone": "022-24107000",
+    "emergency_phone": "108",
+    "email": "kem.hospital@mcgm.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "local_body",
+    "department_authority": "Brihanmumbai Municipal Corporation Public Health",
+    "latitude": 19.0028,
+    "longitude": 72.8424,
+    "coordinate_source": "BMC Public Health GIS",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 1800,
+    "source_authority": "National Health Authority - ABDM HFR",
+    "source_url": "https://facility.abdm.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "CARDIOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "NEPHROLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "VENTILATOR",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "HFR-IN-MH-100235",
+    "official_name": "HBT Medical College & Dr. R.N. Cooper Municipal General Hospital",
+    "canonical_id": "fac_msb_cooper_hosp",
+    "facility_type": "medical_college_hospital",
+    "district": "Mumbai Suburban",
+    "taluka": "Andheri",
+    "village_city": "Mumbai",
+    "address": "U 15 North South Road No 1, Juhu Scheme, Vile Parle West, Mumbai - 400056",
+    "pincode": "400056",
+    "phone": "022-26207254",
+    "emergency_phone": "108",
+    "email": "cooper.hospital@mcgm.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "local_body",
+    "department_authority": "Brihanmumbai Municipal Corporation Public Health",
+    "latitude": 19.1077,
+    "longitude": 72.8362,
+    "coordinate_source": "BMC Public Health GIS",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 630,
+    "source_authority": "National Health Authority - ABDM HFR",
+    "source_url": "https://facility.abdm.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "HFR-IN-MH-100236",
+    "official_name": "Pandit Madan Mohan Malviya Shatabdi Hospital Govandi",
+    "canonical_id": "fac_msb_shatabdi_govandi",
+    "facility_type": "general_hospital",
+    "district": "Mumbai Suburban",
+    "taluka": "Kurla",
+    "village_city": "Govandi",
+    "address": "Govandi Station Road, Govandi East, Mumbai - 400088",
+    "pincode": "400088",
+    "phone": "022-25564070",
+    "emergency_phone": "108",
+    "email": "shatabdi.govandi@mcgm.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "local_body",
+    "department_authority": "Brihanmumbai Municipal Corporation Public Health",
+    "latitude": 19.0558,
+    "longitude": 72.9152,
+    "coordinate_source": "BMC Public Health GIS",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 310,
+    "source_authority": "National Health Authority - ABDM HFR",
+    "source_url": "https://facility.abdm.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "HFR-IN-MH-100237",
+    "official_name": "Group of Tuberculosis Hospitals (GTB Sewri)",
+    "canonical_id": "fac_mum_sewri_tb",
+    "facility_type": "tb_hospital",
+    "district": "Mumbai City",
+    "taluka": "Mumbai City",
+    "village_city": "Mumbai",
+    "address": "Jerbai Wadia Road, Sewri, Mumbai - 400015",
+    "pincode": "400015",
+    "phone": "022-24146904",
+    "emergency_phone": "108",
+    "email": "gtb.sewri@mcgm.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "local_body",
+    "department_authority": "Brihanmumbai Municipal Corporation Public Health",
+    "latitude": 19.0045,
+    "longitude": 72.8552,
+    "coordinate_source": "BMC Public Health GIS",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 1000,
+    "source_authority": "National Health Authority - ABDM HFR",
+    "source_url": "https://facility.abdm.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PULMONOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  }
+]

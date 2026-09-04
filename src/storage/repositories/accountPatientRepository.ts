@@ -54,8 +54,13 @@ export const accountPatientRepository = {
 
     await withTransaction(async (db) => {
       await db.runAsync(
-        `INSERT OR REPLACE INTO account_patients (id, account_id, patient_id, relationship, is_primary, created_at)
-         VALUES (?, ?, ?, ?, ?, ?);`,
+        `INSERT INTO account_patients (id, account_id, patient_id, relationship, is_primary, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           account_id = excluded.account_id,
+           patient_id = excluded.patient_id,
+           relationship = excluded.relationship,
+           is_primary = excluded.is_primary;`,
         id,
         data.accountId,
         data.patientId,

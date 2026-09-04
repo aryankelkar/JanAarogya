@@ -243,7 +243,7 @@ export const followupRepository = {
   /**
    * Apply remote inbound followup row from Supabase into local SQLite WAL.
    */
-  async applyRemoteUpdate(remoteRecord: any): Promise<void> {
+  async applyRemoteUpdate(remoteRecord: any, options?: { suppressNotify?: boolean }): Promise<void> {
     if (!remoteRecord || !remoteRecord.id || !remoteRecord.patient_id) return;
     const db = await getDatabase();
     const now = new Date().toISOString();
@@ -283,9 +283,17 @@ export const followupRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO followups (
+      `INSERT INTO followups (
         id, patient_id, referral_id, due_date, status, instructions, created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        referral_id = excluded.referral_id,
+        due_date = excluded.due_date,
+        status = excluded.status,
+        instructions = excluded.instructions,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       referralId,
@@ -296,7 +304,10 @@ export const followupRepository = {
       remoteRecord.updated_at || now,
       now
     );
-    this.notifySubscribers();
+
+    if (!options?.suppressNotify) {
+      this.notifySubscribers();
+    }
   },
 };
 

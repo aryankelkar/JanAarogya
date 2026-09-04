@@ -229,7 +229,12 @@ export function useProfileData(): ProfileData {
 
   const staffIdentifier =
     staffProfile?.staffIdentifier ||
-    (currentRole === 'doctor' ? 'JA-DOC-120338' : currentRole === 'asha' ? 'JA-ASHA-019284' : 'JA-ADM-001');
+    session.staffIdentifier ||
+    undefined;
+
+  if (!staffIdentifier && currentRole !== 'patient') {
+    logger.warn('useProfileData', `Staff identifier unavailable for user ${userId} (role: ${currentRole}). Data integrity notice logged.`);
+  }
 
   return {
     userId,

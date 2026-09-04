@@ -34,6 +34,9 @@ interface PatientRow {
   pin_salt: string | null;
   failed_auth_attempts: number;
   lockout_until: string | null;
+  credential_version?: number;
+  pin_updated_at?: string | null;
+  pin_updated_by?: string | null;
   version: number;
   is_deleted: number;
   created_at: string;
@@ -118,6 +121,9 @@ export function mapRowToPatient(row: PatientRow): Patient {
     pinSalt,
     failedAuthAttempts,
     lockoutUntil,
+    credentialVersion: (row as any).credential_version || dAny.credentialVersion || 1,
+    pinUpdatedAt: (row as any).pin_updated_at || dAny.pinUpdatedAt || undefined,
+    pinUpdatedBy: (row as any).pin_updated_by || dAny.pinUpdatedBy || undefined,
     version: row.version || 1,
     isDeleted: row.is_deleted === 1,
     createdAt: row.created_at,
@@ -165,6 +171,9 @@ export function mapRemoteRowToPatient(remote: any): Patient {
     pinSalt,
     failedAuthAttempts,
     lockoutUntil,
+    credentialVersion: remote.credential_version || dAny.credentialVersion || 1,
+    pinUpdatedAt: remote.pin_updated_at || dAny.pinUpdatedAt || undefined,
+    pinUpdatedBy: remote.pin_updated_by || dAny.pinUpdatedBy || undefined,
     version: remote.version || 1,
     isDeleted: remote.is_deleted === 1,
     createdAt: remote.created_at || new Date().toISOString(),
@@ -491,12 +500,31 @@ export const patientRepository = {
     const demoJson = JSON.stringify(d);
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO patients (
+      `INSERT INTO patients (
         id, patient_identifier, first_name, last_name, age, gender, village, contact_number, abha_id,
         demographics, household_id, registered_by_asha_id, primary_facility_id, assigned_asha_id,
         pin_hash, pin_salt, failed_auth_attempts, lockout_until,
         version, is_deleted, created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_identifier = COALESCE(excluded.patient_identifier, patients.patient_identifier),
+        first_name = excluded.first_name,
+        last_name = excluded.last_name,
+        age = excluded.age,
+        gender = excluded.gender,
+        village = excluded.village,
+        contact_number = COALESCE(excluded.contact_number, patients.contact_number),
+        abha_id = COALESCE(excluded.abha_id, patients.abha_id),
+        demographics = excluded.demographics,
+        household_id = COALESCE(excluded.household_id, patients.household_id),
+        registered_by_asha_id = COALESCE(excluded.registered_by_asha_id, patients.registered_by_asha_id),
+        primary_facility_id = COALESCE(excluded.primary_facility_id, patients.primary_facility_id),
+        assigned_asha_id = COALESCE(excluded.assigned_asha_id, patients.assigned_asha_id),
+        pin_hash = COALESCE(excluded.pin_hash, patients.pin_hash),
+        pin_salt = COALESCE(excluded.pin_salt, patients.pin_salt),
+        version = excluded.version,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
       patient.id,
       patient.patientIdentifier ?? (d as any).patientIdentifier ?? null,
       d.firstName,
@@ -642,6 +670,58 @@ export const patientRepository = {
           },
         },
         db
+      );
+    });
+
+    const updated = await this.getById(patientId);
+    if (updated) {
+      emitPatientEvent({ type: 'updated', patient: updated });
+    }
+  },
+
+  /**
+   * Apply an authoritative server-confirmed credential reset to the local SQLite patient cache.
+   * STRICT INVARIANT: ZERO sync_queue mutations are enqueued. The server has already confirmed the change.
+   */
+  async applyAuthoritativeCredentialReset(
+    patientId: string,
+    pinHash: string,
+    pinSalt: string,
+    credentialVersion: number,
+    pinUpdatedAt: string,
+    pinUpdatedBy: string
+  ): Promise<void> {
+    const existing = await this.getById(patientId);
+    const existingDemo = existing?.demographics || ({} as any);
+    const updatedDemo = {
+      ...existingDemo,
+      patientIdentifier: existing?.patientIdentifier,
+      pinHash,
+      pinSalt,
+      credentialVersion,
+      pinUpdatedAt,
+      pinUpdatedBy,
+      failedAuthAttempts: 0,
+      lockoutUntil: null,
+    };
+    const updatedDemoJson = JSON.stringify(updatedDemo);
+    const now = new Date().toISOString();
+
+    await withTransaction(async (db) => {
+      await db.runAsync(
+        `UPDATE patients
+         SET pin_hash = ?, pin_salt = ?, credential_version = ?, pin_updated_at = ?, pin_updated_by = ?,
+             demographics = ?, failed_auth_attempts = 0, lockout_until = NULL, updated_at = ?
+         WHERE id = ? OR demographics LIKE ?;`,
+        pinHash,
+        pinSalt,
+        credentialVersion,
+        pinUpdatedAt,
+        pinUpdatedBy,
+        updatedDemoJson,
+        now,
+        patientId,
+        `%"patientIdentifier":"${patientId}"%`
       );
     });
 
@@ -885,12 +965,31 @@ export const patientRepository = {
       );
     } else {
       await db.runAsync(
-        `INSERT OR REPLACE INTO patients (
+        `INSERT INTO patients (
           id, patient_identifier, first_name, last_name, age, gender, village, contact_number, abha_id,
           demographics, household_id, registered_by_asha_id, primary_facility_id, assigned_asha_id,
           pin_hash, pin_salt, failed_auth_attempts, lockout_until,
           version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, ?);`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          patient_identifier = COALESCE(excluded.patient_identifier, patients.patient_identifier),
+          first_name = excluded.first_name,
+          last_name = excluded.last_name,
+          age = excluded.age,
+          gender = excluded.gender,
+          village = excluded.village,
+          contact_number = COALESCE(excluded.contact_number, patients.contact_number),
+          abha_id = COALESCE(excluded.abha_id, patients.abha_id),
+          demographics = excluded.demographics,
+          household_id = COALESCE(excluded.household_id, patients.household_id),
+          registered_by_asha_id = COALESCE(excluded.registered_by_asha_id, patients.registered_by_asha_id),
+          primary_facility_id = COALESCE(excluded.primary_facility_id, patients.primary_facility_id),
+          assigned_asha_id = COALESCE(excluded.assigned_asha_id, patients.assigned_asha_id),
+          pin_hash = COALESCE(excluded.pin_hash, patients.pin_hash),
+          pin_salt = COALESCE(excluded.pin_salt, patients.pin_salt),
+          version = excluded.version,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
         remoteRecord.id,
         patientIdentifier,
         demographics.firstName,
@@ -1026,18 +1125,31 @@ export const patientRepository = {
    */
   async hardDelete(id: string): Promise<void> {
     await withTransaction(async (db) => {
+      const safeDelete = async (tableName: string, col: string = 'patient_id') => {
+        try {
+          await db.runAsync(`DELETE FROM ${tableName} WHERE ${col} = ?;`, id);
+        } catch (e: any) {
+          if (!String(e).toLowerCase().includes('no such table')) {
+            throw e;
+          }
+        }
+      };
+
+      await safeDelete('encounters');
+      await safeDelete('vitals');
+      await safeDelete('symptoms');
+      await safeDelete('risk_assessments');
+      await safeDelete('referrals');
+      await safeDelete('prescriptions');
+      await safeDelete('followups');
+      await safeDelete('care_gaps');
+      await safeDelete('care_needs');
+      await safeDelete('clinical_documents');
+      await safeDelete('consultation_messages');
+      await safeDelete('teleconsultation_sessions');
+      await safeDelete('account_patients');
+      await safeDelete('sync_queue', 'entity_id');
       await db.runAsync('DELETE FROM patients WHERE id = ?;', id);
-      await db.runAsync('DELETE FROM encounters WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM vitals WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM symptoms WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM risk_assessments WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM referrals WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM prescriptions WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM followups WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM care_gaps WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM consultation_messages WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM account_patients WHERE patient_id = ?;', id);
-      await db.runAsync('DELETE FROM sync_queue WHERE entity_id = ?;', id);
     });
 
     emitPatientEvent({ type: 'deleted', patientId: id });

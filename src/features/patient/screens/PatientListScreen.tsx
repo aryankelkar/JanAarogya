@@ -23,7 +23,8 @@ import { PatientCard } from '../../../components/PatientCard';
 import { SearchBar } from '../../../components/SearchBar';
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
-import { patientRepository, careGapRepository } from '../../../storage';
+import { patientRepository, careGapRepository, visitDraftRepository, VisitDraftRecord } from '../../../storage';
+import { useSessionStore } from '../../../core/sessionStore';
 import { Patient, CareGap } from '../../../types/domain';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
@@ -45,22 +46,26 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
   const [activeCohortFilter, setActiveCohortFilter] = useState<'all' | 'needs_attention' | 'recent'>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const currentUserId = useSessionStore((state) => state.userId) || 'asha_local_user';
+  const [latestDraft, setLatestDraft] = useState<VisitDraftRecord | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [list, gaps] = await Promise.all([
+      const [list, gaps, draft] = await Promise.all([
         patientRepository.getAll(),
         careGapRepository.getActiveGaps().catch(() => []),
+        visitDraftRepository.getLatestDraftForAsha(currentUserId).catch(() => null),
       ]);
       setPatients(list);
       setCareGaps(gaps);
+      setLatestDraft(draft);
     } catch (err) {
       logger.error('PatientListScreen', 'Failed to load patients', { error: String(err) });
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     loadData();
@@ -145,6 +150,59 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
     });
   }, [patients, searchQuery, selectedVillage, activeCohortFilter, patientGapMap]);
 
+  // Derive Top-Priority Work Items for ASHA Home Banner (bounded, no N+1)
+  const todayPriorities = useMemo(() => {
+    const list: {
+      patient: Patient;
+      reason: string;
+      tag: string;
+      variant: 'error' | 'warning' | 'info';
+    }[] = [];
+
+    for (const p of patients) {
+      const gap = careGaps.find((g) => g.patientId === p.id && !g.resolvedAt);
+      if (gap) {
+        if (gap.type === 'overdue_triage') {
+          list.push({
+            patient: p,
+            reason: 'High risk screening — requires immediate follow-up',
+            tag: 'HIGH RISK',
+            variant: 'error',
+          });
+        } else if (gap.type === 'missed_followup') {
+          list.push({
+            patient: p,
+            reason: 'Clinical follow-up is overdue',
+            tag: 'OVERDUE VISIT',
+            variant: 'error',
+          });
+        } else if (gap.type === 'stalled_referral') {
+          list.push({
+            patient: p,
+            reason: 'Referral awaiting hospital verification',
+            tag: 'REFERRAL ACTION',
+            variant: 'warning',
+          });
+        }
+      }
+      if (list.length >= 3) break;
+    }
+    return list;
+  }, [patients, careGaps]);
+
+  const activeReferralsCount = useMemo(() => {
+    return careGaps.filter((g) => g.type === 'stalled_referral' && !g.resolvedAt).length;
+  }, [careGaps]);
+
+  const visitsDueCount = useMemo(() => {
+    return careGaps.filter((g) => (g.type === 'missed_followup' || g.type === 'overdue_triage') && !g.resolvedAt).length;
+  }, [careGaps]);
+
+  const draftPatient = useMemo(() => {
+    if (!latestDraft) return null;
+    return patients.find((p) => p.id === latestDraft.patientId) || null;
+  }, [latestDraft, patients]);
+
   return (
     <AppShell>
       <AppHeader
@@ -161,6 +219,90 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
 
       <View style={styles.searchSection}>
         <View style={styles.constrainedWidth}>
+          {/* RESUME LAST TASK BANNER */}
+          {draftPatient && (
+            <View style={styles.resumeTaskCard}>
+              <View style={styles.resumeTaskHeaderRow}>
+                <AppIcon name="vitals" size="xs" color={colors.primaryDark} />
+                <Text style={styles.resumeTaskTag}>RESUME LAST TASK</Text>
+              </View>
+              <Text style={styles.resumeTaskDesc}>
+                You were recording a visit for{' '}
+                <Text style={{ fontWeight: '700', color: colors.textPrimary }}>
+                  {draftPatient.demographics.firstName} {draftPatient.demographics.lastName}
+                </Text>
+                {' · '}{draftPatient.demographics.village}
+              </Text>
+              <TouchableOpacity
+                style={styles.resumeTaskButton}
+                onPress={() => onSelectPatient(draftPatient)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.resumeTaskButtonText}>Resume visit</Text>
+                <AppIcon name="chevron-forward" size="xs" color={colors.primaryDark} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* 1. TODAY'S WORK OPERATIONAL SUMMARY */}
+          <View style={styles.todayWorkCard}>
+            <View style={styles.todayWorkHeaderRow}>
+              <Text style={styles.todayWorkTitle}>TODAY'S WORK</Text>
+              <View style={styles.onlineBadge}>
+                <View style={styles.onlineDot} />
+                <Text style={styles.onlineBadgeText}>Offline ready</Text>
+              </View>
+            </View>
+
+            <View style={styles.metricsGrid}>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricNumber}>{patientGapMap.size}</Text>
+                <Text style={styles.metricLabel}>Needs attention</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricNumber}>{visitsDueCount}</Text>
+                <Text style={styles.metricLabel}>Visits due</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricNumber}>{careGaps.filter((g) => g.type === 'missed_followup' && !g.resolvedAt).length}</Text>
+                <Text style={styles.metricLabel}>Follow-ups</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Text style={styles.metricNumber}>{activeReferralsCount}</Text>
+                <Text style={styles.metricLabel}>Active referrals</Text>
+              </View>
+            </View>
+
+            {/* NEEDS YOUR ATTENTION HIGH-PRIORITY ITEMS (1-3 items only) */}
+            {todayPriorities.length > 0 ? (
+              <View style={styles.prioritiesContainer}>
+                <Text style={styles.prioritiesSectionLabel}>NEEDS ATTENTION</Text>
+                {todayPriorities.map((item) => (
+                  <TouchableOpacity
+                    key={item.patient.id}
+                    style={styles.priorityRow}
+                    onPress={() => onSelectPatient(item.patient)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.priorityBadge}>
+                      <Text style={[styles.priorityBadgeText, item.variant === 'error' && { color: colors.danger }]}>
+                        {item.tag}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, marginHorizontal: spacing.xs }}>
+                      <Text style={styles.priorityPatientName} numberOfLines={1}>
+                        {item.patient.demographics.firstName} {item.patient.demographics.lastName}
+                        <Text style={styles.priorityVillageText}> · {item.patient.demographics.village}</Text>
+                      </Text>
+                      <Text style={styles.priorityReasonText} numberOfLines={1}>{item.reason}</Text>
+                    </View>
+                    <AppIcon name="chevron-forward" size="xs" color={colors.textMuted} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
+          </View>
+
           {/* Search Bar */}
           <SearchBar
             placeholder={t('patients.searchPlaceholder', { defaultValue: 'Search by name, patient ID, village or phone' })}
@@ -309,6 +451,157 @@ const styles = StyleSheet.create({
   constrainedWidth: {
     width: '100%',
     maxWidth: 1200,
+  },
+  resumeTaskCard: {
+    width: '100%',
+    backgroundColor: colors.primarySubtle,
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.md,
+    borderWidth: 1.5,
+    borderColor: colors.primaryLight,
+    marginBottom: spacing.sm,
+    ...layout.cardShadow,
+  },
+  resumeTaskHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  resumeTaskTag: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.primaryDark,
+    letterSpacing: 0.5,
+  },
+  resumeTaskDesc: {
+    ...typography.body,
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  resumeTaskButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  resumeTaskButtonText: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.primaryDark,
+  },
+  todayWorkCard: {
+    width: '100%',
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.md,
+    borderWidth: 1.5,
+    borderColor: colors.borderSubtle,
+    marginBottom: spacing.sm,
+    ...layout.cardShadow,
+  },
+  todayWorkHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  todayWorkTitle: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+  },
+  onlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.successBg,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusSm,
+  },
+  onlineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.success,
+  },
+  onlineBadgeText: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.successText,
+  },
+  metricsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: spacing.xs,
+    paddingVertical: spacing.xs,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  metricItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  metricNumber: {
+    ...typography.cardHeading,
+    fontSize: 16,
+    color: colors.primaryDark,
+  },
+  metricLabel: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  prioritiesContainer: {
+    marginTop: spacing.xs,
+  },
+  prioritiesSectionLabel: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.danger,
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  priorityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+  },
+  priorityBadge: {
+    backgroundColor: colors.surfaceSubtle,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  priorityBadgeText: {
+    ...typography.captionBold,
+    fontSize: 9,
+    color: colors.textSecondary,
+  },
+  priorityPatientName: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  priorityVillageText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  priorityReasonText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
   },
   searchContainer: {
     marginBottom: spacing.xs,

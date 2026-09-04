@@ -522,12 +522,32 @@ export const appointmentRepository = {
     }
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO appointments (
+      `INSERT INTO appointments (
         id, patient_id, facility_id, doctor_id, encounter_id, referral_id,
         department, appointment_type, status, scheduled_at, checked_in_at,
         called_at, consultation_started_at, completed_at, notes,
         queue_number, estimated_wait_minutes, version, created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        facility_id = excluded.facility_id,
+        doctor_id = excluded.doctor_id,
+        encounter_id = excluded.encounter_id,
+        referral_id = excluded.referral_id,
+        department = excluded.department,
+        appointment_type = excluded.appointment_type,
+        status = excluded.status,
+        scheduled_at = excluded.scheduled_at,
+        checked_in_at = excluded.checked_in_at,
+        called_at = excluded.called_at,
+        consultation_started_at = excluded.consultation_started_at,
+        completed_at = excluded.completed_at,
+        notes = excluded.notes,
+        queue_number = excluded.queue_number,
+        estimated_wait_minutes = excluded.estimated_wait_minutes,
+        version = excluded.version,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
       remoteRecord.id,
       remoteRecord.patient_id,
       facId,

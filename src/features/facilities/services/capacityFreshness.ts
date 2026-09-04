@@ -63,6 +63,28 @@ export function formatFreshnessLabel(reportedAt?: string | null): string {
 }
 
 /**
+ * Format concise recency string without "Updated" prefix (e.g. "just now", "22h ago").
+ * Eliminates "Updated Updated" concatenation bugs in consumer UI cards.
+ */
+export function formatRecencyLabel(reportedAt?: string | null): string {
+  if (!reportedAt) return 'unavailable';
+  const reportTime = new Date(reportedAt).getTime();
+  if (isNaN(reportTime)) return 'unavailable';
+
+  const elapsedMinutes = Math.floor((Date.now() - reportTime) / (60 * 1000));
+  if (elapsedMinutes < 1) return 'just now';
+  if (elapsedMinutes < 60) return `${elapsedMinutes} min ago`;
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) {
+    return `${elapsedHours}h ago`;
+  }
+
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  return elapsedDays === 1 ? 'yesterday' : `${elapsedDays} days ago`;
+}
+
+/**
  * Format reported bed availability truthfully.
  * Unknown is NEVER zero; unknown is NEVER available.
  */

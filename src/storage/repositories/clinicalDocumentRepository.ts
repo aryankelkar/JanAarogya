@@ -19,6 +19,26 @@ import { syncQueueRepository } from './syncQueueRepository';
 import { auditEventRepository } from './auditEventRepository';
 import { ClinicalDocument, ClinicalDocumentType } from '../../types/domain';
 import { logger } from '../../core/logger';
+import { supabase } from '../../services/supabaseClient';
+import { Platform } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+
+export type DocumentAvailabilityStatus =
+  | 'AVAILABLE'
+  | 'AVAILABLE_OFFLINE'
+  | 'UNAVAILABLE_OFFLINE'
+  | 'LOCAL_ONLY'
+  | 'DOWNLOADING'
+  | 'UNAVAILABLE'
+  | 'ERROR';
+
+export interface ResolvedDocumentUriResult {
+  uri: string | null;
+  status: DocumentAvailabilityStatus;
+  statusLabel: string;
+  isOffline: boolean;
+  error?: string;
+}
 
 type SQLiteDb = Awaited<ReturnType<typeof getDatabase>>;
 
@@ -364,5 +384,256 @@ export const clinicalDocumentRepository = {
       'SELECT * FROM clinical_documents WHERE is_deleted = 0 ORDER BY created_at DESC;'
     );
     return rows.map(mapRowToDocument);
+  },
+
+  /**
+   * Subscriber management for real-time document updates.
+   */
+  subscribers: new Set<() => void>(),
+
+  subscribe(callback: () => void): () => void {
+    this.subscribers.add(callback);
+    return () => {
+      this.subscribers.delete(callback);
+    };
+  },
+
+  notifySubscribers(): void {
+    for (const callback of this.subscribers) {
+      try {
+        callback();
+      } catch (err) {
+        logger.error('clinicalDocumentRepository', 'Error in subscriber callback', { error: String(err) });
+      }
+    }
+  },
+
+  /**
+   * Idempotently apply remote clinical document record from Supabase.
+   * Validates parent foreign keys in SQLite WAL to prevent foreign key errors.
+   */
+  async applyRemoteUpdate(
+    remoteRow: Record<string, any>,
+    options?: { suppressNotify?: boolean }
+  ): Promise<void> {
+    const db = await getDatabase();
+    const docId = String(remoteRow.id || '');
+    const patientId = String(remoteRow.patient_id || '');
+    const encounterId = String(remoteRow.encounter_id || '');
+    const prescriptionId = remoteRow.prescription_id ? String(remoteRow.prescription_id) : null;
+
+    if (!docId || !patientId || !encounterId) {
+      logger.warn('clinicalDocumentRepository', 'Ignoring remote clinical document: missing mandatory keys', {
+        docId,
+        patientId,
+        encounterId,
+      });
+      return;
+    }
+
+    // 1. Foreign Key Pre-validation: Parent patient and encounter must exist locally
+    const [localPat, localEnc] = await Promise.all([
+      db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId),
+      db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId),
+    ]);
+
+    if (!localPat) {
+      if (__DEV__) {
+        logger.warn(
+          'clinicalDocumentRepository',
+          `Deferring clinical document ${docId}: Parent patient ${patientId} not yet hydrated.`
+        );
+      }
+      return;
+    }
+
+    if (!localEnc) {
+      if (__DEV__) {
+        logger.warn(
+          'clinicalDocumentRepository',
+          `Deferring clinical document ${docId}: Parent encounter ${encounterId} not yet hydrated.`
+        );
+      }
+      return;
+    }
+
+    // If prescription_id is provided, verify it exists before linking, otherwise set null to avoid FK constraint error
+    let effectivePrescriptionId: string | null = null;
+    if (prescriptionId) {
+      const localRx = await db.getFirstAsync<{ id: string }>(
+        `SELECT id FROM prescriptions WHERE id = ?;`,
+        prescriptionId
+      );
+      if (localRx) {
+        effectivePrescriptionId = prescriptionId;
+      } else {
+        logger.info(
+          'clinicalDocumentRepository',
+          `Clinical document ${docId}: Prescription ${prescriptionId} not yet present, leaving null until hydrated`
+        );
+      }
+    }
+
+    const docType = remoteRow.document_type || 'PRESCRIPTION';
+    const localPath = remoteRow.local_path || '';
+    const remoteStorageKey = remoteRow.remote_storage_key || null;
+    const mimeType = remoteRow.mime_type || 'image/jpeg';
+    const fileSize = Number(remoteRow.file_size) || 0;
+    const checksum = remoteRow.checksum || `chk_${docId}`;
+    const capturedBy = remoteRow.captured_by || 'doctor';
+    const facilityId = remoteRow.facility_id || null;
+    const version = Number(remoteRow.version) || 1;
+    const isDeleted = remoteRow.is_deleted ? 1 : 0;
+    const createdAt = remoteRow.created_at || new Date().toISOString();
+    const updatedAt = remoteRow.updated_at || new Date().toISOString();
+    const syncedAt = remoteRow.synced_at || new Date().toISOString();
+
+    await db.runAsync(
+      `INSERT INTO clinical_documents (
+        id, patient_id, encounter_id, prescription_id, document_type,
+        local_path, remote_storage_key, mime_type, file_size, checksum,
+        captured_by, facility_id, version, is_deleted, created_at, updated_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        encounter_id = excluded.encounter_id,
+        prescription_id = excluded.prescription_id,
+        document_type = excluded.document_type,
+        local_path = CASE WHEN excluded.local_path != '' THEN excluded.local_path ELSE clinical_documents.local_path END,
+        remote_storage_key = COALESCE(excluded.remote_storage_key, clinical_documents.remote_storage_key),
+        mime_type = excluded.mime_type,
+        file_size = excluded.file_size,
+        checksum = excluded.checksum,
+        captured_by = excluded.captured_by,
+        facility_id = excluded.facility_id,
+        version = excluded.version,
+        is_deleted = excluded.is_deleted,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
+      docId,
+      patientId,
+      encounterId,
+      effectivePrescriptionId,
+      docType,
+      localPath,
+      remoteStorageKey,
+      mimeType,
+      fileSize,
+      checksum,
+      capturedBy,
+      facilityId,
+      version,
+      isDeleted,
+      createdAt,
+      updatedAt,
+      syncedAt
+    );
+
+    if (!options?.suppressNotify) {
+      this.notifySubscribers();
+    }
+  },
+
+  /**
+   * Resolve an actual viewable URI for a clinical document with offline-first caching.
+   * Priority:
+   *   1. If locally stored on device -> return local file URI immediately.
+   *   2. If remote storage key exists and online -> fetch signed URL, cache to app storage, return URI.
+   *   3. If remote storage key exists but offline -> return truthful offline guidance without fake image.
+   *   4. If no file exists -> return unavailable.
+   */
+  async resolveDocumentFileUri(doc: ClinicalDocument): Promise<ResolvedDocumentUriResult> {
+    const db = await getDatabase();
+
+    // 1. Check local file availability
+    if (doc.localPath && !doc.localPath.includes('/local/storage/prescriptions/rx_doc_')) {
+      try {
+        if (typeof FileSystem !== 'undefined' && FileSystem.getInfoAsync) {
+          const fileInfo = await FileSystem.getInfoAsync(doc.localPath);
+          if (fileInfo.exists) {
+            return {
+              uri: doc.localPath,
+              status: doc.remoteStorageKey ? 'AVAILABLE_OFFLINE' : 'LOCAL_ONLY',
+              statusLabel: 'Saved on this device',
+              isOffline: false,
+            };
+          }
+        }
+      } catch {
+        // File access issue, continue to remote fallback
+      }
+    }
+
+    // 2. Remote storage fallback
+    if (doc.remoteStorageKey) {
+      try {
+        const { data, error } = await supabase.storage
+          .from('clinical-documents')
+          .createSignedUrl(doc.remoteStorageKey, 3600);
+
+        if (error || !data?.signedUrl) {
+          return {
+            uri: null,
+            status: 'UNAVAILABLE_OFFLINE',
+            statusLabel: "Prescription document isn't available offline. Connect to the internet to view it.",
+            isOffline: true,
+            error: error?.message,
+          };
+        }
+
+        const signedUrl = data.signedUrl;
+
+        // Attempt background caching to persistent app storage if supported
+        if (FileSystem.documentDirectory && Platform.OS !== 'web') {
+          try {
+            const presDir = `${FileSystem.documentDirectory}prescriptions/`;
+            const dirInfo = await FileSystem.getInfoAsync(presDir);
+            if (!dirInfo.exists) {
+              await FileSystem.makeDirectoryAsync(presDir, { intermediates: true });
+            }
+            const targetLocalPath = `${presDir}rx_${doc.id}.jpg`;
+            const downloadRes = await FileSystem.downloadAsync(signedUrl, targetLocalPath);
+            if (downloadRes.status === 200) {
+              await db.runAsync(
+                'UPDATE clinical_documents SET local_path = ? WHERE id = ?;',
+                targetLocalPath,
+                doc.id
+              );
+              return {
+                uri: targetLocalPath,
+                status: 'AVAILABLE_OFFLINE',
+                statusLabel: 'Saved on this device',
+                isOffline: false,
+              };
+            }
+          } catch {
+            // Non-blocking: will view directly via signed URL
+          }
+        }
+
+        return {
+          uri: signedUrl,
+          status: 'AVAILABLE',
+          statusLabel: 'Available',
+          isOffline: false,
+        };
+      } catch (netErr) {
+        return {
+          uri: null,
+          status: 'UNAVAILABLE_OFFLINE',
+          statusLabel: "Prescription document isn't available offline. Connect to the internet to view it.",
+          isOffline: true,
+          error: String(netErr),
+        };
+      }
+    }
+
+    return {
+      uri: null,
+      status: 'UNAVAILABLE',
+      statusLabel: 'Could not load the prescription document',
+      isOffline: false,
+      error: 'No local file or remote storage key found',
+    };
   },
 };

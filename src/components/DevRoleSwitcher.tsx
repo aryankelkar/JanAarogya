@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '../core/sessionStore';
 import { UserRole } from '../types/domain';
 import { colors, spacing, typography, layout } from '../core/theme';
+import { voiceService } from '../services/voiceService';
 
 export const DevRoleSwitcher: React.FC = () => {
   if (!__DEV__) {
@@ -33,7 +34,10 @@ export const DevRoleSwitcher: React.FC = () => {
                 styles.roleButton,
                 isActive && styles.roleButtonActive,
               ]}
-              onPress={() => setRole(role)}
+              onPress={() => {
+                voiceService.stop();
+                setRole(role);
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Switch role to ${role}`}
               accessibilityState={{ selected: isActive }}

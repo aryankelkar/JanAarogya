@@ -37,6 +37,7 @@ interface SessionStore {
   lastSyncedAt: string | null;
   syncStatusMessage: string | null;
   lastSyncStats: SyncStats | null;
+  staffIdentifier: string | null;
   setRole: (role: UserRole) => void;
   setAuthenticated: (isAuth: boolean, userId?: string | null) => void;
   setUserProfile: (profile: {
@@ -47,6 +48,7 @@ interface SessionStore {
     assignedCatchment?: string;
     assignedBlock?: string;
     administrativeScope?: string;
+    staffIdentifier?: string;
   }) => void;
   setActivePatientId: (patientId: string | null) => void;
   setLanguage: (lang: LanguageCode) => void;
@@ -80,6 +82,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
   lastSyncedAt: null,
   syncStatusMessage: null,
   lastSyncStats: null,
+  staffIdentifier: null,
   setRole: (role: UserRole) => set({ currentRole: role }),
   setAuthenticated: (isAuthenticated: boolean, userId: string | null = null) =>
     set((state) => ({
@@ -91,6 +94,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
       assignedBlock: isAuthenticated ? state.assignedBlock : null,
       administrativeScope: isAuthenticated ? state.administrativeScope : null,
       activePatientId: isAuthenticated ? state.activePatientId : null,
+      staffIdentifier: isAuthenticated ? state.staffIdentifier : null,
     })),
   setUserProfile: (profile) =>
     set((state) => ({
@@ -101,6 +105,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
       assignedCatchment: profile.assignedCatchment || null,
       assignedBlock: profile.assignedBlock || null,
       administrativeScope: profile.administrativeScope || null,
+      staffIdentifier: profile.staffIdentifier || state.staffIdentifier || null,
       activePatientId: profile.role === 'patient' ? (state.activePatientId || profile.id) : null,
       isAuthenticated: true,
     })),

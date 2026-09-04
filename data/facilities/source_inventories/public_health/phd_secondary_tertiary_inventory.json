@@ -1,0 +1,2757 @@
+[
+  {
+    "source_record_id": "DHS-MH-SDH-001",
+    "official_name": "Karjat Sub-District Hospital",
+    "canonical_id": "fac_karjat_sdh",
+    "facility_type": "sub_district_hospital",
+    "district": "Raigad",
+    "taluka": "Karjat",
+    "village_city": "Karjat",
+    "address": "Station Road, Karjat, Raigad - 410201",
+    "pincode": "410201",
+    "phone": "02148-222045",
+    "emergency_phone": "108",
+    "email": "sdh.karjat@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 18.9102,
+    "longitude": 73.3283,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 50,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "OXYGEN_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-002",
+    "official_name": "Sub-District Hospital Ulhasnagar",
+    "canonical_id": "fac_thn_sdh_ulhasnagar",
+    "facility_type": "sub_district_hospital",
+    "district": "Thane",
+    "taluka": "Ulhasnagar",
+    "village_city": "Ulhasnagar",
+    "address": "Camp No 4, Netaji Chowk, Ulhasnagar - 421004",
+    "pincode": "421004",
+    "phone": "0251-2580125",
+    "emergency_phone": "108",
+    "email": "sdh.ulhasnagar@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.2167,
+    "longitude": 73.15,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-003",
+    "official_name": "Shahapur Tribal Sub-District Hospital",
+    "canonical_id": "fac_thn_sdh_shahapur",
+    "facility_type": "sub_district_hospital",
+    "district": "Thane",
+    "taluka": "Shahapur",
+    "village_city": "Shahapur",
+    "address": "Mumbai-Nashik Highway, Shahapur - 421601",
+    "pincode": "421601",
+    "phone": "02527-272030",
+    "emergency_phone": "108",
+    "email": "sdh.shahapur@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.4521,
+    "longitude": 73.3312,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-004",
+    "official_name": "Dahanu Sub-District Hospital",
+    "canonical_id": "fac_pal_sdh_dahanu",
+    "facility_type": "sub_district_hospital",
+    "district": "Palghar",
+    "taluka": "Dahanu",
+    "village_city": "Dahanu",
+    "address": "Station Road, Dahanu, Palghar - 401601",
+    "pincode": "401601",
+    "phone": "02528-222120",
+    "emergency_phone": "108",
+    "email": "sdh.dahanu@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.9712,
+    "longitude": 72.7324,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-005",
+    "official_name": "Sub-District Hospital Kamathe Chiplun",
+    "canonical_id": "fac_rtg_sdh_kamothe",
+    "facility_type": "sub_district_hospital",
+    "district": "Ratnagiri",
+    "taluka": "Chiplun",
+    "village_city": "Kamathe",
+    "address": "Mumbai-Goa Highway, Kamathe, Chiplun - 415605",
+    "pincode": "415605",
+    "phone": "02355-252230",
+    "emergency_phone": "108",
+    "email": "sdh.kamathe@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 17.5345,
+    "longitude": 73.5189,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-006",
+    "official_name": "Sawantwadi Sub-District Hospital",
+    "canonical_id": "fac_sng_sdh_sawantwadi",
+    "facility_type": "sub_district_hospital",
+    "district": "Sindhudurg",
+    "taluka": "Sawantwadi",
+    "village_city": "Sawantwadi",
+    "address": "Moti Talav Road, Sawantwadi - 416510",
+    "pincode": "416510",
+    "phone": "02363-272025",
+    "emergency_phone": "108",
+    "email": "sdh.sawantwadi@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 15.9045,
+    "longitude": 73.8214,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-007",
+    "official_name": "Sub-District Hospital Baramati",
+    "canonical_id": "fac_pun_sdh_baramati",
+    "facility_type": "sub_district_hospital",
+    "district": "Pune",
+    "taluka": "Baramati",
+    "village_city": "Baramati",
+    "address": "Bhigwan Road, Baramati, Pune - 413102",
+    "pincode": "413102",
+    "phone": "02112-222340",
+    "emergency_phone": "108",
+    "email": "sdh.baramati@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 18.1519,
+    "longitude": 74.5772,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-008",
+    "official_name": "Manchar Sub-District Hospital",
+    "canonical_id": "fac_pun_sdh_manchar",
+    "facility_type": "sub_district_hospital",
+    "district": "Pune",
+    "taluka": "Ambegaon",
+    "village_city": "Manchar",
+    "address": "Pune-Nashik Highway, Manchar, Ambegaon Taluka, Pune - 410503",
+    "pincode": "410503",
+    "phone": "02133-223120",
+    "emergency_phone": "108",
+    "email": "sdh.manchar@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.0024,
+    "longitude": 73.9412,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 50,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-009",
+    "official_name": "Sub-District Hospital Gadhinglaj",
+    "canonical_id": "fac_klp_sdh_gadhinglaj",
+    "facility_type": "sub_district_hospital",
+    "district": "Kolhapur",
+    "taluka": "Gadhinglaj",
+    "village_city": "Gadhinglaj",
+    "address": "Kadgaon Road, Gadhinglaj, Kolhapur - 416502",
+    "pincode": "416502",
+    "phone": "02327-222330",
+    "emergency_phone": "108",
+    "email": "sdh.gadhinglaj@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 16.2289,
+    "longitude": 74.3512,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-010",
+    "official_name": "Sub-District Hospital Pandharpur",
+    "canonical_id": "fac_slp_sdh_pandharpur",
+    "facility_type": "sub_district_hospital",
+    "district": "Solapur",
+    "taluka": "Pandharpur",
+    "village_city": "Pandharpur",
+    "address": "Station Road, Pandharpur, Solapur - 413304",
+    "pincode": "413304",
+    "phone": "02186-223125",
+    "emergency_phone": "108",
+    "email": "sdh.pandharpur@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 17.6778,
+    "longitude": 75.3289,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-011",
+    "official_name": "Malegaon General Sub-District Hospital",
+    "canonical_id": "fac_malegaon_sdh",
+    "facility_type": "sub_district_hospital",
+    "district": "Nashik",
+    "taluka": "Malegaon",
+    "village_city": "Malegaon",
+    "address": "Camp Road, Malegaon, Nashik - 423203",
+    "pincode": "423203",
+    "phone": "02554-252120",
+    "emergency_phone": "108",
+    "email": "sdh.malegaon@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.5534,
+    "longitude": 74.5289,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 200,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-012",
+    "official_name": "Kalwan Tribal Sub-District Hospital",
+    "canonical_id": "fac_nsk_sdh_kalwan",
+    "facility_type": "sub_district_hospital",
+    "district": "Nashik",
+    "taluka": "Kalwan",
+    "village_city": "Kalwan",
+    "address": "Main Road, Kalwan Tribal Taluka, Nashik - 423501",
+    "pincode": "423501",
+    "phone": "02592-222120",
+    "emergency_phone": "108",
+    "email": "sdh.kalwan@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.4912,
+    "longitude": 74.0245,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 50,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-013",
+    "official_name": "Shirdi Super Specialty & Sub-District Hospital",
+    "canonical_id": "fac_ahn_sdh_shirdi",
+    "facility_type": "sub_district_hospital",
+    "district": "Ahilyanagar",
+    "taluka": "Rahata",
+    "village_city": "Shirdi",
+    "address": "Nagar-Manmad Road, Shirdi - 423109",
+    "pincode": "423109",
+    "phone": "02423-258000",
+    "emergency_phone": "108",
+    "email": "sdh.shirdi@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government_aided",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.7689,
+    "longitude": 74.4782,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 300,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "CARDIOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "NEPHROLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "VENTILATOR",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-014",
+    "official_name": "Navapur Tribal Sub-District Hospital",
+    "canonical_id": "fac_ndb_sdh_navapur",
+    "facility_type": "sub_district_hospital",
+    "district": "Nandurbar",
+    "taluka": "Navapur",
+    "village_city": "Navapur",
+    "address": "Surat-Nagpur Highway, Navapur Tribal Taluka - 425418",
+    "pincode": "425418",
+    "phone": "02569-250120",
+    "emergency_phone": "108",
+    "email": "sdh.navapur@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 21.1645,
+    "longitude": 73.7912,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-015",
+    "official_name": "Aheri Tribal Sub-District Hospital",
+    "canonical_id": "fac_gad_sdh_aheri",
+    "facility_type": "sub_district_hospital",
+    "district": "Gadchiroli",
+    "taluka": "Aheri",
+    "village_city": "Aheri",
+    "address": "Allapalli Road, Aheri - 442705",
+    "pincode": "442705",
+    "phone": "07133-272020",
+    "emergency_phone": "108",
+    "email": "sdh.aheri@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Tribal Division)",
+    "latitude": 19.4182,
+    "longitude": 79.9884,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-016",
+    "official_name": "Kurkheda Sub-District Hospital",
+    "canonical_id": "fac_gad_sdh_kurkheda",
+    "facility_type": "sub_district_hospital",
+    "district": "Gadchiroli",
+    "taluka": "Kurkheda",
+    "village_city": "Kurkheda",
+    "address": "Wadsa Road, Kurkheda, Gadchiroli - 441209",
+    "pincode": "441209",
+    "phone": "07137-260120",
+    "emergency_phone": "108",
+    "email": "sdh.kurkheda@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.5812,
+    "longitude": 80.2012,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 50,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-017",
+    "official_name": "Achalpur Sub-District Hospital",
+    "canonical_id": "fac_amr_sdh_achalpur",
+    "facility_type": "sub_district_hospital",
+    "district": "Amravati",
+    "taluka": "Achalpur",
+    "village_city": "Achalpur",
+    "address": "Paratwada-Achalpur Main Road, Achalpur - 444805",
+    "pincode": "444805",
+    "phone": "07223-222120",
+    "emergency_phone": "108",
+    "email": "sdh.achalpur@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 21.2589,
+    "longitude": 77.5124,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 100,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-SDH-018",
+    "official_name": "Ramtek Sub-District Hospital",
+    "canonical_id": "fac_ramtek_sdh",
+    "facility_type": "sub_district_hospital",
+    "district": "Nagpur",
+    "taluka": "Ramtek",
+    "village_city": "Ramtek",
+    "address": "Temple Road, Ramtek, Nagpur - 441106",
+    "pincode": "441106",
+    "phone": "07114-255120",
+    "emergency_phone": "108",
+    "email": "sdh.ramtek@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 21.3982,
+    "longitude": 79.3289,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 50,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RH-001",
+    "official_name": "Rural Hospital Jawhar",
+    "canonical_id": "fac_plg_rh_jawhar",
+    "facility_type": "rural_hospital",
+    "district": "Palghar",
+    "taluka": "Jawhar",
+    "village_city": "Jawhar",
+    "address": "Rajbhavan Road, Jawhar, Palghar - 401603",
+    "pincode": "401603",
+    "phone": "02520-222340",
+    "emergency_phone": "108",
+    "email": "rh.jawhar@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.9045,
+    "longitude": 73.2312,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RH-002",
+    "official_name": "Niphad Rural Hospital",
+    "canonical_id": "fac_nsk_chc_niphad",
+    "facility_type": "rural_hospital",
+    "district": "Nashik",
+    "taluka": "Niphad",
+    "village_city": "Niphad",
+    "address": "Niphad Town, Nashik District - 422303",
+    "pincode": "422303",
+    "phone": "02550-241030",
+    "emergency_phone": "108",
+    "email": "rh.niphad@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.0821,
+    "longitude": 74.1124,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RH-003",
+    "official_name": "Paithan Rural Hospital",
+    "canonical_id": "fac_csn_phc_paithan",
+    "facility_type": "rural_hospital",
+    "district": "Chhatrapati Sambhajinagar",
+    "taluka": "Paithan",
+    "village_city": "Paithan",
+    "address": "Near Nath Temple, Paithan Town - 431107",
+    "pincode": "431107",
+    "phone": "02431-223120",
+    "emergency_phone": "108",
+    "email": "rh.paithan@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.4792,
+    "longitude": 75.3851,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RH-004",
+    "official_name": "Roha Rural Hospital",
+    "canonical_id": "fac_mh_rh_rgd_roha",
+    "facility_type": "rural_hospital",
+    "district": "Raigad",
+    "taluka": "Roha",
+    "village_city": "Roha",
+    "address": "Nagothane-Roha Road, Roha, Raigad - 402109",
+    "pincode": "402109",
+    "phone": "02194-232120",
+    "emergency_phone": "108",
+    "email": "rh.roha@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 18.4345,
+    "longitude": 73.1189,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MATERNITY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RH-005",
+    "official_name": "Mokhada Tribal Rural Hospital",
+    "canonical_id": "fac_mh_rh_pal_mokhada",
+    "facility_type": "rural_hospital",
+    "district": "Palghar",
+    "taluka": "Mokhada",
+    "village_city": "Mokhada",
+    "address": "Nashik-Jawhar Road, Mokhada Tribal Taluka - 401604",
+    "pincode": "401604",
+    "phone": "02529-254120",
+    "emergency_phone": "108",
+    "email": "rh.mokhada@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Tribal Health)",
+    "latitude": 19.9345,
+    "longitude": 73.3412,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RH-006",
+    "official_name": "Surgana Tribal Rural Hospital",
+    "canonical_id": "fac_mh_rh_nsk_surgana",
+    "facility_type": "rural_hospital",
+    "district": "Nashik",
+    "taluka": "Surgana",
+    "village_city": "Surgana",
+    "address": "Bhatode Road, Surgana Tribal Taluka, Nashik - 422211",
+    "pincode": "422211",
+    "phone": "02571-222040",
+    "emergency_phone": "108",
+    "email": "rh.surgana@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Tribal Health)",
+    "latitude": 20.5712,
+    "longitude": 73.6189,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 30,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-001",
+    "official_name": "Thane District Civil Hospital",
+    "canonical_id": "fac_thn_civil_hosp",
+    "facility_type": "civil_hospital",
+    "district": "Thane",
+    "taluka": "Thane",
+    "village_city": "Thane",
+    "address": "Court Naka, Station Road, Thane West - 400601",
+    "pincode": "400601",
+    "phone": "022-25472581",
+    "emergency_phone": "108",
+    "email": "civil.thane@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.1982,
+    "longitude": 72.9789,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 350,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "ORTHOPEDICS",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "VENTILATOR",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-002",
+    "official_name": "District Hospital Palghar",
+    "canonical_id": "fac_plg_dh_palghar",
+    "facility_type": "district_hospital",
+    "district": "Palghar",
+    "taluka": "Palghar",
+    "village_city": "Palghar",
+    "address": "Near Collector Office, Manor Road, Palghar - 401404",
+    "pincode": "401404",
+    "phone": "02525-252100",
+    "emergency_phone": "108",
+    "email": "dh.palghar@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.6978,
+    "longitude": 72.7667,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 200,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-003",
+    "official_name": "District Hospital Aundh",
+    "canonical_id": "fac_pun_dh_aundh",
+    "facility_type": "district_hospital",
+    "district": "Pune",
+    "taluka": "Haveli",
+    "village_city": "Pune",
+    "address": "Chest Hospital Campus, Aundh, Pune - 411027",
+    "pincode": "411027",
+    "phone": "020-27280332",
+    "emergency_phone": "108",
+    "email": "dh.aundh@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 18.5714,
+    "longitude": 73.8052,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 300,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PULMONOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "VENTILATOR",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-004",
+    "official_name": "District Civil Hospital Nashik",
+    "canonical_id": "fac_nsk_civil_hosp",
+    "facility_type": "civil_hospital",
+    "district": "Nashik",
+    "taluka": "Nashik",
+    "village_city": "Nashik",
+    "address": "Trimbak Road, CBS, Nashik - 422002",
+    "pincode": "422002",
+    "phone": "0253-2576106",
+    "emergency_phone": "108",
+    "email": "civil.nashik@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.9975,
+    "longitude": 73.7898,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 500,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "ORTHOPEDICS",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "VENTILATOR",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-005",
+    "official_name": "District Civil Hospital Ahilyanagar",
+    "canonical_id": "fac_ahn_dh_ahilyanagar",
+    "facility_type": "civil_hospital",
+    "district": "Ahilyanagar",
+    "taluka": "Ahilyanagar",
+    "village_city": "Ahilyanagar",
+    "address": "Station Road, Ahilyanagar - 414001",
+    "pincode": "414001",
+    "phone": "0241-2344331",
+    "emergency_phone": "108",
+    "email": "civil.ahilyanagar@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.0952,
+    "longitude": 74.7482,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 450,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-006",
+    "official_name": "District Civil Hospital Jalna",
+    "canonical_id": "fac_jln_dh_jalna",
+    "facility_type": "civil_hospital",
+    "district": "Jalna",
+    "taluka": "Jalna",
+    "village_city": "Jalna",
+    "address": "Devalgaon Raja Road, Jalna - 431203",
+    "pincode": "431203",
+    "phone": "02482-224422",
+    "emergency_phone": "108",
+    "email": "civil.jalna@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.8412,
+    "longitude": 75.8821,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 300,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-007",
+    "official_name": "District Civil Hospital Hingoli",
+    "canonical_id": "fac_hng_dh_hingoli",
+    "facility_type": "civil_hospital",
+    "district": "Hingoli",
+    "taluka": "Hingoli",
+    "village_city": "Hingoli",
+    "address": "Nanded-Akola Road, Hingoli - 431513",
+    "pincode": "431513",
+    "phone": "02456-221230",
+    "emergency_phone": "108",
+    "email": "civil.hingoli@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 19.7214,
+    "longitude": 77.1482,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 200,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-008",
+    "official_name": "District Civil Hospital Beed",
+    "canonical_id": "fac_bed_dh_beed",
+    "facility_type": "civil_hospital",
+    "district": "Beed",
+    "taluka": "Beed",
+    "village_city": "Beed",
+    "address": "Nagar Road, Beed - 431122",
+    "pincode": "431122",
+    "phone": "02442-222320",
+    "emergency_phone": "108",
+    "email": "civil.beed@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 18.9892,
+    "longitude": 75.7612,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 350,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-009",
+    "official_name": "District Civil Hospital Washim",
+    "canonical_id": "fac_wsh_dh_washim",
+    "facility_type": "civil_hospital",
+    "district": "Washim",
+    "taluka": "Washim",
+    "village_city": "Washim",
+    "address": "Pusad Naka, Washim - 444505",
+    "pincode": "444505",
+    "phone": "07252-232120",
+    "emergency_phone": "108",
+    "email": "civil.washim@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.1089,
+    "longitude": 77.1345,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 200,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-010",
+    "official_name": "District Civil Hospital Wardha",
+    "canonical_id": "fac_wrd_dh_wardha",
+    "facility_type": "civil_hospital",
+    "district": "Wardha",
+    "taluka": "Wardha",
+    "village_city": "Wardha",
+    "address": "Civil Lines, Near Collector Office, Wardha - 442001",
+    "pincode": "442001",
+    "phone": "07152-243220",
+    "emergency_phone": "108",
+    "email": "civil.wardha@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.7452,
+    "longitude": 78.5982,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 300,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-DH-011",
+    "official_name": "Gadchiroli District Civil Hospital",
+    "canonical_id": "fac_gdc_dh_gadchiroli",
+    "facility_type": "civil_hospital",
+    "district": "Gadchiroli",
+    "taluka": "Gadchiroli",
+    "village_city": "Gadchiroli",
+    "address": "Complex Area, Chamorshi Road, Gadchiroli - 442605",
+    "pincode": "442605",
+    "phone": "07132-222120",
+    "emergency_phone": "108",
+    "email": "civil.gadchiroli@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department",
+    "latitude": 20.1782,
+    "longitude": 80.0125,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 300,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "GENERAL_MEDICINE",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "SURGERY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "OBSTETRICS_GYNECOLOGY",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PEDIATRICS",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "ICU_BED",
+        "available": true
+      },
+      {
+        "type": "RESOURCE",
+        "code": "OXYGEN",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RMH-001",
+    "official_name": "Regional Mental Hospital Thane",
+    "canonical_id": "fac_thn_mental_hosp",
+    "facility_type": "mental_hospital",
+    "district": "Thane",
+    "taluka": "Thane",
+    "village_city": "Thane",
+    "address": "Louiswadi, Eastern Express Highway, Thane West - 400604",
+    "pincode": "400604",
+    "phone": "022-25822384",
+    "emergency_phone": "108",
+    "email": "rmh.thane@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Mental Health)",
+    "latitude": 19.1878,
+    "longitude": 72.9645,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 1500,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PSYCHIATRY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RMH-002",
+    "official_name": "Regional Mental Hospital Yerawada",
+    "canonical_id": "fac_pun_mental_yerawada",
+    "facility_type": "mental_hospital",
+    "district": "Pune",
+    "taluka": "Pune City",
+    "village_city": "Pune",
+    "address": "Jail Road, Yerawada, Pune - 411006",
+    "pincode": "411006",
+    "phone": "020-26680221",
+    "emergency_phone": "108",
+    "email": "rmh.yerawada@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Mental Health)",
+    "latitude": 18.5523,
+    "longitude": 73.8821,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 2540,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PSYCHIATRY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RMH-003",
+    "official_name": "Regional Mental Hospital Nagpur",
+    "canonical_id": "fac_ngp_mental_hosp",
+    "facility_type": "mental_hospital",
+    "district": "Nagpur",
+    "taluka": "Nagpur (Urban)",
+    "village_city": "Nagpur",
+    "address": "Chhindwara Road, Mankapur, Nagpur - 440030",
+    "pincode": "440030",
+    "phone": "0712-2582120",
+    "emergency_phone": "108",
+    "email": "rmh.nagpur@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Mental Health)",
+    "latitude": 21.1894,
+    "longitude": 79.0762,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 940,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PSYCHIATRY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RMH-004",
+    "official_name": "Regional Mental Hospital Ratnagiri",
+    "canonical_id": "fac_rtg_mental_hosp",
+    "facility_type": "mental_hospital",
+    "district": "Ratnagiri",
+    "taluka": "Ratnagiri",
+    "village_city": "Ratnagiri",
+    "address": "Jail Road, Ratnagiri - 415612",
+    "pincode": "415612",
+    "phone": "02352-222240",
+    "emergency_phone": "108",
+    "email": "rmh.ratnagiri@maharashtra.gov.in",
+    "area_type": "RURAL",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Mental Health)",
+    "latitude": 16.9942,
+    "longitude": 73.3051,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 365,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PSYCHIATRY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "DHS-MH-RMH-005",
+    "official_name": "Regional Mental Hospital Chhatrapati Sambhajinagar",
+    "canonical_id": "fac_csn_mental_hosp",
+    "facility_type": "mental_hospital",
+    "district": "Chhatrapati Sambhajinagar",
+    "taluka": "Chhatrapati Sambhajinagar",
+    "village_city": "Chhatrapati Sambhajinagar",
+    "address": "Jalna Road, Chhatrapati Sambhajinagar - 431001",
+    "pincode": "431001",
+    "phone": "0240-2334412",
+    "emergency_phone": "108",
+    "email": "rmh.csn@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Maharashtra Public Health Department (Mental Health)",
+    "latitude": 19.8712,
+    "longitude": 75.3489,
+    "coordinate_source": "DHS Health Facility GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 400,
+    "source_authority": "Maharashtra Public Health Department",
+    "source_url": "https://arogya.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "EMERGENCY",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PSYCHIATRY",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  }
+]

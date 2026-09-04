@@ -88,6 +88,20 @@ export const careNeedRepository = {
     createdBy: string;
   }): Promise<CareNeed> {
     const db = await getDatabase();
+
+    // Idempotency: same encounter + same care-need service -> return existing logical care need
+    if (params.encounterId) {
+      const existing = await db.getFirstAsync<CareNeedRow>(
+        `SELECT * FROM care_needs WHERE encounter_id = ? AND required_service = ? LIMIT 1;`,
+        params.encounterId,
+        params.requiredService
+      );
+      if (existing) {
+        logger.info('careNeedRepository', `Idempotent return: Care Need ${existing.id} already exists for encounter ${params.encounterId}`);
+        return mapRowToCareNeed(existing);
+      }
+    }
+
     const id = params.id || `cn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
     const careLevel = params.careLevel || (params.urgency === 'emergency' ? 'TERTIARY' : 'SECONDARY');
@@ -190,6 +204,18 @@ export const careNeedRepository = {
   },
 
   /**
+   * Retrieve Care Need linked to a specific encounter ID.
+   */
+  async getByEncounterId(encounterId: string): Promise<CareNeed | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<CareNeedRow>(
+      `SELECT * FROM care_needs WHERE encounter_id = ? LIMIT 1;`,
+      encounterId
+    );
+    return row ? mapRowToCareNeed(row) : null;
+  },
+
+  /**
    * Get all Care Needs for a specific patient.
    */
   async getPatientCareNeeds(patientId: string): Promise<CareNeed[]> {
@@ -228,12 +254,30 @@ export const careNeedRepository = {
       : JSON.stringify(remoteRow.diagnostic_requirements || []);
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO care_needs (
+      `INSERT INTO care_needs (
         id, patient_id, encounter_id, referral_id, urgency, care_level,
         required_service, required_specialty, inpatient_required, required_bed_type,
         oxygen_required, ventilator_required, dialysis_required, emergency_required,
         diagnostic_requirements, notes, created_by, version, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        patient_id = excluded.patient_id,
+        encounter_id = excluded.encounter_id,
+        referral_id = excluded.referral_id,
+        urgency = excluded.urgency,
+        care_level = excluded.care_level,
+        required_service = excluded.required_service,
+        required_specialty = excluded.required_specialty,
+        inpatient_required = excluded.inpatient_required,
+        required_bed_type = excluded.required_bed_type,
+        oxygen_required = excluded.oxygen_required,
+        ventilator_required = excluded.ventilator_required,
+        dialysis_required = excluded.dialysis_required,
+        emergency_required = excluded.emergency_required,
+        diagnostic_requirements = excluded.diagnostic_requirements,
+        notes = excluded.notes,
+        version = excluded.version,
+        updated_at = excluded.updated_at;`,
       remoteRow.id,
       remoteRow.patient_id,
       remoteRow.encounter_id || null,

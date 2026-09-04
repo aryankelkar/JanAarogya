@@ -37,6 +37,7 @@ import { WorkloadSnapshot } from '../components/WorkloadSnapshot';
 import { PatientMyCareSnapshot } from '../components/PatientMyCareSnapshot';
 import { ProfileRow } from '../components/ProfileRow';
 import { SecurityPrivacyModal } from '../components/SecurityPrivacyModal';
+import { ChangePinModal } from '../components/ChangePinModal';
 import { useProfileData } from '../hooks/useProfileData';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { colors, spacing, typography, layout } from '../../../core/theme';
@@ -47,8 +48,10 @@ export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { logout } = useAuth();
   const profile = useProfileData();
+  const isPasswordRole = profile.role === 'doctor' || profile.role === 'chemist' || profile.role === 'admin';
 
   const [isSecurityModalVisible, setIsSecurityModalVisible] = useState(false);
+  const [isChangePinModalVisible, setIsChangePinModalVisible] = useState(false);
   const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
   const [isAboutModalVisible, setIsAboutModalVisible] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -268,7 +271,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.rowsContainer}>
               <ProfileRow
                 label={t('profile.protectedStorage', { defaultValue: 'Protected Clinical Storage' })}
-                value={t('profile.offlineEncrypted', { defaultValue: 'Offline Encrypted' })}
+                value={t('profile.offlineEncrypted', { defaultValue: 'Protected on Device' })}
                 icon="shield"
                 iconColor={colors.success}
                 showChevron
@@ -277,11 +280,20 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.divider} />
               <ProfileRow
                 label={t('profile.accountSecurity', { defaultValue: 'Account Security' })}
-                value={t('profile.saltedPin', { defaultValue: 'Salted PIN' })}
+                value={isPasswordRole ? t('profile.securePassword', { defaultValue: 'Encrypted Password' }) : t('profile.saltedPin', { defaultValue: 'Secure 6-Digit PIN' })}
                 icon="check"
                 iconColor={colors.primaryDark}
                 showChevron
                 onPress={() => setIsSecurityModalVisible(true)}
+              />
+              <View style={styles.divider} />
+              <ProfileRow
+                label={isPasswordRole ? t('profile.changePassword', { defaultValue: 'Change Password' }) : t('profile.changePin', { defaultValue: 'Change PIN' })}
+                value={isPasswordRole ? t('profile.changePasswordSub', { defaultValue: 'Update account password' }) : t('profile.changePinSub', { defaultValue: 'Update 6-digit PIN' })}
+                icon="lock"
+                iconColor={colors.primary}
+                showChevron
+                onPress={() => setIsChangePinModalVisible(true)}
               />
             </View>
           </View>
@@ -328,6 +340,14 @@ export const ProfileScreen: React.FC = () => {
         visible={isSecurityModalVisible}
         onClose={() => setIsSecurityModalVisible(false)}
         role={profile.role}
+      />
+
+      {/* Change Security PIN Modal */}
+      <ChangePinModal
+        visible={isChangePinModalVisible}
+        onClose={() => setIsChangePinModalVisible(false)}
+        role={profile.role}
+        patientId={profile.activePatient?.id}
       />
 
       {/* About JanAarogya Modal */}

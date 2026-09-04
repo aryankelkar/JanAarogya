@@ -1,0 +1,204 @@
+[
+  {
+    "source_record_id": "AYUSH-MH-MUM-001",
+    "official_name": "R.A. Podar Government Ayurvedic Medical College & Hospital",
+    "canonical_id": "fac_mum_ayur_podar",
+    "facility_type": "ayush_hospital",
+    "district": "Mumbai City",
+    "taluka": "Mumbai City",
+    "village_city": "Mumbai",
+    "address": "Dr. Annie Besant Road, Worli, Mumbai - 400018",
+    "pincode": "400018",
+    "phone": "022-24934214",
+    "emergency_phone": "108",
+    "email": "podarayur@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Directorate of AYUSH Maharashtra",
+    "latitude": 19.0028,
+    "longitude": 72.8182,
+    "coordinate_source": "AYUSH Directorate GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 210,
+    "source_authority": "Directorate of AYUSH Maharashtra",
+    "source_url": "https://ayush.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "OUTPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "AYURVEDA",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PANCHAKARMA",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "AYUSH-MH-NGP-001",
+    "official_name": "Government Ayurvedic College & Hospital Sakkardara",
+    "canonical_id": "fac_ngp_ayur_sakkardara",
+    "facility_type": "ayush_hospital",
+    "district": "Nagpur",
+    "taluka": "Nagpur (Urban)",
+    "village_city": "Nagpur",
+    "address": "Raje Raghuji Nagar, Sakkardara Square, Nagpur - 440009",
+    "pincode": "440009",
+    "phone": "0712-2745300",
+    "emergency_phone": "108",
+    "email": "ayurnagpur@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Directorate of AYUSH Maharashtra",
+    "latitude": 21.1189,
+    "longitude": 79.1124,
+    "coordinate_source": "AYUSH Directorate GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 175,
+    "source_authority": "Directorate of AYUSH Maharashtra",
+    "source_url": "https://ayush.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "OUTPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "AYURVEDA",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "PANCHAKARMA",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "AYUSH-MH-NED-001",
+    "official_name": "Government Ayurvedic College & Hospital Nanded",
+    "canonical_id": "fac_ned_ayur_nanded",
+    "facility_type": "ayush_hospital",
+    "district": "Nanded",
+    "taluka": "Nanded",
+    "village_city": "Nanded",
+    "address": "Vazirabad, Nanded - 431601",
+    "pincode": "431601",
+    "phone": "02462-234220",
+    "emergency_phone": "108",
+    "email": "ayurnanded@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Directorate of AYUSH Maharashtra",
+    "latitude": 19.1558,
+    "longitude": 77.3164,
+    "coordinate_source": "AYUSH Directorate GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 150,
+    "source_authority": "Directorate of AYUSH Maharashtra",
+    "source_url": "https://ayush.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "OUTPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "AYURVEDA",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  },
+  {
+    "source_record_id": "AYUSH-MH-DHR-001",
+    "official_name": "Government Ayurvedic College & Hospital Dharashiv",
+    "canonical_id": "fac_dhr_ayur_osmanabad",
+    "facility_type": "ayush_hospital",
+    "district": "Dharashiv",
+    "taluka": "Dharashiv",
+    "village_city": "Dharashiv",
+    "address": "Solapur Road, Dharashiv - 413501",
+    "pincode": "413501",
+    "phone": "02472-222320",
+    "emergency_phone": "108",
+    "email": "ayurdharashiv@maharashtra.gov.in",
+    "area_type": "URBAN",
+    "ownership_type": "government",
+    "department_authority": "Directorate of AYUSH Maharashtra",
+    "latitude": 18.1724,
+    "longitude": 76.0382,
+    "coordinate_source": "AYUSH Directorate GIS Registry",
+    "coordinate_method": "official_gis_registry",
+    "coordinate_confidence": "HIGH",
+    "sanctioned_beds": 125,
+    "source_authority": "Directorate of AYUSH Maharashtra",
+    "source_url": "https://ayush.maharashtra.gov.in",
+    "source_date": "2026-08-01",
+    "capabilities": [
+      {
+        "type": "SERVICE",
+        "code": "OUTPATIENT",
+        "available": true
+      },
+      {
+        "type": "SERVICE",
+        "code": "GENERAL_INPATIENT",
+        "available": true
+      },
+      {
+        "type": "SPECIALTY",
+        "code": "AYURVEDA",
+        "available": true
+      },
+      {
+        "type": "BED_TYPE",
+        "code": "GENERAL_BED",
+        "available": true
+      }
+    ]
+  }
+]

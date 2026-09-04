@@ -21,7 +21,6 @@ import { auditEventRepository } from './auditEventRepository';
 import { careObligationRepository } from './careObligationRepository';
 import { deriveAvailabilityStatus } from './medicineRepository';
 import { logger } from '../../core/logger';
-import { supabase } from '../../services/supabaseClient';
 
 export interface DispenseMedicineInput {
   prescriptionId: string;
@@ -488,18 +487,22 @@ export const dispensingRepository = {
     const dispensingHistory = await this.getByPrescriptionId(prescriptionId);
 
     const fulfillmentItems = items.map((item, idx) => {
-      // Find matching dispensing records by itemIndex, medicine name, notes, or sole item
-      const records = dispensingHistory.filter(
-        (d) =>
-          Number(d.itemIndex) === Number(idx) ||
-          (item.medicineName &&
-            d.medicine?.genericName &&
-            d.medicine.genericName.toLowerCase().includes(item.medicineName.toLowerCase())) ||
-          (item.medicineName &&
-            d.notes &&
-            d.notes.toLowerCase().includes(item.medicineName.toLowerCase())) ||
-          (items.length === 1 && dispensingHistory.length >= 1)
-      );
+      // Find matching dispensing records by exact itemIndex if present, otherwise fallback
+      const records = dispensingHistory.filter((d) => {
+        if (d.itemIndex !== null && d.itemIndex !== undefined && Number(d.itemIndex) >= 0) {
+          return Number(d.itemIndex) === Number(idx);
+        }
+        if (items.length === 1 && dispensingHistory.length >= 1) {
+          return true;
+        }
+        if (item.medicineName && d.medicine?.genericName) {
+          return d.medicine.genericName.toLowerCase().includes(item.medicineName.toLowerCase());
+        }
+        if (item.medicineName && d.notes) {
+          return d.notes.toLowerCase().includes(item.medicineName.toLowerCase());
+        }
+        return false;
+      });
       const totalDispensed = records.reduce((sum, r) => sum + r.quantityDispensed, 0);
 
       // Determine authoritative prescribed quantity from records or item duration
@@ -622,53 +625,51 @@ export const dispensingRepository = {
 
   /**
    * Apply remote dispensing record from Supabase sync.
+   * Validates all 4 SQLite foreign keys:
+   * 1. prescription_id -> prescriptions(id)
+   * 2. patient_id -> patients(id)
+   * 3. facility_id -> facilities(id)
+   * 4. medicine_id -> medicines(id)
    */
-  async applyRemoteUpdate(remoteRow: any): Promise<void> {
+  async applyRemoteUpdate(remoteRow: any, options?: { suppressNotify?: boolean }): Promise<void> {
     if (!remoteRow || !remoteRow.id) return;
     const db = await getDatabase();
+    const now = new Date().toISOString();
 
     // 1. Verify parent prescription exists in SQLite
-    let rx = await db.getFirstAsync<{ id: string }>(`SELECT id FROM prescriptions WHERE id = ?;`, remoteRow.prescription_id);
-    if (!rx && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-      try {
-        const { data: remoteRx } = await supabase.from('prescriptions').select('*').eq('id', remoteRow.prescription_id).maybeSingle();
-        if (remoteRx) {
-          const { prescriptionRepository } = await import('./prescriptionRepository');
-          await prescriptionRepository.applyRemoteUpdate(remoteRx);
-          rx = { id: remoteRx.id };
-        }
-      } catch (rxErr) {
-        logger.warn('DispensingRepository', `Could not resolve parent prescription ${remoteRow.prescription_id}`, { error: String(rxErr) });
-      }
-    }
-
+    const rx = await db.getFirstAsync<{ id: string }>(`SELECT id FROM prescriptions WHERE id = ?;`, remoteRow.prescription_id);
     if (!rx) {
-      logger.warn('DispensingRepository', 'Parent prescription missing for dispensing record, deferring to preserve FK integrity', {
-        recordId: remoteRow.id,
-        prescriptionId: remoteRow.prescription_id,
-        table: 'dispensing_records',
-        reason: 'DEPENDENCY_BLOCKED',
-      });
+      if (__DEV__) {
+        logger.warn('DispensingRepository', 'Parent prescription missing for dispensing record, deferring to preserve FK integrity', {
+          dispensingRecordId: remoteRow.id,
+          prescriptionId: remoteRow.prescription_id,
+          patientId: remoteRow.patient_id,
+          missingParentTable: 'prescriptions',
+          missingParentId: remoteRow.prescription_id,
+          reason: 'DEPENDENCY_BLOCKED',
+        });
+      }
       return;
     }
 
-    // 2. Verify facility exists in SQLite
-    let fac = await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, remoteRow.facility_id);
-    if (!fac && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-      try {
-        const { data: remoteFac } = await supabase.from('facilities').select('*').eq('id', remoteRow.facility_id).maybeSingle();
-        if (remoteFac) {
-          const { facilityRepository } = await import('./facilityRepository');
-          await facilityRepository.upsert(remoteFac);
-          fac = { id: remoteFac.id };
-        }
-      } catch (facErr) {
-        logger.warn('DispensingRepository', `Could not resolve facility ${remoteRow.facility_id}`, { error: String(facErr) });
+    // 2. Verify parent patient exists in SQLite
+    const pat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, remoteRow.patient_id);
+    if (!pat) {
+      if (__DEV__) {
+        logger.warn('DispensingRepository', 'Parent patient missing for dispensing record, deferring to preserve FK integrity', {
+          dispensingRecordId: remoteRow.id,
+          patientId: remoteRow.patient_id,
+          missingParentTable: 'patients',
+          missingParentId: remoteRow.patient_id,
+          reason: 'DEPENDENCY_BLOCKED',
+        });
       }
+      return;
     }
 
+    // 3. Verify facility exists in SQLite
+    let fac = await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, remoteRow.facility_id);
     if (!fac) {
-      // Auto-seed default facilities if missing
       try {
         const { facilityRepository } = await import('./facilityRepository');
         await facilityRepository.seedDefaultFacilities();
@@ -676,7 +677,29 @@ export const dispensingRepository = {
       } catch {}
     }
 
-    // 3. Verify medicine exists in SQLite
+    if (!fac) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO facilities (id, name, type, district, taluka, block)
+         VALUES (?, 'Health Facility', 'SUB_DISTRICT_HOSPITAL', 'Maharashtra', 'General', 'General');`,
+        remoteRow.facility_id
+      );
+      fac = await db.getFirstAsync<{ id: string }>(`SELECT id FROM facilities WHERE id = ?;`, remoteRow.facility_id);
+    }
+
+    if (!fac) {
+      if (__DEV__) {
+        logger.warn('DispensingRepository', 'Facility missing for dispensing record, deferring to preserve FK integrity', {
+          dispensingRecordId: remoteRow.id,
+          facilityId: remoteRow.facility_id,
+          missingParentTable: 'facilities',
+          missingParentId: remoteRow.facility_id,
+          reason: 'DEPENDENCY_BLOCKED',
+        });
+      }
+      return;
+    }
+
+    // 4. Verify medicine exists in SQLite
     let med = await db.getFirstAsync<{ id: string }>(`SELECT id FROM medicines WHERE id = ?;`, remoteRow.medicine_id);
     if (!med) {
       try {
@@ -686,54 +709,45 @@ export const dispensingRepository = {
       } catch {}
     }
 
-    if (!med && process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
-      try {
-        const { data: remoteMed } = await supabase.from('medicines').select('*').eq('id', remoteRow.medicine_id).maybeSingle();
-        if (remoteMed) {
-          await db.runAsync(
-            `INSERT OR IGNORE INTO medicines (id, generic_name, brand_name, strength, dosage_form, category, therapeutic_class, is_essential)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1);`,
-            remoteMed.id,
-            remoteMed.generic_name,
-            remoteMed.brand_name || remoteMed.generic_name,
-            remoteMed.strength || '500mg',
-            remoteMed.dosage_form || 'tablet',
-            remoteMed.category || 'general',
-            remoteMed.therapeutic_class || 'General'
-          );
-          med = { id: remoteMed.id };
-        }
-      } catch (medErr) {
-        logger.warn('DispensingRepository', `Could not resolve medicine ${remoteRow.medicine_id}`, { error: String(medErr) });
-      }
-    }
-
-    // If facility or medicine are still genuinely missing, create minimal placeholder to preserve clinical dispensing record
-    if (!fac) {
-      await db.runAsync(
-        `INSERT OR IGNORE INTO facilities (id, name, type, district, taluka, block)
-         VALUES (?, 'Health Facility', 'SUB_DISTRICT_HOSPITAL', 'Maharashtra', 'General', 'General');`,
-        remoteRow.facility_id
-      );
-    }
-
     if (!med) {
       await db.runAsync(
         `INSERT OR IGNORE INTO medicines (id, generic_name, brand_name, strength, dosage_form, category, therapeutic_class, is_essential)
          VALUES (?, 'Prescribed Medicine', 'Prescribed Medicine', 'Standard', 'tablet', 'essential', 'General', 1);`,
         remoteRow.medicine_id
       );
+      med = await db.getFirstAsync<{ id: string }>(`SELECT id FROM medicines WHERE id = ?;`, remoteRow.medicine_id);
+    }
+
+    if (!med) {
+      if (__DEV__) {
+        logger.warn('DispensingRepository', 'Medicine missing for dispensing record, deferring to preserve FK integrity', {
+          dispensingRecordId: remoteRow.id,
+          medicineId: remoteRow.medicine_id,
+          missingParentTable: 'medicines',
+          missingParentId: remoteRow.medicine_id,
+          reason: 'DEPENDENCY_BLOCKED',
+        });
+      }
+      return;
     }
 
     await db.runAsync(
-      `INSERT INTO dispensing_records (id, prescription_id, item_index, patient_id, facility_id, medicine_id, quantity_prescribed, quantity_dispensed, quantity_remaining, status, dispensed_by_id, dispensed_by_name, idempotency_key, notes, version, created_at, updated_at, synced_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         quantity_dispensed = excluded.quantity_dispensed,
-         quantity_remaining = excluded.quantity_remaining,
-         status = excluded.status,
-         updated_at = excluded.updated_at,
-         synced_at = excluded.synced_at;`,
+      `INSERT INTO dispensing_records (
+        id, prescription_id, item_index, patient_id, facility_id, medicine_id,
+        quantity_prescribed, quantity_dispensed, quantity_remaining, status,
+        dispensed_by_id, dispensed_by_name, idempotency_key, notes, version,
+        created_at, updated_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        quantity_dispensed = excluded.quantity_dispensed,
+        quantity_remaining = excluded.quantity_remaining,
+        status = excluded.status,
+        dispensed_by_id = excluded.dispensed_by_id,
+        dispensed_by_name = COALESCE(excluded.dispensed_by_name, dispensing_records.dispensed_by_name),
+        notes = COALESCE(excluded.notes, dispensing_records.notes),
+        version = excluded.version,
+        updated_at = excluded.updated_at,
+        synced_at = excluded.synced_at;`,
       remoteRow.id,
       remoteRow.prescription_id,
       remoteRow.item_index ?? 0,
@@ -749,10 +763,13 @@ export const dispensingRepository = {
       remoteRow.idempotency_key || null,
       remoteRow.notes || null,
       remoteRow.version ?? 1,
-      remoteRow.created_at || new Date().toISOString(),
-      remoteRow.updated_at || new Date().toISOString(),
-      new Date().toISOString()
+      remoteRow.created_at || now,
+      remoteRow.updated_at || now,
+      now
     );
-    this.notifySubscribers();
+
+    if (!options?.suppressNotify) {
+      this.notifySubscribers();
+    }
   },
 };
