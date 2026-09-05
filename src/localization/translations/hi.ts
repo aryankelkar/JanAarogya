@@ -666,4 +666,37 @@ export const hi: TranslationSchema = {
     securityNotice: 'सुरक्षा सूचना',
     inPersonNotice: 'क्रेडेंशियल रीसेट करने से पहले व्यक्तिगत पहचान सत्यापन आवश्यक है।',
   },
+
+  accessBarriers: {
+    title: 'पहुंच में बाधाएं और यात्रा का बोझ',
+    distance: 'यात्रा का बोझ (दूरी / समय / दुर्गम क्षेत्र)',
+    transport: 'सीधे साधन का अभाव / अधिक किराया',
+    cost: 'दैनिक मजदूरी का नुकसान / आर्थिक तंगी',
+    childcare: 'बच्चों या बुजुर्गों की देखभाल की जिम्मेदारी',
+    mobility: 'चलने-फिरने में असमर्थ / बिस्तर पर होना',
+    none: 'कोई बड़ी बाधा नहीं',
+  },
+
+  careBlockers: {
+    // Canonical taxonomy mappings
+    WAITING_FOR_PATIENT: 'मरीज के आगमन या परामर्श की प्रतीक्षा',
+    WAITING_FOR_DOCTOR: 'मरीज अस्पताल पहुंच चुका है; डॉक्टर परामर्श की प्रतीक्षा',
+    WAITING_FOR_REFERRAL: 'रेफरल और अस्पताल स्थानांतरण प्रक्रिया जारी',
+    WAITING_FOR_FACILITY: 'अस्पताल बेड या उपकरण उपलब्धता की प्रतीक्षा',
+    WAITING_FOR_INVESTIGATION: 'लैब जांच / सैंपल प्रोसेसिंग लंबित',
+    WAITING_FOR_RESULT_REVIEW: 'जांच रिपोर्ट तैयार; डॉक्टर द्वारा समीक्षा की प्रतीक्षा',
+    WAITING_FOR_MEDICINE: 'दवा वितरण या फार्मेसी स्टॉक की प्रतीक्षा',
+    WAITING_FOR_FOLLOWUP: 'आशा कार्यकर्ता का फॉलो-अप या गृहभेंट बाकी',
+    WAITING_FOR_TRANSPORT: 'यातायात या वाहन सहायता की आवश्यकता',
+    EMERGENCY_ACTION_REQUIRED: 'आपातकालीन कदम आवश्यक; तत्काल चिकित्सीय देखभाल',
+    RESOLVED: 'उपचार प्रक्रिया पूर्ण; क्लिनिकल लूप संपन्न',
+
+    // Backward-compatible camelCase keys
+    waitingForPatient: 'मरीज के अस्पताल पहुंचने की प्रतीक्षा',
+    diagnosticPending: 'जांच (लैब) रिपोर्ट लंबित',
+    medicationPending: 'दवा वितरण बाकी',
+    specialistPending: 'विशेषज्ञ डॉक्टर का परामर्श आवश्यक',
+    followupPending: 'आशा कार्यकर्ता का फॉलो-अप बाकी',
+    resolved: 'उपचार प्रक्रिया सफलतापूर्वक संपन्न',
+  },
 };

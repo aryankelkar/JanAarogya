@@ -33,4 +33,6 @@ export * from './repositories/appointmentRepository';
 export * from './repositories/careObligationRepository';
 export * from './repositories/careNeedRepository';
 export * from './repositories/referralCommunicationRepository';
+export * from './repositories/careEpisodeRepository';
+export * from './repositories/ashaTaskRepository';
 export * from './fullSystemAcceptanceTest';

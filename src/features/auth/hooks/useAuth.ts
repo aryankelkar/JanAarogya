@@ -56,6 +56,7 @@ export function useAuth() {
           assignedCatchment: response.user.assignedCatchment,
           assignedBlock: response.user.assignedBlock,
           administrativeScope: response.user.administrativeScope,
+          staffIdentifier: response.user.staffIdentifier,
         });
         setLanguage(response.user.language);
         if (response.user.role === 'patient') {
@@ -276,6 +277,7 @@ export function useAuth() {
         assignedCatchment: response.user.assignedCatchment,
         assignedBlock: response.user.assignedBlock,
         administrativeScope: response.user.administrativeScope,
+        staffIdentifier: response.user.staffIdentifier,
       });
       setLanguage(response.user.language);
 
@@ -372,6 +374,7 @@ export function useAuth() {
         assignedCatchment: response.user.assignedCatchment,
         assignedBlock: response.user.assignedBlock,
         administrativeScope: response.user.administrativeScope,
+        staffIdentifier: response.user.staffIdentifier,
       });
       setLanguage(response.user.language);
       return true;

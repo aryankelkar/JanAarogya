@@ -36,6 +36,8 @@ import { facilityCapabilityRepository } from '../../storage/repositories/facilit
 import { facilityCapacityRepository } from '../../storage/repositories/facilityCapacityRepository';
 import { clinicalDocumentRepository } from '../../storage/repositories/clinicalDocumentRepository';
 import { facilityRepository } from '../../storage/repositories/facilityRepository';
+import { careEpisodeRepository } from '../../storage/repositories/careEpisodeRepository';
+import { ashaTaskRepository } from '../../storage/repositories/ashaTaskRepository';
 import { useSessionStore } from '../../core/sessionStore';
 import { logger } from '../../core/logger';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -74,6 +76,7 @@ const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
   facilities: 5,
   medicines: 10,
   patients: 10,
+  care_episodes: 12,
   facility_medicines: 15,
   encounters: 20,
   facility_capabilities: 12,
@@ -88,6 +91,7 @@ const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
   referrals: 40,
   care_gaps: 40,
   followups: 40,
+  asha_tasks: 41,
   prescriptions: 40,
   dispensing_records: 42,
   medicine_stock_transactions: 44,
@@ -129,26 +133,28 @@ const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
   facilities: ['id', 'name', 'type', 'district', 'block', 'created_at'],
   medicines: ['id', 'generic_name', 'brand_name', 'strength', 'dosage_form', 'category', 'therapeutic_class', 'is_essential', 'created_at', 'updated_at'],
   patients: ['id', 'demographics', 'registered_by_asha_id', 'household_id', 'created_at', 'updated_at'],
+  care_episodes: ['id', 'patient_id', 'status', 'severity', 'care_program', 'primary_care_need', 'access_barriers', 'current_blocker', 'started_at', 'closed_at', 'created_by', 'created_by_role', 'facility_id', 'version', 'created_at', 'updated_at'],
   facility_medicines: ['id', 'facility_id', 'medicine_id', 'quantity_on_hand', 'reorder_level', 'availability_status', 'last_updated_at', 'source', 'is_active', 'version', 'created_at', 'updated_at'],
   medicine_stock_transactions: ['id', 'facility_id', 'medicine_id', 'transaction_type', 'quantity', 'quantity_before', 'quantity_after', 'reference_id', 'actor_id', 'actor_role', 'device_id', 'idempotency_key', 'notes', 'version', 'created_at'],
   dispensing_records: ['id', 'prescription_id', 'item_index', 'patient_id', 'facility_id', 'medicine_id', 'quantity_prescribed', 'quantity_dispensed', 'quantity_remaining', 'status', 'dispensed_by_id', 'dispensed_by_name', 'idempotency_key', 'notes', 'version', 'created_at', 'updated_at'],
-  encounters: ['id', 'patient_id', 'type', 'performed_by', 'status', 'created_at', 'updated_at'],
+  encounters: ['id', 'patient_id', 'care_episode_id', 'type', 'performed_by', 'status', 'created_at', 'updated_at'],
   patient_consents: ['id', 'patient_id', 'requester_id', 'requester_role', 'requester_facility_id', 'purpose', 'resource_types', 'status', 'valid_from', 'valid_to', 'granted_at', 'granted_by', 'created_at', 'updated_at'],
   vitals: ['id', 'patient_id', 'encounter_id', 'recorded_by', 'values', 'recorded_at'],
   symptoms: ['id', 'patient_id', 'encounter_id', 'description', 'severity', 'duration_days', 'recorded_at'],
   risk_assessments: ['id', 'patient_id', 'encounter_id', 'tier', 'explanation', 'triggered_rules', 'created_at'],
-  diagnostic_orders: ['id', 'patient_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'doctor_notes', 'created_at', 'updated_at'],
+  diagnostic_orders: ['id', 'patient_id', 'care_episode_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'doctor_notes', 'cancellation_reason', 'created_at', 'updated_at'],
   referrals: [...REFERRAL_REMOTE_COLUMNS],
-  prescriptions: ['id', 'patient_id', 'doctor_id', 'encounter_id', 'items', 'notes', 'created_at'],
+  prescriptions: ['id', 'patient_id', 'care_episode_id', 'doctor_id', 'encounter_id', 'items', 'notes', 'created_at'],
   clinical_documents: ['id', 'patient_id', 'encounter_id', 'prescription_id', 'document_type', 'local_path', 'remote_storage_key', 'mime_type', 'file_size', 'checksum', 'captured_by', 'facility_id', 'version', 'is_deleted', 'created_at', 'updated_at'],
-  followups: ['id', 'patient_id', 'due_date', 'referral_id', 'status', 'instructions', 'created_at', 'updated_at'],
+  followups: ['id', 'patient_id', 'care_episode_id', 'due_date', 'referral_id', 'status', 'instructions', 'created_at', 'updated_at'],
+  asha_tasks: ['id', 'patient_id', 'care_episode_id', 'assigned_by', 'assigned_to', 'task_type', 'title', 'instructions', 'priority', 'due_at', 'status', 'completed_at', 'source_encounter_id', 'version', 'created_at', 'updated_at'],
   care_gaps: ['id', 'patient_id', 'type', 'description', 'detected_at', 'resolved_at'],
   consultation_messages: ['id', 'patient_id', 'sender_id', 'sender_role', 'content', 'created_at'],
   care_needs: ['id', 'patient_id', 'encounter_id', 'referral_id', 'urgency', 'care_level', 'required_service', 'required_specialty', 'inpatient_required', 'required_bed_type', 'oxygen_required', 'ventilator_required', 'dialysis_required', 'emergency_required', 'diagnostic_requirements', 'notes', 'created_by', 'version', 'created_at', 'updated_at'],
   facility_capabilities: ['id', 'facility_id', 'capability_type', 'capability_code', 'available', 'source_url', 'source_date', 'verified_at', 'version', 'created_at', 'updated_at'],
   facility_capacity: ['id', 'facility_id', 'capacity_type', 'total', 'occupied', 'reserved', 'blocked', 'reported_available', 'status', 'receiving_status', 'reported_at', 'reported_by', 'source', 'version', 'created_at', 'updated_at'],
 
-  appointments: ['id', 'patient_id', 'facility_id', 'doctor_id', 'encounter_id', 'referral_id', 'department', 'appointment_type', 'status', 'scheduled_at', 'checked_in_at', 'called_at', 'consultation_started_at', 'completed_at', 'notes', 'queue_number', 'estimated_wait_minutes', 'version', 'created_at', 'updated_at'],
+  appointments: ['id', 'patient_id', 'care_episode_id', 'facility_id', 'doctor_id', 'encounter_id', 'referral_id', 'department', 'appointment_type', 'status', 'scheduled_at', 'checked_in_at', 'called_at', 'consultation_started_at', 'completed_at', 'notes', 'queue_number', 'estimated_wait_minutes', 'version', 'created_at', 'updated_at'],
 
 };
 
@@ -516,6 +522,18 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
     try { sanitized.items = JSON.parse(sanitized.items); } catch { sanitized.items = []; }
   } else if (table === 'prescriptions' && !Array.isArray(sanitized.items)) {
     sanitized.items = [];
+  }
+
+  if (table === 'care_episodes') {
+    if (typeof sanitized.access_barriers === 'string') {
+      try { sanitized.access_barriers = JSON.parse(sanitized.access_barriers); } catch { sanitized.access_barriers = []; }
+    } else if (!Array.isArray(sanitized.access_barriers)) {
+      sanitized.access_barriers = [];
+    }
+  }
+
+  if (table === 'diagnostic_orders' && typeof sanitized.results_json === 'string') {
+    try { sanitized.results_json = JSON.parse(sanitized.results_json); } catch { /* preserve */ }
   }
 
   if (table === 'facility_capacity') {
@@ -1427,6 +1445,7 @@ export const syncEngine = {
       'medicines',
       'users',
       'patients',
+      'care_episodes',
       'facility_medicines',
       'encounters',
       'vitals',
@@ -1442,6 +1461,7 @@ export const syncEngine = {
       'facility_capabilities',
       'facility_capacity',
       'followups',
+      'asha_tasks',
       'care_gaps',
       'patient_consents',
       'clinical_documents',
@@ -1454,7 +1474,7 @@ export const syncEngine = {
         let query = supabase.from(table).select('*').limit(500);
 
         if (oldWatermark) {
-          if (['medicines', 'patients', 'encounters', 'referrals', 'followups', 'users', 'diagnostic_orders', 'patient_consents', 'facility_medicines', 'dispensing_records', 'clinical_documents'].includes(table)) {
+          if (['medicines', 'patients', 'care_episodes', 'encounters', 'referrals', 'followups', 'asha_tasks', 'users', 'diagnostic_orders', 'patient_consents', 'facility_medicines', 'dispensing_records', 'clinical_documents'].includes(table)) {
             query = query.gt('updated_at', oldWatermark);
           } else if (['vitals', 'symptoms'].includes(table)) {
             query = query.gt('recorded_at', oldWatermark);
@@ -1497,6 +1517,7 @@ export const syncEngine = {
             if (table === 'facilities') await facilityRepository.applyRemoteUpdate(row);
             else if (table === 'medicines') await medicineRepository.applyRemoteMedicine(row);
             else if (table === 'patients') await patientRepository.applyRemoteUpdate(row);
+            else if (table === 'care_episodes') await careEpisodeRepository.upsertFromRemote(row);
             else if (table === 'facility_medicines') await medicineRepository.applyRemoteUpdate(row);
             else if (table === 'dispensing_records') await dispensingRepository.applyRemoteUpdate(row);
             else if (table === 'medicine_stock_transactions') await medicineRepository.applyRemoteTransaction(row);
@@ -1512,6 +1533,7 @@ export const syncEngine = {
             else if (table === 'facility_capabilities') await facilityCapabilityRepository.applyRemoteUpdate(row);
             else if (table === 'facility_capacity') await facilityCapacityRepository.applyRemoteUpdate(row);
             else if (table === 'followups') await followupRepository.applyRemoteUpdate(row);
+            else if (table === 'asha_tasks') await ashaTaskRepository.upsertFromRemote(row);
             else if (table === 'care_gaps') await careGapRepository.applyRemoteUpdate(row);
             else if (table === 'patient_consents') await consentRepository.applyRemoteUpdate(row);
             else if (table === 'clinical_documents') await clinicalDocumentRepository.applyRemoteUpdate(row);

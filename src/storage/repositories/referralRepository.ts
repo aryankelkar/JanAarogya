@@ -1283,4 +1283,126 @@ export const referralRepository = {
     const updated = await this.getById(params.id);
     return { success: true, referral: updated || undefined };
   },
+
+  /**
+   * Record physical patient arrival directly from doctor/OPD intake.
+   * Advances referral to 'Patient Reached' with full audit logging and sync outbox persistence.
+   */
+  async directIntakeArrival(params: {
+    referralId: string;
+    doctorId: string;
+    facilityId: string;
+    notes?: string;
+  }): Promise<{ success: boolean; referral?: Referral; error?: string }> {
+    return this.intakeReferral({
+      referralId: params.referralId,
+      doctorId: params.doctorId,
+      doctorFacilityId: params.facilityId,
+      notes: params.notes || 'Patient physical arrival recorded via OPD direct intake',
+    });
+  },
+
+  /**
+   * Referral Completion & Quality Analytics (SIH 26133).
+   * Computes true end-to-end referral progression metrics:
+   * - Total Referrals Created
+   * - Reached Facility Count & % (patients who reached physical facility)
+   * - Completed Consultation Count & % (closed-loop clinical consultations)
+   * - Drop-off Count (Cancelled, Rejected, or abandoned > 7 days)
+   * - Average Turnaround Time (in hours from creation to completion)
+   */
+  async getReferralCompletionAnalytics(facilityId?: string): Promise<{
+    totalCreated: number;
+    totalReached: number;
+    reachedPercentage: number;
+    totalCompleted: number;
+    completionPercentage: number;
+    dropOffCount: number;
+    averageTurnaroundHours: number;
+  }> {
+    const db = await getDatabase();
+    let whereClause = 'WHERE is_deleted = 0';
+    const params: any[] = [];
+
+    if (facilityId && facilityId !== 'fac_hospital_queue') {
+      whereClause += ' AND (to_facility_id = ? OR from_facility_id = ?)';
+      params.push(facilityId, facilityId);
+    }
+
+    const rows = await db.getAllAsync<ReferralRow>(
+      `SELECT id, status, status_history, created_at, updated_at FROM referrals ${whereClause};`,
+      ...params
+    );
+
+    const totalCreated = rows.length;
+    if (totalCreated === 0) {
+      return {
+        totalCreated: 0,
+        totalReached: 0,
+        reachedPercentage: 0,
+        totalCompleted: 0,
+        completionPercentage: 0,
+        dropOffCount: 0,
+        averageTurnaroundHours: 0,
+      };
+    }
+
+    let totalReached = 0;
+    let totalCompleted = 0;
+    let dropOffCount = 0;
+    let totalTurnaroundMs = 0;
+    let completedTurnaroundCount = 0;
+
+    const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+    for (const r of rows) {
+      let history: ReferralStatusEntry[] = [];
+      try {
+        history = JSON.parse(r.status_history || '[]');
+      } catch {
+        history = [];
+      }
+
+      const hasReached =
+        ['Patient Reached', 'In Consultation', 'Consulted', 'Consultation Completed', 'Treatment Recorded', 'Completed'].includes(r.status) ||
+        history.some((h) => h.status === 'Patient Reached' || h.status === 'In Consultation');
+
+      if (hasReached) {
+        totalReached++;
+      }
+
+      if (r.status === 'Completed') {
+        totalCompleted++;
+        const createdMs = new Date(r.created_at).getTime();
+        const completedMs = new Date(r.updated_at).getTime();
+        if (completedMs > createdMs) {
+          totalTurnaroundMs += (completedMs - createdMs);
+          completedTurnaroundCount++;
+        }
+      } else if (r.status === 'Rejected' || r.status === 'Cancelled') {
+        dropOffCount++;
+      } else if (['Created', 'Routed'].includes(r.status)) {
+        const createdMs = new Date(r.created_at).getTime();
+        if (createdMs < sevenDaysAgoMs) {
+          dropOffCount++;
+        }
+      }
+    }
+
+    const reachedPercentage = totalCreated > 0 ? Math.round((totalReached / totalCreated) * 100) : 0;
+    const completionPercentage = totalCreated > 0 ? Math.round((totalCompleted / totalCreated) * 100) : 0;
+    const averageTurnaroundHours = completedTurnaroundCount > 0
+      ? Math.round((totalTurnaroundMs / (completedTurnaroundCount * 3600000)) * 10) / 10
+      : 0;
+
+    return {
+      totalCreated,
+      totalReached,
+      reachedPercentage,
+      totalCompleted,
+      completionPercentage,
+      dropOffCount,
+      averageTurnaroundHours,
+    };
+  },
 };

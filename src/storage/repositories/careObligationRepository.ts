@@ -19,13 +19,15 @@ import { diagnosticRepository } from './diagnosticRepository';
 import { childPathwayService } from '../../features/carePlan/services/childPathwayService';
 import { chronicCareService } from '../../features/carePlan/services/chronicCareService';
 import { prescriptionRepository } from './prescriptionRepository';
+import { medicineRepository } from './medicineRepository';
 import { patientRepository } from './patientRepository';
+import { ashaTaskRepository } from './ashaTaskRepository';
 import { logger } from '../../core/logger';
 
 /**
  * Helper to compute fulfillment status directly from SQLite to avoid repository cycles.
  */
-async function getRxFulfillmentStatus(rx: any): Promise<'PENDING' | 'PARTIALLY_DISPENSED' | 'DISPENSED'> {
+export async function getRxFulfillmentStatus(rx: any): Promise<'PENDING' | 'PARTIALLY_DISPENSED' | 'DISPENSED'> {
   const db = await getDatabase();
   const rows = await db.getAllAsync<{ item_index: number; total_dispensed: number }>(
     `SELECT item_index, SUM(quantity_dispensed) as total_dispensed 
@@ -223,21 +225,85 @@ export const careObligationRepository = {
         });
       }
 
-      // 5. Evaluate Active Prescriptions & Medication Dispensing Fulfillment
+      // 5. Evaluate Active Prescriptions & Granular Medication Dispensing Fulfillment
       const activeRx = await prescriptionRepository.getByPatient(patientId);
       for (const rx of activeRx) {
-        const overallStatus = await getRxFulfillmentStatus(rx);
+        const items = rx.items || [];
+        if (items.length === 0) continue;
 
-        if (overallStatus === 'PENDING') {
+        // Query per-item dispensing progress from dispensing_records
+        const dispRows = await db.getAllAsync<{ item_index: number; total_dispensed: number; status: string }>(
+          `SELECT item_index, SUM(quantity_dispensed) as total_dispensed, MAX(status) as status
+           FROM dispensing_records 
+           WHERE prescription_id = ? 
+           GROUP BY item_index;`,
+          rx.id
+        );
+        const dispMap = new Map<number, { totalDispensed: number; status: string }>();
+        for (const r of dispRows) {
+          dispMap.set(r.item_index, { totalDispensed: r.total_dispensed || 0, status: r.status });
+        }
+
+        for (let idx = 0; idx < items.length; idx++) {
+          const item = items[idx];
+          const dispensedInfo = dispMap.get(idx);
+          const dispensed = dispensedInfo?.totalDispensed || 0;
+          const prescribed = (item as any).quantity || (item.durationDays ? item.durationDays * 2 : 10);
+          const remaining = Math.max(0, prescribed - dispensed);
+
+          if (remaining <= 0) {
+            // Completely fulfilled - no active obligation needed
+            continue;
+          }
+
+          const isPartial = dispensed > 0;
+          const medName = item.medicineName || `Medication #${idx + 1}`;
+          const dosage = item.dosage || '';
+          const instructions = item.instructions || '';
+
+          // Look up current facility stock & nearby alternatives if stocked out
+          let stockNotice = '';
+          let isStockedOut = false;
+          let altFacilityHint: string | undefined;
+
+          try {
+            if (rx.facilityId) {
+              const availabilityList = await medicineRepository.searchAvailability(medName, rx.facilityId);
+              const localMatch = availabilityList.find((a) => a.facilityId === rx.facilityId);
+              if (localMatch && (localMatch.availableQuantity ?? 0) <= 0) {
+                isStockedOut = true;
+                // Find nearby alternative facility with active stock
+                const allAvail = await medicineRepository.searchAvailability(medName);
+                const altMatch = allAvail.find((a) => a.facilityId !== rx.facilityId && (a.availableQuantity ?? 0) > 0);
+                if (altMatch) {
+                  altFacilityHint = altMatch.facilityName;
+                  stockNotice = ` [Stockout at facility; in stock at ${altMatch.facilityName}]`;
+                } else {
+                  stockNotice = ' [Stockout across local network]';
+                }
+              }
+            }
+          } catch {
+            // Stock lookup is advisory
+          }
+
+          const obligationId = `obl_rx_${rx.id}_item_${idx}`;
+          const title = isPartial
+            ? `Collect Balance: ${medName} (${remaining} remaining)`
+            : `Collect Medication: ${medName}`;
+          const description = isPartial
+            ? `${dispensed} of ${prescribed} units dispensed. ${remaining} units remaining to fulfill (${dosage}).${stockNotice}`
+            : `Prescribed: ${prescribed} units (${dosage}). ${instructions ? `${instructions}.` : ''}${stockNotice}`;
+
           obligations.push({
-            id: `obl_rx_disp_${rx.id}`,
+            id: obligationId,
             patientId,
             type: 'MEDICATION_ADHERENCE',
-            status: 'PENDING',
-            clinicalUrgency: 'routine',
-            priority: 48,
-            title: 'Collect Prescribed Medication',
-            description: 'Prescription issued by doctor. Collect medicines from the hospital pharmacy.',
+            status: isPartial ? 'IN_PROGRESS' : isStockedOut ? 'OVERDUE' : 'PENDING',
+            clinicalUrgency: isStockedOut ? 'urgent' : 'routine',
+            priority: isStockedOut ? 65 : isPartial ? 46 : 48,
+            title,
+            description,
             dueAt: rx.createdAt,
             facilityId: rx.facilityId,
             assignedRole: 'patient',
@@ -245,33 +311,21 @@ export const careObligationRepository = {
             sourceEntityId: rx.id,
             actionType: 'collect_medicine',
             actionRoute: 'PatientReminders',
-            metadata: { prescriptionId: rx.id, status: 'PENDING' },
-            createdAt: rx.createdAt,
-            updatedAt: rx.createdAt,
-          });
-        } else if (overallStatus === 'PARTIALLY_DISPENSED') {
-          obligations.push({
-            id: `obl_rx_disp_${rx.id}`,
-            patientId,
-            type: 'MEDICATION_ADHERENCE',
-            status: 'IN_PROGRESS',
-            clinicalUrgency: 'routine',
-            priority: 46,
-            title: 'Collect Remaining Medication',
-            description: 'Some prescribed medicines were dispensed. Collect the remaining medication from pharmacy.',
-            dueAt: rx.createdAt,
-            facilityId: rx.facilityId,
-            assignedRole: 'patient',
-            sourceEntity: 'prescriptions',
-            sourceEntityId: rx.id,
-            actionType: 'collect_medicine',
-            actionRoute: 'PatientReminders',
-            metadata: { prescriptionId: rx.id, status: 'PARTIALLY_DISPENSED' },
+            metadata: {
+              prescriptionId: rx.id,
+              itemIndex: idx,
+              medicineName: medName,
+              quantityPrescribed: prescribed,
+              quantityDispensed: dispensed,
+              quantityRemaining: remaining,
+              status: isPartial ? 'PARTIALLY_DISPENSED' : 'PENDING',
+              isStockedOut,
+              alternativeFacility: altFacilityHint,
+            },
             createdAt: rx.createdAt,
             updatedAt: rx.createdAt,
           });
         }
-        // When overallStatus === 'DISPENSED': No collection obligation generated!
       }
 
       const latestVitalsRows = await db.getAllAsync<any>(
@@ -322,6 +376,43 @@ export const careObligationRepository = {
           actionRoute: row.action_route ?? undefined,
           createdAt: row.created_at,
           updatedAt: row.updated_at,
+        });
+      }
+
+      // 8. Evaluate Active Delegated ASHA Tasks
+      try {
+        const ashaTasks = await ashaTaskRepository.getTasksForPatient(patientId);
+        for (const task of ashaTasks.filter(
+          (t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS' || t.status === 'OVERDUE'
+        )) {
+          const dueMs = new Date(task.dueAt).getTime();
+          const isOverdue = currentMs > dueMs;
+          const overdueDays = isOverdue ? Math.floor((currentMs - dueMs) / (24 * 60 * 60 * 1000)) : 0;
+          obligations.push({
+            id: `obl_task_${task.id}`,
+            patientId,
+            type: 'ASHA_TASK',
+            status: isOverdue ? 'OVERDUE' : task.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'PENDING',
+            clinicalUrgency: task.priority === 'URGENT' ? 'urgent' : task.priority === 'HIGH' ? 'high' : 'routine',
+            priority: task.priority === 'URGENT' ? 75 : task.priority === 'HIGH' ? 60 : 42,
+            title: `ASHA Field Action: ${task.title}`,
+            description: task.instructions || `Task type: ${task.taskType}. Action required by community health worker.`,
+            dueAt: task.dueAt,
+            overdueDays,
+            assignedRole: 'asha',
+            sourceEntity: 'asha_tasks',
+            sourceEntityId: task.id,
+            actionType: 'execute_task',
+            actionRoute: 'AshaDailyWorklist',
+            metadata: { taskId: task.id, careEpisodeId: task.careEpisodeId, taskType: task.taskType },
+            createdAt: task.createdAt,
+            updatedAt: task.updatedAt,
+          });
+        }
+      } catch (taskErr) {
+        logger.warn('careObligationRepository', 'Error evaluating ASHA tasks for obligations', {
+          patientId,
+          error: String(taskErr),
         });
       }
     } catch (err) {

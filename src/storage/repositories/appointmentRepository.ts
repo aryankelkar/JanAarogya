@@ -25,6 +25,7 @@ type SQLiteDb = Awaited<ReturnType<typeof getDatabase>>;
 interface AppointmentRow {
   id: string;
   patient_id: string;
+  care_episode_id?: string | null;
   facility_id: string;
   doctor_id: string | null;
   encounter_id: string | null;
@@ -50,6 +51,7 @@ function mapRowToAppointment(row: AppointmentRow): Appointment {
   return {
     id: row.id,
     patientId: row.patient_id,
+    careEpisodeId: row.care_episode_id ?? undefined,
     facilityId: row.facility_id,
     doctorId: row.doctor_id ?? undefined,
     encounterId: row.encounter_id ?? undefined,
@@ -75,6 +77,7 @@ function mapRowToAppointment(row: AppointmentRow): Appointment {
 export interface CreateAppointmentInput {
   id?: string;
   patientId: string;
+  careEpisodeId?: string;
   facilityId: string;
   doctorId?: string;
   encounterId?: string;
@@ -111,12 +114,13 @@ export const appointmentRepository = {
 
     await db.runAsync(
       `INSERT INTO appointments (
-        id, patient_id, facility_id, doctor_id, encounter_id, referral_id,
+        id, patient_id, care_episode_id, facility_id, doctor_id, encounter_id, referral_id,
         department, appointment_type, status, scheduled_at, notes,
         version, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?, ?, 1, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?, ?, 1, ?, ?);`,
       id,
       input.patientId,
+      input.careEpisodeId ?? null,
       input.facilityId,
       input.doctorId ?? null,
       input.encounterId ?? null,
@@ -138,6 +142,7 @@ export const appointmentRepository = {
         payload: {
           id,
           patient_id: input.patientId,
+          care_episode_id: input.careEpisodeId ?? null,
           facility_id: input.facilityId,
           doctor_id: input.doctorId ?? null,
           encounter_id: input.encounterId ?? null,

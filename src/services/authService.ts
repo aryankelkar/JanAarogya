@@ -17,6 +17,7 @@ import {
 } from '../features/auth/validation/authSchemas';
 import { patientAuthService } from './patientAuthService';
 import { resolveCanonicalStaff } from '../core/staffDirectory';
+import { generateStaffIdentifier } from '../core/staffIdGenerator';
 
 const AUTH_TOKEN_KEY = 'jan_aarogya_auth_token';
 const AUTH_USER_KEY = 'jan_aarogya_auth_user';
@@ -130,6 +131,7 @@ export const authService = {
             phone: dbUser?.phone || '',
             facilityId: dbUser?.facility_id,
             assignedBlock: dbUser?.assigned_block || 'Karjat',
+            staffIdentifier: dbUser?.staff_identifier,
             language: 'en',
             createdAt: sessionUser.created_at || new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -653,6 +655,7 @@ export const authService = {
         assignedCatchment: mappedProfile.assignedCatchment,
         assignedBlock: mappedProfile.assignedBlock,
         administrativeScope: mappedProfile.administrativeScope,
+        staffIdentifier: mappedProfile.staffIdentifier,
         language: authoritativeRole === 'asha' ? 'mr' : 'en',
         createdAt: mappedProfile.createdAt,
         updatedAt: mappedProfile.updatedAt,
@@ -706,15 +709,36 @@ export const authService = {
     }
 
     const userId = `usr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const staffId = validated.data.role !== 'patient' ? generateStaffIdentifier(validated.data.role as any) : undefined;
     const user: User = {
       id: userId,
       role: validated.data.role,
       name: validated.data.name,
       phone: validated.data.phone,
       language: validated.data.language,
+      staffIdentifier: staffId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+
+    if (validated.data.role !== 'patient') {
+      try {
+        await profileRepository.upsert({
+          id: userId,
+          role: validated.data.role,
+          name: validated.data.name,
+          phone: validated.data.phone,
+          staffIdentifier: staffId,
+          assignedCatchment: 'Karjat',
+          assignedBlock: 'Karjat',
+          status: 'active',
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        });
+      } catch (profErr) {
+        logger.warn('AuthService', 'Notice creating profile during registration', { error: String(profErr) });
+      }
+    }
 
     const token = `token_${Date.now()}`;
     await persistSecureSession(user, token);

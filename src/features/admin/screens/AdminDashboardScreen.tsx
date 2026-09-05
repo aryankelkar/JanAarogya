@@ -18,7 +18,7 @@ import { AppHeader } from '../../../components/layout/AppHeader';
 import { ScreenContainer } from '../../../components/layout/ScreenContainer';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { StatusBadge } from '../../../components/StatusBadge';
-import { adminService, SystemOverviewMetrics } from '../../../services/adminService';
+import { adminService, SystemOverviewMetrics, PublicHealthQualityMetrics } from '../../../services/adminService';
 import { useSessionStore } from '../../../core/sessionStore';
 import { AdminStackParamList } from '../../../types/navigation';
 import { colors, roleColors, spacing, typography, layout } from '../../../core/theme';
@@ -40,13 +40,18 @@ export const AdminDashboardScreen: React.FC = () => {
     pendingSyncCount: 0,
     conflictCount: 0,
   });
+  const [qualityMetrics, setQualityMetrics] = useState<PublicHealthQualityMetrics | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await adminService.getSystemMetrics();
+      const [data, qData] = await Promise.all([
+        adminService.getSystemMetrics(),
+        adminService.getPublicHealthQualityMetrics(),
+      ]);
       setMetrics(data);
+      setQualityMetrics(qData);
     } catch (err) {
       logger.error('AdminDashboard', 'Failed to load system metrics', { error: String(err) });
     } finally {
@@ -132,6 +137,201 @@ export const AdminDashboardScreen: React.FC = () => {
               </View>
             </View>
           </View>
+
+          {/* Public Health Quality Governance KPIs (SIH 26133) */}
+          {qualityMetrics && (
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <View>
+                  <Text style={styles.sectionTitleText}>Public health quality indicators</Text>
+                  <Text style={styles.sectionSubtitleText}>
+                    Non-identifiable Maharashtra clinical outcome & access governance (SIH 26133)
+                  </Text>
+                </View>
+                <StatusBadge
+                  label="Quality Verified"
+                  variant="success"
+                  size="sm"
+                />
+              </View>
+
+              <View style={styles.metricsGrid}>
+                {/* 1. Referral Completion */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: colors.successBg }]}>
+                      <AppIcon name="check" size="sm" color={colors.success} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.referralCompletion.timePeriod}</Text>
+                  </View>
+                  <Text style={[styles.metricValueText, { color: colors.success }]}>
+                    {qualityMetrics.referralCompletion.displayValue}
+                  </Text>
+                  <Text style={styles.metricLabelText}>Referral completion</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.referralCompletion.numerator} / {qualityMetrics.referralCompletion.denominator} {qualityMetrics.referralCompletion.numeratorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.referralCompletion.freshness}</Text>
+                </View>
+
+                {/* 2. Referral Drop-off */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: (qualityMetrics.referralDropoff.percentage || 0) > 20 ? colors.dangerBg : colors.infoBg }]}>
+                      <AppIcon name="warning" size="sm" color={(qualityMetrics.referralDropoff.percentage || 0) > 20 ? colors.danger : colors.info} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.referralDropoff.timePeriod}</Text>
+                  </View>
+                  <Text style={[styles.metricValueText, { color: (qualityMetrics.referralDropoff.percentage || 0) > 20 ? colors.danger : colors.textPrimary }]}>
+                    {qualityMetrics.referralDropoff.displayValue}
+                  </Text>
+                  <Text style={styles.metricLabelText}>Referral drop-off</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.referralDropoff.numerator} / {qualityMetrics.referralDropoff.denominator} {qualityMetrics.referralDropoff.numeratorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.referralDropoff.freshness}</Text>
+                </View>
+
+                {/* 3. High-Risk Follow-up */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: roleColors.patient.subtle }]}>
+                      <AppIcon name="pulse" size="sm" color={roleColors.patient.primary} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.highRiskFollowup.timePeriod}</Text>
+                  </View>
+                  <Text style={[styles.metricValueText, { color: roleColors.patient.primary }]}>
+                    {qualityMetrics.highRiskFollowup.displayValue}
+                  </Text>
+                  <Text style={styles.metricLabelText}>High-risk follow-up</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.highRiskFollowup.numerator} / {qualityMetrics.highRiskFollowup.denominator} {qualityMetrics.highRiskFollowup.numeratorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.highRiskFollowup.freshness}</Text>
+                </View>
+
+                {/* 4. Overdue Follow-ups */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: qualityMetrics.overdueFollowups.numerator > 0 ? colors.warningBg : colors.successBg }]}>
+                      <AppIcon name="time" size="sm" color={qualityMetrics.overdueFollowups.numerator > 0 ? colors.warning : colors.success} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.overdueFollowups.timePeriod}</Text>
+                  </View>
+                  <Text style={[styles.metricValueText, { color: qualityMetrics.overdueFollowups.numerator > 0 ? colors.warning : colors.success }]}>
+                    {qualityMetrics.overdueFollowups.displayValue}
+                  </Text>
+                  <Text style={styles.metricLabelText}>Overdue follow-ups</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.overdueFollowups.numerator} / {qualityMetrics.overdueFollowups.denominator} {qualityMetrics.overdueFollowups.numeratorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.overdueFollowups.freshness}</Text>
+                </View>
+
+                {/* 5. Diagnostic TAT */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: colors.infoBg }]}>
+                      <AppIcon name="pulse" size="sm" color={colors.info} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.diagnosticTat.timePeriod}</Text>
+                  </View>
+                  <Text style={styles.metricValueText}>{qualityMetrics.diagnosticTat.displayValue}</Text>
+                  <Text style={styles.metricLabelText}>Diagnostic TAT</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.diagnosticTat.numerator}h across {qualityMetrics.diagnosticTat.denominator} {qualityMetrics.diagnosticTat.denominatorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.diagnosticTat.freshness}</Text>
+                </View>
+
+                {/* 6. Medicine Fulfillment */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: colors.successBg }]}>
+                      <AppIcon name="medical" size="sm" color={colors.success} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.medicineFulfillment.timePeriod}</Text>
+                  </View>
+                  <Text style={[styles.metricValueText, { color: colors.success }]}>
+                    {qualityMetrics.medicineFulfillment.displayValue}
+                  </Text>
+                  <Text style={styles.metricLabelText}>Medicine fulfillment</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.medicineFulfillment.numerator} / {qualityMetrics.medicineFulfillment.denominator} {qualityMetrics.medicineFulfillment.numeratorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.medicineFulfillment.freshness}</Text>
+                </View>
+
+                {/* 7. Medicine Stockouts */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: (qualityMetrics.medicineStockouts.percentage || 0) > 15 ? colors.dangerBg : colors.primaryLight }]}>
+                      <AppIcon name="medical" size="sm" color={(qualityMetrics.medicineStockouts.percentage || 0) > 15 ? colors.danger : colors.primary} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.medicineStockouts.timePeriod}</Text>
+                  </View>
+                  <Text style={[styles.metricValueText, { color: (qualityMetrics.medicineStockouts.percentage || 0) > 15 ? colors.danger : colors.textPrimary }]}>
+                    {qualityMetrics.medicineStockouts.displayValue}
+                  </Text>
+                  <Text style={styles.metricLabelText}>Medicine stockouts</Text>
+                  <Text style={styles.qualityTileSub}>
+                    {qualityMetrics.medicineStockouts.numerator} / {qualityMetrics.medicineStockouts.denominator} {qualityMetrics.medicineStockouts.denominatorLabel}
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.medicineStockouts.freshness}</Text>
+                </View>
+
+                {/* 8. Consultation Waiting Time */}
+                <View style={styles.qualityCard}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: colors.infoBg }]}>
+                      <AppIcon name="time" size="sm" color={colors.info} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.consultationWaitTime.timePeriod}</Text>
+                  </View>
+                  <Text style={styles.metricValueText}>{qualityMetrics.consultationWaitTime.displayValue}</Text>
+                  <Text style={styles.metricLabelText}>Consultation wait time</Text>
+                  <Text style={styles.qualityTileSub}>
+                    Avg arrival to MO consult start
+                  </Text>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.consultationWaitTime.freshness}</Text>
+                </View>
+
+                {/* 9. Active Care Blockers */}
+                <View style={[styles.qualityCard, styles.qualityCardFullWidth]}>
+                  <View style={styles.qualityCardTop}>
+                    <View style={[styles.metricIconBox, { backgroundColor: qualityMetrics.activeCareBlockers.numerator > 0 ? colors.warningBg : colors.successBg }]}>
+                      <AppIcon name="hospital" size="sm" color={qualityMetrics.activeCareBlockers.numerator > 0 ? colors.warning : colors.success} />
+                    </View>
+                    <Text style={styles.qualityTimeTag}>{qualityMetrics.activeCareBlockers.timePeriod}</Text>
+                  </View>
+                  <View style={styles.blockerSummaryRow}>
+                    <View>
+                      <Text style={[styles.metricValueText, { color: qualityMetrics.activeCareBlockers.numerator > 0 ? colors.warning : colors.success }]}>
+                        {qualityMetrics.activeCareBlockers.displayValue}
+                      </Text>
+                      <Text style={styles.metricLabelText}>Active care blockers</Text>
+                      <Text style={styles.qualityTileSub}>
+                        {qualityMetrics.activeCareBlockers.numerator} / {qualityMetrics.activeCareBlockers.denominator} {qualityMetrics.activeCareBlockers.numeratorLabel}
+                      </Text>
+                    </View>
+                    {/* Blocker Breakdown Pills */}
+                    <View style={styles.blockerPillsContainer}>
+                      {Object.entries(qualityMetrics.activeCareBlockers.breakdown || {}).map(([blockerKey, count]) => (
+                        <View key={blockerKey} style={styles.blockerPill}>
+                          <Text style={styles.blockerPillName}>{blockerKey.replace('WAITING_FOR_', '').replace('_', ' ')}</Text>
+                          <Text style={styles.blockerPillCount}>{count}</Text>
+                        </View>
+                      ))}
+                      {Object.keys(qualityMetrics.activeCareBlockers.breakdown || {}).length === 0 && (
+                        <Text style={styles.noBlockersText}>No care delays detected across active cohort</Text>
+                      )}
+                    </View>
+                  </View>
+                  <Text style={styles.qualityFreshnessTag}>⚡ {qualityMetrics.activeCareBlockers.freshness}</Text>
+                </View>
+              </View>
+            </View>
+          )}
 
           {/* SECTION 2: User Provisioning & Directory */}
           <View style={styles.sectionBlock}>
@@ -451,5 +651,93 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  qualityTileSub: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.textMuted,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  qualityCard: {
+    flex: 1,
+    minWidth: 140,
+    backgroundColor: colors.background,
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  qualityCardFullWidth: {
+    minWidth: '100%',
+    flexBasis: '100%',
+  },
+  qualityCardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  qualityTimeTag: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.textMuted,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  qualityFreshnessTag: {
+    ...typography.caption,
+    fontSize: 9,
+    color: colors.textMuted,
+    marginTop: spacing.xs,
+    textAlign: 'center',
+  },
+  blockerSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    flexWrap: 'wrap',
+  },
+  blockerPillsContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  blockerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    gap: spacing.xs,
+  },
+  blockerPillName: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.textSecondary,
+    fontWeight: '500',
+  },
+  blockerPillCount: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.warning,
+    fontWeight: '700',
+  },
+  noBlockersText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.success,
+    fontStyle: 'italic',
   },
 });

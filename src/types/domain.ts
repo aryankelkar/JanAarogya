@@ -162,6 +162,7 @@ export interface User {
   assignedCatchment?: string;
   assignedBlock?: string;
   administrativeScope?: string;
+  staffIdentifier?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -331,9 +332,97 @@ export interface TeleconsultationSession {
   updatedAt: string;
 }
 
+export type CareEpisodeStatus = 'ACTIVE' | 'RESOLVED' | 'CLOSED' | 'CANCELLED';
+export type CareProgram = 'GENERAL' | 'MATERNAL' | 'CHILD' | 'NCD' | 'INFECTIOUS_DISEASE' | 'OTHER';
+export type CareBlocker =
+  | 'WAITING_FOR_PATIENT'
+  | 'WAITING_FOR_DOCTOR'
+  | 'WAITING_FOR_REFERRAL'
+  | 'WAITING_FOR_FACILITY'
+  | 'WAITING_FOR_INVESTIGATION'
+  | 'WAITING_FOR_RESULT_REVIEW'
+  | 'WAITING_FOR_MEDICINE'
+  | 'WAITING_FOR_FOLLOWUP'
+  | 'WAITING_FOR_TRANSPORT'
+  | 'EMERGENCY_ACTION_REQUIRED'
+  | 'RESOLVED';
+
+export type AccessBarrierType =
+  | 'TRAVEL_BURDEN'
+  | 'TRANSPORT'
+  | 'COST'
+  | 'SPECIALIST_UNAVAILABLE'
+  | 'DIAGNOSTIC_UNAVAILABLE'
+  | 'MEDICINE_UNAVAILABLE'
+  | 'CONNECTIVITY'
+  | 'LANGUAGE'
+  | 'PATIENT_UNAVAILABLE'
+  | 'FACILITY_ACCESS'
+  | 'OTHER';
+
+export interface AccessBarrier {
+  type: AccessBarrierType;
+  description?: string;
+  distanceKm?: number; // Optional quantitative parameter; TRAVEL_BURDEN is a composite factor of travel time, terrain, transit availability, cost, and distance
+  reportedAt: string;
+}
+
+export interface CareEpisode {
+  id: string;
+  patientId: string;
+  status: CareEpisodeStatus;
+  severity: 'ROUTINE' | 'MODERATE' | 'HIGH' | 'EMERGENCY';
+  careProgram: CareProgram;
+  primaryCareNeed?: string;
+  accessBarriers?: AccessBarrier[];
+  currentBlocker: CareBlocker; // Derived/cached read projection
+  startedAt: string;
+  closedAt?: string;
+  createdBy: string;
+  createdByRole: UserRole;
+  facilityId?: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  syncedAt?: string;
+}
+
+export type AshaTaskType =
+  | 'FOLLOW_UP_VISIT'
+  | 'BP_MONITORING'
+  | 'BLOOD_GLUCOSE_CHECK'
+  | 'MEDICINE_COMPLIANCE'
+  | 'DIAGNOSTIC_COORDINATION'
+  | 'MATERNAL_OBSERVATION'
+  | 'CHILD_IMMUNIZATION_CHECK'
+  | 'SYMPTOM_ASSESSMENT';
+
+export type AshaTaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'OVERDUE';
+
+export interface AshaTask {
+  id: string;
+  patientId: string;
+  careEpisodeId: string;
+  assignedBy: string;
+  assignedTo: string;
+  taskType: AshaTaskType;
+  title: string;
+  instructions?: string;
+  priority: 'ROUTINE' | 'URGENT' | 'HIGH';
+  dueAt: string;
+  status: AshaTaskStatus;
+  completedAt?: string;
+  sourceEncounterId?: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  syncedAt?: string;
+}
+
 export interface Encounter {
   id: string;
   patientId: string;
+  careEpisodeId?: string;
   facilityId?: string;
   type: EncounterType;
   status: EncounterStatus;
@@ -402,6 +491,7 @@ export interface Prescription {
   id: string;
   encounterId: string;
   patientId: string;
+  careEpisodeId?: string;
   doctorId: string;
   facilityId?: string;
   items: PrescriptionItem[];
@@ -523,6 +613,7 @@ export interface Referral {
   id: string;
   patientId: string;
   encounterId?: string;
+  careEpisodeId?: string;
   createdBy: string;
   acceptedBy?: string;
   acceptedAt?: string;
@@ -556,6 +647,7 @@ export type FollowupStatus = 'pending' | 'completed' | 'missed';
 export interface Followup {
   id: string;
   patientId: string;
+  careEpisodeId?: string;
   referralId?: string;
   assignedAshaId?: string;
   dueDate: string;
@@ -787,9 +879,12 @@ export type DiagnosticOrderStatus =
   | 'SAMPLE_COLLECTED'
   | 'PROCESSING'
   | 'RESULT_AVAILABLE'
+  | 'VERIFIED'
   | 'REVIEWED'
+  | 'ACTIONED'
   | 'CANCELLED'
-  | 'FAILED';
+  | 'FAILED'
+  | 'UNABLE_TO_COMPLETE';
 
 export interface DiagnosticResultItem {
   parameterName: string;
@@ -804,6 +899,7 @@ export interface DiagnosticOrder {
   id: string;
   patientId: string;
   encounterId?: string;
+  careEpisodeId?: string;
   referralId?: string;
   testId: string;
   testName: string;
@@ -824,6 +920,7 @@ export interface DiagnosticOrder {
   reviewedBy?: string;
   reviewedAt?: string;
   doctorNotes?: string;
+  cancellationReason?: string;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -872,7 +969,8 @@ export type CareObligationType =
   | 'MATERNAL_CARE'
   | 'CHILD_CARE'
   | 'CHRONIC_CARE'
-  | 'TRIAGE_REVIEW';
+  | 'TRIAGE_REVIEW'
+  | 'ASHA_TASK';
 
 export type CareObligationStatus =
   | 'PENDING'
@@ -942,6 +1040,7 @@ export type AppointmentType = 'ROUTINE' | 'FOLLOW_UP' | 'REFERRAL' | 'DIAGNOSTIC
 export interface Appointment {
   id: string;
   patientId: string;
+  careEpisodeId?: string;
   facilityId: string;
   doctorId?: string;
   encounterId?: string;

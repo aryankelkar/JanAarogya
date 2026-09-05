@@ -84,6 +84,30 @@ function hasClinicalInputs(input) {
   return hasVitals || hasSymptoms;
 }
 
+function isAssessmentSufficientForLowRisk(input, noSymptomsReported = false) {
+  const v = input.vitals || {};
+  const hasCompleteBp =
+    v.systolicBp !== undefined && !isNaN(v.systolicBp) &&
+    v.diastolicBp !== undefined && !isNaN(v.diastolicBp);
+
+  let vitalCount = 0;
+  if (hasCompleteBp) vitalCount += 1;
+  if (v.heartRate !== undefined && !isNaN(v.heartRate)) vitalCount += 1;
+  if (v.spO2 !== undefined && !isNaN(v.spO2)) vitalCount += 1;
+  if (v.temperatureFahrenheit !== undefined && !isNaN(v.temperatureFahrenheit)) vitalCount += 1;
+  if (v.bloodGlucoseMgDl !== undefined && !isNaN(v.bloodGlucoseMgDl)) vitalCount += 1;
+  if (v.respiratoryRate !== undefined && !isNaN(v.respiratoryRate)) vitalCount += 1;
+
+  const hasReportedSymptoms =
+    !!input.symptoms &&
+    input.symptoms.length > 0 &&
+    input.symptoms.some((s) => !!s.description && s.description.trim().length > 0);
+
+  const symptomsScreened = hasReportedSymptoms || noSymptomsReported;
+
+  return vitalCount >= 2 || (vitalCount >= 1 && symptomsScreened);
+}
+
 function evaluateRisk(input) {
   const triggeredRules = [];
   let score = 0;
@@ -220,6 +244,29 @@ test('CLINICAL ENGINE: Emergency Triage Threshold triggers Immediate Escalation'
   assert.strictEqual(res.tier, 'emergency');
   assert.ok(res.score >= 100);
   assert.ok(res.recommendedAction.includes('IMMEDIATE ESCALATION'));
+});
+
+test('CLINICAL ENGINE: Single vital does NOT produce false LOW RISK clearance', () => {
+  // Scenario A: Only systolic entered (e.g. 120), no diastolic, no symptoms
+  const partialSingleVital = { vitals: { systolicBp: 120 } };
+  assert.strictEqual(hasClinicalInputs(partialSingleVital), true, 'Inputs are detected');
+  assert.strictEqual(isAssessmentSufficientForLowRisk(partialSingleVital, false), false, 'Single isolated vital cannot declare LOW RISK');
+
+  // Scenario B: Single vital is a hypertensive crisis (e.g. 220)
+  const abnormalSingleVital = { vitals: { systolicBp: 220 } };
+  const emergencyRes = evaluateRisk(abnormalSingleVital);
+  assert.strictEqual(emergencyRes.tier, 'emergency', 'Abnormal vital triggers EMERGENCY immediately');
+
+  // Scenario C: Typo corrected back to 120 -> Dynamic recalculation (zero stale state)
+  const correctedVital = { vitals: { systolicBp: 120 } };
+  const correctedRes = evaluateRisk(correctedVital);
+  assert.strictEqual(correctedRes.score, 0, 'Score clears to 0');
+  assert.strictEqual(isAssessmentSufficientForLowRisk(correctedVital, false), false, 'Reverts to INCOMPLETE, avoiding false LOW RISK');
+
+  // Scenario D: Complete baseline added (systolic 120, diastolic 80, no acute symptoms)
+  const completeAssessment = { vitals: { systolicBp: 120, diastolicBp: 80 } };
+  assert.strictEqual(isAssessmentSufficientForLowRisk(completeAssessment, true), true, 'Complete baseline allows LOW RISK clearance');
+  assert.strictEqual(evaluateRisk(completeAssessment).tier, 'low', 'Now cleared as true LOW RISK');
 });
 
 // -----------------------------------------------------------------------------

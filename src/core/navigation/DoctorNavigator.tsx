@@ -27,7 +27,7 @@ import { DesktopNavbar, NavItem } from '../../components/layout/DesktopNavbar';
 export type DoctorStackParamList = {
   DoctorQueue: undefined;
   ReferralDetail: { referralId: string };
-  ConsultationWorkspace: { referral: Referral; patient: Patient };
+  ConsultationWorkspace: { referral?: Referral; patient: Patient; careEpisodeId?: string };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
   FacilityMatch: FacilityMatchScreenParams;
@@ -37,7 +37,7 @@ export type DoctorStackParamList = {
 export type DoctorReferralTrackingStackParamList = {
   ReferralTrackingList: { initialTab?: 'active' | 'follow_up' | 'completed' | 'all' } | undefined;
   ReferralDetail: { referralId: string };
-  ConsultationWorkspace: { referral: Referral; patient: Patient };
+  ConsultationWorkspace: { referral?: Referral; patient: Patient; careEpisodeId?: string };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
   FacilityMatch: FacilityMatchScreenParams;
@@ -56,6 +56,9 @@ function DoctorConsultStackNavigator() {
           <DoctorReferralQueueScreen
             onSelectReferral={(referral) =>
               props.navigation.navigate('ReferralDetail', { referralId: referral.id })
+            }
+            onDirectIntake={(patient) =>
+              props.navigation.navigate('ConsultationWorkspace', { patient })
             }
           />
         )}
@@ -81,6 +84,7 @@ function DoctorConsultStackNavigator() {
           <DoctorConsultationWorkspaceScreen
             referral={props.route.params.referral}
             patient={props.route.params.patient}
+            careEpisodeId={props.route.params.careEpisodeId}
             onNavigateToTeleconsultation={(patient, referral) =>
               props.navigation.navigate('TeleconsultDetail', { patient, referral })
             }

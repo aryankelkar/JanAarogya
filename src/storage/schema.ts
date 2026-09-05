@@ -199,10 +199,34 @@ CREATE TABLE IF NOT EXISTS account_patients (
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
 );
 
+-- Care Episodes (Canonical Longitudinal Care Coordinator - SIH 26133)
+CREATE TABLE IF NOT EXISTS care_episodes (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  severity TEXT NOT NULL DEFAULT 'ROUTINE',
+  care_program TEXT NOT NULL DEFAULT 'GENERAL',
+  primary_care_need TEXT,
+  access_barriers TEXT,
+  current_blocker TEXT NOT NULL DEFAULT 'WAITING_FOR_PATIENT',
+  started_at TEXT NOT NULL,
+  closed_at TEXT,
+  created_by TEXT NOT NULL,
+  created_by_role TEXT NOT NULL,
+  facility_id TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  synced_at TEXT,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+);
+
 -- Encounters (Care Event Abstraction)
 CREATE TABLE IF NOT EXISTS encounters (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL,
+  care_episode_id TEXT,
   facility_id TEXT,
   type TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'in_progress',
@@ -214,7 +238,8 @@ CREATE TABLE IF NOT EXISTS encounters (
   updated_at TEXT NOT NULL,
   synced_at TEXT,
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
-  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL
 );
 
 -- Vitals (with typed relational columns + provenance)
@@ -274,6 +299,7 @@ CREATE TABLE IF NOT EXISTS prescriptions (
   id TEXT PRIMARY KEY,
   encounter_id TEXT NOT NULL,
   patient_id TEXT NOT NULL,
+  care_episode_id TEXT,
   doctor_id TEXT NOT NULL,
   facility_id TEXT,
   items TEXT NOT NULL,
@@ -283,7 +309,8 @@ CREATE TABLE IF NOT EXISTS prescriptions (
   synced_at TEXT,
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   FOREIGN KEY (encounter_id) REFERENCES encounters(id) ON DELETE CASCADE,
-  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+  FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL
 );
 
 -- Clinical Documents & Attachments (Supporting Clinical Documentation)
@@ -316,6 +343,7 @@ CREATE TABLE IF NOT EXISTS referrals (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL,
   encounter_id TEXT,
+  care_episode_id TEXT,
   created_by TEXT NOT NULL,
   from_facility TEXT NOT NULL,
   to_facility TEXT NOT NULL,
@@ -339,7 +367,8 @@ CREATE TABLE IF NOT EXISTS referrals (
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   FOREIGN KEY (encounter_id) REFERENCES encounters(id) ON DELETE SET NULL,
   FOREIGN KEY (from_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
-  FOREIGN KEY (to_facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+  FOREIGN KEY (to_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL
 );
 
 -- Normalized Referral Status History (Append-Only Audit)
@@ -360,6 +389,7 @@ CREATE TABLE IF NOT EXISTS referral_status_history (
 CREATE TABLE IF NOT EXISTS followups (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL,
+  care_episode_id TEXT,
   referral_id TEXT,
   assigned_asha_id TEXT,
   due_date TEXT NOT NULL,
@@ -370,7 +400,8 @@ CREATE TABLE IF NOT EXISTS followups (
   updated_at TEXT NOT NULL,
   synced_at TEXT,
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
-  FOREIGN KEY (referral_id) REFERENCES referrals(id) ON DELETE SET NULL
+  FOREIGN KEY (referral_id) REFERENCES referrals(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL
 );
 
 -- Care Gaps
@@ -607,13 +638,14 @@ CREATE TABLE IF NOT EXISTS diagnostic_orders (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL,
   encounter_id TEXT,
+  care_episode_id TEXT,
   referral_id TEXT,
   test_id TEXT NOT NULL,
   test_name TEXT NOT NULL,
   ordered_by TEXT NOT NULL,
   ordering_facility_id TEXT NOT NULL,
   destination_facility_id TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'ORDERED', -- 'ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING', 'RESULT_AVAILABLE', 'REVIEWED', 'CANCELLED', 'FAILED'
+  status TEXT NOT NULL DEFAULT 'ORDERED', -- 'ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING', 'RESULT_AVAILABLE', 'VERIFIED', 'REVIEWED', 'ACTIONED', 'CANCELLED', 'FAILED', 'UNABLE_TO_COMPLETE'
   clinical_indication TEXT NOT NULL,
   urgency TEXT NOT NULL DEFAULT 'routine',
   scheduled_at TEXT,
@@ -626,6 +658,7 @@ CREATE TABLE IF NOT EXISTS diagnostic_orders (
   reviewed_by TEXT,
   reviewed_at TEXT,
   doctor_notes TEXT,
+  cancellation_reason TEXT,
   version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -633,7 +666,8 @@ CREATE TABLE IF NOT EXISTS diagnostic_orders (
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   FOREIGN KEY (test_id) REFERENCES diagnostic_tests(id) ON DELETE RESTRICT,
   FOREIGN KEY (ordering_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
-  FOREIGN KEY (destination_facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+  FOREIGN KEY (destination_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL
 );
 
 -- ============================================================================
@@ -667,6 +701,7 @@ CREATE TABLE IF NOT EXISTS patient_consents (
 CREATE TABLE IF NOT EXISTS appointments (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL,
+  care_episode_id TEXT,
   facility_id TEXT NOT NULL,
   doctor_id TEXT,
   encounter_id TEXT,
@@ -690,7 +725,34 @@ CREATE TABLE IF NOT EXISTS appointments (
   FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE CASCADE,
   FOREIGN KEY (doctor_id) REFERENCES profiles(id) ON DELETE SET NULL,
   FOREIGN KEY (encounter_id) REFERENCES encounters(id) ON DELETE SET NULL,
-  FOREIGN KEY (referral_id) REFERENCES referrals(id) ON DELETE SET NULL
+  FOREIGN KEY (referral_id) REFERENCES referrals(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL
+);
+
+-- ============================================================================
+-- ASHA TASKS (DOCTOR -> ASHA CLOSED-LOOP CARE DELEGATION)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS asha_tasks (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL,
+  care_episode_id TEXT NOT NULL,
+  assigned_by TEXT NOT NULL,
+  assigned_to TEXT NOT NULL,
+  task_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  instructions TEXT,
+  priority TEXT NOT NULL DEFAULT 'ROUTINE',
+  due_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  completed_at TEXT,
+  source_encounter_id TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  synced_at TEXT,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE CASCADE,
+  FOREIGN KEY (source_encounter_id) REFERENCES encounters(id) ON DELETE SET NULL
 );
 
 -- ============================================================================
@@ -785,6 +847,14 @@ CREATE INDEX IF NOT EXISTS idx_clinical_documents_rx ON clinical_documents(presc
 CREATE INDEX IF NOT EXISTS idx_appointments_pat ON appointments(patient_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_fac_status ON appointments(facility_id, status);
 CREATE INDEX IF NOT EXISTS idx_appointments_sched ON appointments(scheduled_at);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_pat ON care_episodes(patient_id);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_status ON care_episodes(status);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_program ON care_episodes(care_program);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_assigned ON asha_tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_pat ON asha_tasks(patient_id);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_episode ON asha_tasks(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_status ON asha_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_due ON asha_tasks(due_at);
 CREATE INDEX IF NOT EXISTS idx_care_obligations_pat ON care_obligations(patient_id);
 CREATE INDEX IF NOT EXISTS idx_care_obligations_urgency ON care_obligations(clinical_urgency, priority);
 CREATE INDEX IF NOT EXISTS idx_referral_comm_ref ON referral_communications(referral_id);

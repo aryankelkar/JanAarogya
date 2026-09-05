@@ -51,6 +51,7 @@ interface SessionStore {
     staffIdentifier?: string;
   }) => void;
   setActivePatientId: (patientId: string | null) => void;
+  setFacilityId: (facilityId: string | null) => void;
   setLanguage: (lang: LanguageCode) => void;
   setOnlineStatus: (isOnline: boolean) => void;
   setSyncState: (state: SyncState) => void;
@@ -110,6 +111,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
       isAuthenticated: true,
     })),
   setActivePatientId: (activePatientId: string | null) => set({ activePatientId }),
+  setFacilityId: (facilityId: string | null) => set({ facilityId }),
   setLanguage: (language: LanguageCode) => set({ language }),
   setOnlineStatus: (isOnline: boolean) =>
     set((state) => ({

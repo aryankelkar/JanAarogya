@@ -80,6 +80,7 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'encounters', 'actor_type', "TEXT DEFAULT 'asha'");
   await ensureColumnExists(db, 'encounters', 'version', 'INTEGER DEFAULT 1');
   await ensureColumnExists(db, 'encounters', 'is_deleted', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'encounters', 'care_episode_id', 'TEXT');
   await ensureColumnExists(db, 'encounters', 'created_at', 'TEXT');
   await ensureColumnExists(db, 'encounters', 'updated_at', 'TEXT');
   await ensureColumnExists(db, 'encounters', 'synced_at', 'TEXT');
@@ -129,6 +130,7 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'prescriptions', 'items', 'TEXT');
   await ensureColumnExists(db, 'prescriptions', 'notes', 'TEXT');
   await ensureColumnExists(db, 'prescriptions', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'prescriptions', 'care_episode_id', 'TEXT');
   await ensureColumnExists(db, 'prescriptions', 'created_at', 'TEXT');
   await ensureColumnExists(db, 'prescriptions', 'synced_at', 'TEXT');
 
@@ -152,6 +154,7 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'referrals', 'redirect_reason', 'TEXT');
   await ensureColumnExists(db, 'referrals', 'version', 'INTEGER DEFAULT 1');
   await ensureColumnExists(db, 'referrals', 'is_deleted', 'INTEGER DEFAULT 0');
+  await ensureColumnExists(db, 'referrals', 'care_episode_id', 'TEXT');
   await ensureColumnExists(db, 'referrals', 'created_at', 'TEXT');
   await ensureColumnExists(db, 'referrals', 'updated_at', 'TEXT');
   await ensureColumnExists(db, 'referrals', 'synced_at', 'TEXT');
@@ -159,6 +162,7 @@ async function ensureAllTableColumnsExist(
   // Followups table columns
   await ensureColumnExists(db, 'followups', 'referral_id', 'TEXT');
   await ensureColumnExists(db, 'followups', 'assigned_asha_id', 'TEXT');
+  await ensureColumnExists(db, 'followups', 'care_episode_id', 'TEXT');
   await ensureColumnExists(db, 'followups', 'version', 'INTEGER DEFAULT 1');
 
   // Care Gaps table columns
@@ -778,6 +782,81 @@ const MIGRATIONS: Migration[] = [
       await ensureColumnExists(db, 'patients', 'credential_version', 'INTEGER DEFAULT 1');
       await ensureColumnExists(db, 'patients', 'pin_updated_at', 'TEXT');
       await ensureColumnExists(db, 'patients', 'pin_updated_by', 'TEXT');
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 19,
+    description: 'Add care_episodes, asha_tasks, care_episode_id foreign keys, and diagnostic lifecycle additions (SIH 26133)',
+    up: async (db) => {
+      // 1. Create care_episodes table
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS care_episodes (
+          id TEXT PRIMARY KEY,
+          patient_id TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'ACTIVE',
+          severity TEXT NOT NULL DEFAULT 'ROUTINE',
+          care_program TEXT NOT NULL DEFAULT 'GENERAL',
+          primary_care_need TEXT,
+          access_barriers TEXT,
+          current_blocker TEXT NOT NULL DEFAULT 'WAITING_FOR_PATIENT',
+          started_at TEXT NOT NULL,
+          closed_at TEXT,
+          created_by TEXT NOT NULL,
+          created_by_role TEXT NOT NULL,
+          facility_id TEXT,
+          version INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          synced_at TEXT,
+          FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_care_episodes_pat ON care_episodes(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_care_episodes_status ON care_episodes(status);
+        CREATE INDEX IF NOT EXISTS idx_care_episodes_program ON care_episodes(care_program);
+      `);
+
+      // 2. Create asha_tasks table
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS asha_tasks (
+          id TEXT PRIMARY KEY,
+          patient_id TEXT NOT NULL,
+          care_episode_id TEXT NOT NULL,
+          assigned_by TEXT NOT NULL,
+          assigned_to TEXT NOT NULL,
+          task_type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          instructions TEXT,
+          priority TEXT NOT NULL DEFAULT 'ROUTINE',
+          due_at TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING',
+          completed_at TEXT,
+          source_encounter_id TEXT,
+          version INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          synced_at TEXT,
+          FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+          FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE CASCADE,
+          FOREIGN KEY (source_encounter_id) REFERENCES encounters(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_asha_tasks_assigned ON asha_tasks(assigned_to);
+        CREATE INDEX IF NOT EXISTS idx_asha_tasks_pat ON asha_tasks(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_asha_tasks_episode ON asha_tasks(care_episode_id);
+        CREATE INDEX IF NOT EXISTS idx_asha_tasks_status ON asha_tasks(status);
+        CREATE INDEX IF NOT EXISTS idx_asha_tasks_due ON asha_tasks(due_at);
+      `);
+
+      // 3. Ensure relational foreign keys and diagnostic columns exist
+      await ensureColumnExists(db, 'encounters', 'care_episode_id', 'TEXT');
+      await ensureColumnExists(db, 'prescriptions', 'care_episode_id', 'TEXT');
+      await ensureColumnExists(db, 'referrals', 'care_episode_id', 'TEXT');
+      await ensureColumnExists(db, 'followups', 'care_episode_id', 'TEXT');
+      await ensureColumnExists(db, 'diagnostic_orders', 'care_episode_id', 'TEXT');
+      await ensureColumnExists(db, 'diagnostic_orders', 'cancellation_reason', 'TEXT');
+      await ensureColumnExists(db, 'appointments', 'care_episode_id', 'TEXT');
+
       await ensureAllTableColumnsExist(db);
     },
   },

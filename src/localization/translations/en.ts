@@ -664,6 +664,39 @@ export const en = {
     securityNotice: 'Security Notice',
     inPersonNotice: 'In-person identity verification required before resetting credentials.',
   },
+
+  accessBarriers: {
+    title: 'Access Barriers & Travel Burden',
+    distance: 'Travel Burden (Distance / Travel Time / Rough Terrain)',
+    transport: 'No Direct Transport / High Bus Fare',
+    cost: 'Daily Wage Loss / Out-of-Pocket Cost',
+    childcare: 'Elderly / Childcare Obligations',
+    mobility: 'Bedridden / Mobility Impairment',
+    none: 'No Major Access Obstacles',
+  },
+
+  careBlockers: {
+    // Canonical taxonomy mappings
+    WAITING_FOR_PATIENT: 'Waiting for patient arrival or consultation',
+    WAITING_FOR_DOCTOR: 'Patient arrived; awaiting doctor consultation',
+    WAITING_FOR_REFERRAL: 'Referral routing and facility transfer in progress',
+    WAITING_FOR_FACILITY: 'Facility bed or equipment confirmation pending',
+    WAITING_FOR_INVESTIGATION: 'Diagnostic sample collection or lab processing pending',
+    WAITING_FOR_RESULT_REVIEW: 'Diagnostic result ready; awaiting doctor review',
+    WAITING_FOR_MEDICINE: 'Prescription issued; medicine dispensing pending',
+    WAITING_FOR_FOLLOWUP: 'Community follow-up or ASHA home visit pending',
+    WAITING_FOR_TRANSPORT: 'Travel or transport assistance required',
+    EMERGENCY_ACTION_REQUIRED: 'Emergency escalation required; immediate clinical attention',
+    RESOLVED: 'Care episode closed; clinical loop complete',
+
+    // Backward-compatible camelCase keys
+    waitingForPatient: 'Waiting for patient arrival',
+    diagnosticPending: 'Lab test result pending',
+    medicationPending: 'Medicine dispensing pending',
+    specialistPending: 'Specialist consultation required',
+    followupPending: 'Community follow-up pending',
+    resolved: 'Care closed loop complete',
+  },
 };
 
 export type TranslationSchema = typeof en;

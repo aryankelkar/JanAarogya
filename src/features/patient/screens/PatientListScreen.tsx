@@ -23,9 +23,15 @@ import { PatientCard } from '../../../components/PatientCard';
 import { SearchBar } from '../../../components/SearchBar';
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
-import { patientRepository, careGapRepository, visitDraftRepository, VisitDraftRecord } from '../../../storage';
+import {
+  patientRepository,
+  careGapRepository,
+  visitDraftRepository,
+  ashaTaskRepository,
+  VisitDraftRecord,
+} from '../../../storage';
 import { useSessionStore } from '../../../core/sessionStore';
-import { Patient, CareGap } from '../../../types/domain';
+import { Patient, CareGap, AshaTask } from '../../../types/domain';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
@@ -41,9 +47,10 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
   const { t } = useTranslation();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [careGaps, setCareGaps] = useState<CareGap[]>([]);
+  const [doctorTasks, setDoctorTasks] = useState<AshaTask[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVillage, setSelectedVillage] = useState<string>('All');
-  const [activeCohortFilter, setActiveCohortFilter] = useState<'all' | 'needs_attention' | 'recent'>('all');
+  const [activeCohortFilter, setActiveCohortFilter] = useState<'all' | 'needs_attention' | 'doctor_tasks' | 'recent'>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const currentUserId = useSessionStore((state) => state.userId) || 'asha_local_user';
@@ -51,14 +58,16 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
 
   const loadData = useCallback(async () => {
     try {
-      const [list, gaps, draft] = await Promise.all([
+      const [list, gaps, draft, tasks] = await Promise.all([
         patientRepository.getAll(),
         careGapRepository.getActiveGaps().catch(() => []),
         visitDraftRepository.getLatestDraftForAsha(currentUserId).catch(() => null),
+        ashaTaskRepository.getTasksForAsha(currentUserId, 'PENDING').catch(() => []),
       ]);
       setPatients(list);
       setCareGaps(gaps);
       setLatestDraft(draft);
+      setDoctorTasks(tasks);
     } catch (err) {
       logger.error('PatientListScreen', 'Failed to load patients', { error: String(err) });
     } finally {
@@ -75,8 +84,14 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
       loadData();
     });
 
+    const unsubTasks = ashaTaskRepository.subscribe(() => {
+      logger.info('PatientListScreen', 'Received asha task change event, refreshing list');
+      loadData();
+    });
+
     return () => {
       unsubscribe();
+      unsubTasks();
     };
   }, [loadData]);
 
@@ -119,6 +134,9 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
       // 1. Cohort Filter
       if (activeCohortFilter === 'needs_attention') {
         if (!patientGapMap.has(p.id)) return false;
+      } else if (activeCohortFilter === 'doctor_tasks') {
+        const hasDoctorTask = doctorTasks.some((dt) => dt.patientId === p.id);
+        if (!hasDoctorTask) return false;
       } else if (activeCohortFilter === 'recent') {
         const created = p.createdAt ? new Date(p.createdAt).getTime() : 0;
         const updated = p.updatedAt ? new Date(p.updatedAt).getTime() : 0;
@@ -259,19 +277,80 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
                 <Text style={styles.metricNumber}>{patientGapMap.size}</Text>
                 <Text style={styles.metricLabel}>Needs attention</Text>
               </View>
+              <TouchableOpacity
+                style={[styles.metricItem, doctorTasks.length > 0 && styles.metricItemAlert]}
+                onPress={() => setActiveCohortFilter('doctor_tasks')}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.metricNumber, doctorTasks.length > 0 && { color: colors.primaryDark }]}>
+                  {doctorTasks.length}
+                </Text>
+                <Text style={styles.metricLabel}>Doctor tasks</Text>
+              </TouchableOpacity>
               <View style={styles.metricItem}>
                 <Text style={styles.metricNumber}>{visitsDueCount}</Text>
                 <Text style={styles.metricLabel}>Visits due</Text>
-              </View>
-              <View style={styles.metricItem}>
-                <Text style={styles.metricNumber}>{careGaps.filter((g) => g.type === 'missed_followup' && !g.resolvedAt).length}</Text>
-                <Text style={styles.metricLabel}>Follow-ups</Text>
               </View>
               <View style={styles.metricItem}>
                 <Text style={styles.metricNumber}>{activeReferralsCount}</Text>
                 <Text style={styles.metricLabel}>Active referrals</Text>
               </View>
             </View>
+
+            {/* DOCTOR DELEGATED TASKS SECTION */}
+            {doctorTasks.length > 0 && (
+              <View style={styles.doctorTasksSection}>
+                <View style={styles.doctorTasksHeaderRow}>
+                  <AppIcon name="hospital" size="xs" color={colors.primaryDark} />
+                  <Text style={styles.doctorTasksSectionLabel}>
+                    DOCTOR DELEGATED TASKS ({doctorTasks.length})
+                  </Text>
+                </View>
+                {doctorTasks.slice(0, 3).map((task) => {
+                  const taskPatient = patients.find((p) => p.id === task.patientId);
+                  return (
+                    <TouchableOpacity
+                      key={task.id}
+                      style={styles.doctorTaskRow}
+                      onPress={() => {
+                        if (taskPatient) onSelectPatient(taskPatient);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.doctorTaskBadge}>
+                        <Text
+                          style={[
+                            styles.doctorTaskBadgeText,
+                            task.priority === 'HIGH' || task.priority === 'URGENT'
+                              ? { color: colors.danger }
+                              : { color: colors.primaryDark },
+                          ]}
+                        >
+                          {task.priority}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1, marginHorizontal: spacing.xs }}>
+                        <Text style={styles.priorityPatientName} numberOfLines={1}>
+                          {taskPatient
+                            ? `${taskPatient.demographics.firstName} ${taskPatient.demographics.lastName}`
+                            : 'Patient'}
+                          {taskPatient?.demographics.village ? ` · ${taskPatient.demographics.village}` : ''}
+                        </Text>
+                        <Text style={styles.doctorTaskTitleText} numberOfLines={1}>
+                          {task.title}
+                        </Text>
+                        {task.instructions ? (
+                          <Text style={styles.priorityReasonText} numberOfLines={1}>
+                            {task.instructions}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <AppIcon name="chevron-forward" size="xs" color={colors.textMuted} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
 
             {/* NEEDS YOUR ATTENTION HIGH-PRIORITY ITEMS (1-3 items only) */}
             {todayPriorities.length > 0 ? (
@@ -343,6 +422,29 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
                 ]}
               >
                 Needs Attention ({patientGapMap.size})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.cohortPill,
+                activeCohortFilter === 'doctor_tasks' && styles.cohortPillActive,
+              ]}
+              onPress={() => setActiveCohortFilter('doctor_tasks')}
+              accessibilityRole="tab"
+            >
+              <AppIcon
+                name="hospital"
+                size="xs"
+                color={activeCohortFilter === 'doctor_tasks' ? colors.textOnPrimary : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.cohortText,
+                  activeCohortFilter === 'doctor_tasks' && styles.cohortTextActive,
+                ]}
+              >
+                Doctor Tasks ({doctorTasks.length})
               </Text>
             </TouchableOpacity>
 
@@ -672,5 +774,55 @@ const styles = StyleSheet.create({
     maxWidth: 1200,
     width: '100%',
     alignSelf: 'center',
+  },
+  metricItemAlert: {
+    borderColor: colors.warning,
+    backgroundColor: colors.warningBg,
+  },
+  doctorTasksSection: {
+    marginTop: spacing.xs,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+  },
+  doctorTasksHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: spacing.xs,
+  },
+  doctorTasksSectionLabel: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.primaryDark,
+    letterSpacing: 0.5,
+  },
+  doctorTaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: layout.borderRadiusSm,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    marginBottom: 4,
+  },
+  doctorTaskBadge: {
+    backgroundColor: colors.surfaceSubtle,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusSm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  doctorTaskBadgeText: {
+    ...typography.captionBold,
+    fontSize: 9,
+  },
+  doctorTaskTitleText: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textPrimary,
   },
 });

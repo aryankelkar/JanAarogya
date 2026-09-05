@@ -233,9 +233,39 @@ export function hasClinicalInputs(input: TriageInput): boolean {
   return hasVitals || hasSymptoms;
 }
 
+/**
+ * Checks whether recorded inputs provide sufficient clinical context to establish a "LOW RISK" baseline.
+ * Prevents premature / false reassurance when only a single isolated vital has been entered.
+ */
+export function isAssessmentSufficientForLowRisk(input: TriageInput, noSymptomsReported = false): boolean {
+  const v = input.vitals || {};
+  const hasCompleteBp =
+    v.systolicBp !== undefined && !isNaN(v.systolicBp) &&
+    v.diastolicBp !== undefined && !isNaN(v.diastolicBp);
+
+  let vitalCount = 0;
+  if (hasCompleteBp) vitalCount += 1;
+  if (v.heartRate !== undefined && !isNaN(v.heartRate)) vitalCount += 1;
+  if (v.spO2 !== undefined && !isNaN(v.spO2)) vitalCount += 1;
+  if (v.temperatureFahrenheit !== undefined && !isNaN(v.temperatureFahrenheit)) vitalCount += 1;
+  if (v.bloodGlucoseMgDl !== undefined && !isNaN(v.bloodGlucoseMgDl)) vitalCount += 1;
+  if (v.respiratoryRate !== undefined && !isNaN(v.respiratoryRate)) vitalCount += 1;
+
+  const hasReportedSymptoms =
+    !!input.symptoms &&
+    input.symptoms.length > 0 &&
+    input.symptoms.some((s) => !!s.description && s.description.trim().length > 0);
+
+  const symptomsScreened = hasReportedSymptoms || noSymptomsReported;
+
+  // Multiple vitals screened OR at least 1 complete vital + symptoms screened
+  return vitalCount >= 2 || (vitalCount >= 1 && symptomsScreened);
+}
+
 export const riskEngine = {
   evaluateRisk,
   hasClinicalInputs,
+  isAssessmentSufficientForLowRisk,
   isRedFlagSymptom,
   RED_FLAG_KEYWORDS,
 };

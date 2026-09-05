@@ -44,10 +44,12 @@ import { logger } from '../../../core/logger';
 
 interface DoctorReferralQueueScreenProps {
   onSelectReferral?: (referral: Referral, patient: Patient) => void;
+  onDirectIntake?: (patient: Patient) => void;
 }
 
 export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps> = ({
   onSelectReferral,
+  onDirectIntake,
 }) => {
   const session = useSessionStore();
   const doctorId = session.userId || 'doctor_local';
@@ -58,9 +60,12 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [masterReferrals, setMasterReferrals] = useState<Referral[]>([]);
   const [patientsMap, setPatientsMap] = useState<Record<string, Patient>>({});
+  const [allPatientsList, setAllPatientsList] = useState<Patient[]>([]);
   const [patientVitalsMap, setPatientVitalsMap] = useState<Record<string, Vitals>>({});
   const [activeFilter, setActiveFilter] = useState<'new' | 'in_progress' | 'urgent' | 'follow_up' | 'all'>('new');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isWalkInModalVisible, setIsWalkInModalVisible] = useState(false);
+  const [walkInSearchQuery, setWalkInSearchQuery] = useState('');
   const [metrics, setMetrics] = useState({
     newCount: 0,
     inProgressCount: 0,
@@ -180,6 +185,7 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
       setReferrals(filtered);
       setMasterReferrals(allMasterReferrals);
       setPatientsMap(map);
+      setAllPatientsList(patientList);
       setPatientVitalsMap(vitalsMap);
       setMetrics(canonicalMetrics);
     } catch (err) {
@@ -265,6 +271,22 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
       subtitle,
     };
   }, [masterReferrals]);
+
+  // Dynamic Walk-In Patient selector filter
+  const filteredWalkInPatients = useMemo(() => {
+    if (!walkInSearchQuery.trim()) {
+      return allPatientsList.slice(0, 25);
+    }
+    const q = walkInSearchQuery.trim().toLowerCase();
+    return allPatientsList
+      .filter((p) => {
+        const pName = `${p.demographics.firstName} ${p.demographics.lastName}`.toLowerCase();
+        const pId = (p.patientIdentifier || '').toLowerCase();
+        const pVillage = (p.demographics.village || '').toLowerCase();
+        return pName.includes(q) || pId.includes(q) || pVillage.includes(q);
+      })
+      .slice(0, 30);
+  }, [allPatientsList, walkInSearchQuery]);
 
   // Greeting & Doctor First Name
   const currentHour = new Date().getHours();
@@ -455,13 +477,23 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
             </TouchableOpacity>
           </View>
 
-          {/* Always Visible Search Bar */}
-          <SearchBar
-            placeholder="Search patient, referral ID, reason..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            containerStyle={{ marginBottom: spacing.xs }}
-          />
+          {/* Always Visible Search Bar + Direct Walk-In Intake CTA */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs }}>
+            <View style={{ flex: 1 }}>
+              <SearchBar
+                placeholder="Search patient, referral ID, reason..."
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                containerStyle={{ marginBottom: 0 }}
+              />
+            </View>
+            <AppButton
+              title="+ Walk-In"
+              size="md"
+              variant="primary"
+              onPress={() => setIsWalkInModalVisible(true)}
+            />
+          </View>
 
           {/* Horizontally Scrollable Filter Pills (Never Wraps) */}
           <ScrollView
@@ -883,6 +915,90 @@ export const DoctorReferralQueueScreen: React.FC<DoctorReferralQueueScreenProps>
                 onPress={handleConfirmReject}
                 isLoading={isRejecting}
                 style={{ flex: 1.5 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Direct Walk-In Intake Patient Selection Modal */}
+      <Modal visible={isWalkInModalVisible} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.walkInModalCard}>
+            <View style={styles.modalHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Direct Walk-In Intake</Text>
+                <Text style={styles.modalDesc}>
+                  Select a registered patient to initiate an immediate consultation.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setIsWalkInModalVisible(false);
+                  setWalkInSearchQuery('');
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <AppIcon name="close" size="sm" color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ marginVertical: spacing.xs }}>
+              <SearchBar
+                placeholder="Search by name, ID or village..."
+                value={walkInSearchQuery}
+                onChangeText={setWalkInSearchQuery}
+                containerStyle={{ marginBottom: 0 }}
+              />
+            </View>
+
+            <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+              {filteredWalkInPatients.length === 0 ? (
+                <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
+                  <Text style={[typography.body, { color: colors.textSecondary }]}>
+                    No registered patients found matching &quot;{walkInSearchQuery}&quot;.
+                  </Text>
+                </View>
+              ) : (
+                filteredWalkInPatients.map((p) => (
+                  <TouchableOpacity
+                    key={p.id}
+                    style={styles.walkInPatientItem}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      setIsWalkInModalVisible(false);
+                      setWalkInSearchQuery('');
+                      if (onDirectIntake) {
+                        onDirectIntake(p);
+                      }
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.walkInPatientName}>
+                        {p.demographics.firstName} {p.demographics.lastName}
+                      </Text>
+                      <Text style={styles.walkInPatientMeta}>
+                        {p.demographics.age} {p.demographics.gender} · {p.demographics.village || 'Karjat'} · ID: {p.patientIdentifier || p.id.slice(0, 8)}
+                      </Text>
+                    </View>
+                    <View style={styles.walkInActionPill}>
+                      <Text style={styles.walkInActionText}>Start Intake</Text>
+                      <AppIcon name="arrow-forward" size="xs" color={colors.primary} />
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+
+            <View style={{ marginTop: spacing.sm, alignItems: 'flex-end' }}>
+              <AppButton
+                title="Cancel"
+                variant="outline"
+                size="md"
+                onPress={() => {
+                  setIsWalkInModalVisible(false);
+                  setWalkInSearchQuery('');
+                }}
               />
             </View>
           </View>
@@ -1358,5 +1474,49 @@ const styles = StyleSheet.create({
   },
   rejectReasonTextActive: {
     color: colors.surface,
+  },
+  walkInModalCard: {
+    width: '100%',
+    maxWidth: 500,
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusLg,
+    padding: spacing.lg,
+    ...layout.cardShadow,
+    gap: spacing.sm,
+  },
+  walkInPatientItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+    borderRadius: layout.borderRadiusSm,
+  },
+  walkInPatientName: {
+    ...typography.bodyBold,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  walkInPatientMeta: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  walkInActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySubtle,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: layout.borderRadiusPill,
+  },
+  walkInActionText: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.primary,
   },
 });

@@ -28,9 +28,22 @@ import {
 import { referralStateMachine } from '../features/referral/services/referralStateMachine';
 import { logger } from '../core/logger';
 
+import { careEpisodeRepository } from '../storage/repositories/careEpisodeRepository';
+import { ashaTaskRepository, AshaTaskType, AshaTaskPriority } from '../storage/repositories/ashaTaskRepository';
+
+export interface DelegatedAshaTaskInput {
+  taskType: AshaTaskType;
+  title: string;
+  instructions?: string;
+  dueDays?: number;
+  priority?: AshaTaskPriority;
+  assignedAshaId?: string;
+}
+
 export interface CompleteConsultationParams {
   patientId: string;
-  referralId: string;
+  referralId?: string;
+  careEpisodeId?: string;
   doctorId: string;
   facilityId: string;
   mode?: 'in_person' | 'teleconsultation' | 'telemedicine';
@@ -46,6 +59,7 @@ export interface CompleteConsultationParams {
   followUpRequired?: boolean;
   followUpInterval?: string;
   followUpNotes?: string;
+  ashaTasks?: DelegatedAshaTaskInput[];
   /** Test-only fault injection point */
   faultInjectionPoint?:
     | 'BEFORE_ENCOUNTER'
@@ -66,17 +80,21 @@ export interface CompleteConsultationResult {
   document?: ClinicalDocument;
   followup?: Followup;
   referral?: Referral;
+  careEpisodeId?: string;
+  createdAshaTasks?: any[];
   error?: string;
 }
 
 export const consultationService = {
   /**
    * Atomically completes a doctor consultation across all relational tables and sync outbox.
+   * Anchors encounter, prescription, follow-ups, and delegated ASHA tasks to the canonical Care Episode.
    */
   async completeConsultation(params: CompleteConsultationParams): Promise<CompleteConsultationResult> {
     const {
       patientId,
       referralId,
+      careEpisodeId: initialCareEpisodeId,
       doctorId,
       facilityId,
       mode = 'in_person',
@@ -87,6 +105,7 @@ export const consultationService = {
       followUpRequired = false,
       followUpInterval = '7 days',
       followUpNotes = '',
+      ashaTasks = [],
       faultInjectionPoint,
     } = params;
 
@@ -94,8 +113,8 @@ export const consultationService = {
     const now = new Date().toISOString();
 
     // 1. Pre-transaction Safety Verification: Patient Existence and Active Status
-    const patientRow = await db.getFirstAsync<{ id: string; is_deleted: number }>(
-      'SELECT id, is_deleted FROM patients WHERE id = ?;',
+    const patientRow = await db.getFirstAsync<{ id: string; is_deleted: number; assigned_asha_id?: string; registered_by_asha_id?: string }>(
+      'SELECT id, is_deleted, assigned_asha_id, registered_by_asha_id FROM patients WHERE id = ?;',
       patientId
     );
 
@@ -106,10 +125,14 @@ export const consultationService = {
       return { success: false, error: `Clinical Safety Violation: Cannot perform consultation on deleted patient account ${patientId}.` };
     }
 
-    // 2. Pre-transaction Safety Verification: Referral State
-    const referralRow = await db.getFirstAsync<{
+    // 2. Pre-transaction Care Episode Resolution
+    let resolvedEpisodeId: string | null = initialCareEpisodeId || null;
+
+    // 3. Pre-transaction Safety Verification: Referral State (if referralId is provided)
+    let referralRow: {
       id: string;
       patient_id: string;
+      care_episode_id: string | null;
       from_facility: string;
       to_facility: string;
       from_facility_id: string | null;
@@ -121,28 +144,70 @@ export const consultationService = {
       version: number;
       created_by: string;
       created_at: string;
-    }>('SELECT * FROM referrals WHERE id = ?;', referralId);
+    } | null = null;
 
-    if (!referralRow) {
-      return { success: false, error: `Referral ${referralId} does not exist.` };
+    if (referralId) {
+      referralRow = await db.getFirstAsync<{
+        id: string;
+        patient_id: string;
+        care_episode_id: string | null;
+        from_facility: string;
+        to_facility: string;
+        from_facility_id: string | null;
+        to_facility_id: string | null;
+        urgency: string;
+        reason: string;
+        status: string;
+        status_history: string;
+        version: number;
+        created_by: string;
+        created_at: string;
+      }>('SELECT * FROM referrals WHERE id = ?;', referralId);
+
+      if (!referralRow) {
+        return { success: false, error: `Referral ${referralId} does not exist.` };
+      }
+
+      const currentStatus = referralRow.status as ReferralStatus;
+      const nextStatus: ReferralStatus = followUpRequired ? 'Follow-up' : 'Completed';
+
+      if (!referralStateMachine.canTransition(currentStatus, nextStatus)) {
+        return {
+          success: false,
+          error: `Illegal referral state transition: Cannot change status from "${currentStatus}" to "${nextStatus}".`,
+        };
+      }
+
+      if (!resolvedEpisodeId && referralRow.care_episode_id) {
+        resolvedEpisodeId = referralRow.care_episode_id;
+      }
     }
 
-    const currentStatus = referralRow.status as ReferralStatus;
-    const nextStatus: ReferralStatus = followUpRequired ? 'Follow-up' : 'Completed';
-
-    if (!referralStateMachine.canTransition(currentStatus, nextStatus)) {
-      return {
-        success: false,
-        error: `Illegal referral state transition: Cannot change status from "${currentStatus}" to "${nextStatus}".`,
-      };
+    // If still no care episode, resolve active episode or auto-create one
+    if (!resolvedEpisodeId) {
+      const activeEp = await careEpisodeRepository.getActiveEpisodeForPatient(patientId);
+      if (activeEp) {
+        resolvedEpisodeId = activeEp.id;
+      } else {
+        const newEp = await careEpisodeRepository.createEpisode({
+          patientId,
+          facilityId,
+          createdBy: doctorId,
+          createdByRole: 'doctor',
+          primaryCareNeed: finalDiagnosis || 'Direct Doctor Consultation',
+          severity: followUpRequired ? 'MODERATE' : 'ROUTINE',
+        });
+        resolvedEpisodeId = newEp.id;
+      }
     }
 
-    // 3. Execute ONE Single Unified Relational Transaction
+    // 4. Execute ONE Single Unified Relational Transaction
     let resultEncounter: Encounter | undefined;
     let resultPrescription: Prescription | undefined;
     let resultDocument: ClinicalDocument | undefined;
     let resultFollowup: Followup | undefined;
     let resultReferral: Referral | undefined;
+    const createdTasks: any[] = [];
 
     try {
       await withTransaction(async (txDb) => {
@@ -159,10 +224,11 @@ export const consultationService = {
         // A. Insert Consultation Encounter Record
         await txDb.runAsync(
           `INSERT INTO encounters (
-            id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?);`,
+            id, patient_id, care_episode_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?);`,
           encounterId,
           patientId,
+          resolvedEpisodeId,
           facilityId,
           'consultation',
           'completed',
@@ -181,6 +247,7 @@ export const consultationService = {
             payload: {
               id: encounterId,
               patient_id: patientId,
+              care_episode_id: resolvedEpisodeId,
               facility_id: facilityId,
               type: 'consultation',
               status: 'completed',
@@ -224,11 +291,12 @@ export const consultationService = {
 
           await txDb.runAsync(
             `INSERT INTO prescriptions (
-              id, encounter_id, patient_id, doctor_id, facility_id, items, notes, version, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?);`,
+              id, encounter_id, patient_id, care_episode_id, doctor_id, facility_id, items, notes, version, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?);`,
             prescriptionId,
             encounterId,
             patientId,
+            resolvedEpisodeId,
             doctorId,
             facilityId,
             itemsJson,
@@ -245,6 +313,7 @@ export const consultationService = {
                 id: prescriptionId,
                 encounter_id: encounterId,
                 patient_id: patientId,
+                care_episode_id: resolvedEpisodeId,
                 doctor_id: doctorId,
                 facility_id: facilityId,
                 items: itemsJson,
@@ -343,21 +412,42 @@ export const consultationService = {
           };
         }
 
-        // C.0. Settle only prior due/overdue follow-ups for this referral (future follow-ups dueDate > now remain pending)
-        const priorPendingFollowups = await txDb.getAllAsync<{ id: string }>(
-          `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
-          referralId,
-          now
-        );
+        // C.0. Settle prior due/overdue follow-ups
+        const priorPendingFollowups = referralId
+          ? await txDb.getAllAsync<{ id: string }>(
+              `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
+              referralId,
+              now
+            )
+          : await txDb.getAllAsync<{ id: string }>(
+              `SELECT id FROM followups WHERE (care_episode_id = ? OR patient_id = ?) AND status = 'pending' AND due_date <= ?;`,
+              resolvedEpisodeId,
+              patientId,
+              now
+            );
+
         if (priorPendingFollowups.length > 0) {
-          await txDb.runAsync(
-            `UPDATE followups
-             SET status = 'completed', updated_at = ?
-             WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
-            now,
-            referralId,
-            now
-          );
+          if (referralId) {
+            await txDb.runAsync(
+              `UPDATE followups
+               SET status = 'completed', updated_at = ?
+               WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
+              now,
+              referralId,
+              now
+            );
+          } else {
+            await txDb.runAsync(
+              `UPDATE followups
+               SET status = 'completed', updated_at = ?
+               WHERE (care_episode_id = ? OR patient_id = ?) AND status = 'pending' AND due_date <= ?;`,
+              now,
+              resolvedEpisodeId,
+              patientId,
+              now
+            );
+          }
+
           for (const pf of priorPendingFollowups) {
             await syncQueueRepository.enqueue(
               {
@@ -375,6 +465,12 @@ export const consultationService = {
             );
           }
         }
+
+        const assignedAshaWorkerId =
+          referralRow?.created_by ||
+          patientRow.assigned_asha_id ||
+          patientRow.registered_by_asha_id ||
+          'asha_local';
 
         // C. Insert Follow-up Record if requested
         if (followUpRequired) {
@@ -398,12 +494,13 @@ export const consultationService = {
 
           await txDb.runAsync(
             `INSERT INTO followups (
-              id, patient_id, referral_id, assigned_asha_id, due_date, status, instructions, version, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, 'pending', ?, 1, ?, ?);`,
+              id, patient_id, care_episode_id, referral_id, assigned_asha_id, due_date, status, instructions, version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, 1, ?, ?);`,
             followupId,
             patientId,
-            referralId,
-            referralRow.created_by,
+            resolvedEpisodeId,
+            referralId || null,
+            assignedAshaWorkerId,
             scheduledDate,
             instructions,
             now,
@@ -418,8 +515,9 @@ export const consultationService = {
               payload: {
                 id: followupId,
                 patient_id: patientId,
-                referral_id: referralId,
-                assigned_asha_id: referralRow.created_by,
+                care_episode_id: resolvedEpisodeId,
+                referral_id: referralId || null,
+                assigned_asha_id: assignedAshaWorkerId,
                 due_date: scheduledDate,
                 status: 'pending',
                 instructions,
@@ -434,8 +532,8 @@ export const consultationService = {
           resultFollowup = {
             id: followupId,
             patientId,
-            referralId,
-            assignedAshaId: referralRow.created_by,
+            referralId: referralId || undefined,
+            assignedAshaId: assignedAshaWorkerId,
             dueDate: scheduledDate,
             status: 'pending',
             instructions,
@@ -444,106 +542,138 @@ export const consultationService = {
           };
         }
 
-        // D. Update Referral State Machine and Status History
-        if (faultInjectionPoint === 'DURING_REFERRAL') {
-          throw new Error('FAULT_INJECTION: Error during referral status update');
+        // C.1. Insert Delegated ASHA Tasks
+        if (ashaTasks.length > 0 && resolvedEpisodeId) {
+          for (const task of ashaTasks) {
+            const dueDays = task.dueDays && task.dueDays > 0 ? task.dueDays : 3;
+            const taskDueDate = new Date(Date.now() + dueDays * 86400000).toISOString();
+            const created = await ashaTaskRepository.createTask(
+              {
+                patientId,
+                careEpisodeId: resolvedEpisodeId,
+                assignedBy: doctorId,
+                assignedTo: task.assignedAshaId || assignedAshaWorkerId,
+                taskType: task.taskType,
+                title: task.title,
+                instructions: task.instructions,
+                priority: (task.priority as any) || 'ROUTINE',
+                dueAt: taskDueDate,
+                sourceEncounterId: encounterId,
+              },
+              txDb
+            );
+            createdTasks.push(created);
+          }
         }
 
-        let existingHistory: ReferralStatusEntry[] = [];
-        try {
-          existingHistory = JSON.parse(referralRow.status_history || '[]');
-        } catch {
-          existingHistory = [];
-        }
+        // D. Update Referral State Machine and Status History (if referralId present)
+        if (referralId && referralRow) {
+          if (faultInjectionPoint === 'DURING_REFERRAL') {
+            throw new Error('FAULT_INJECTION: Error during referral status update');
+          }
 
-        const transitionNotes = `Consultation completed. Diagnosis: ${finalDiagnosis}. Treatment: ${finalTreatmentPlan}. ${
-          followUpRequired ? `Follow-up: ${followUpInterval}` : 'No follow-up required'
-        }`;
+          const currentStatus = referralRow.status as ReferralStatus;
+          const nextStatus: ReferralStatus = followUpRequired ? 'Follow-up' : 'Completed';
 
-        const newHistoryEntry: ReferralStatusEntry = {
-          status: nextStatus,
-          previousStatus: currentStatus,
-          changedBy: doctorId,
-          role: 'doctor',
-          facilityId,
-          timestamp: now,
-          notes: transitionNotes,
-        };
+          let existingHistory: ReferralStatusEntry[] = [];
+          try {
+            existingHistory = JSON.parse(referralRow.status_history || '[]');
+          } catch {
+            existingHistory = [];
+          }
 
-        const updatedHistory = [...existingHistory, newHistoryEntry];
-        const newVersion = (referralRow.version || 1) + 1;
+          const transitionNotes = `Consultation completed. Diagnosis: ${finalDiagnosis}. Treatment: ${finalTreatmentPlan}. ${
+            followUpRequired ? `Follow-up: ${followUpInterval}` : 'No follow-up required'
+          }`;
 
-        await txDb.runAsync(
-          `UPDATE referrals
-           SET status = ?,
-               status_history = ?,
-               version = ?,
-               updated_at = ?
-           WHERE id = ?;`,
-          nextStatus,
-          JSON.stringify(updatedHistory),
-          newVersion,
-          now,
-          referralId
-        );
+          const newHistoryEntry: ReferralStatusEntry = {
+            status: nextStatus,
+            previousStatus: currentStatus,
+            changedBy: doctorId,
+            role: 'doctor',
+            facilityId,
+            timestamp: now,
+            notes: transitionNotes,
+          };
 
-        await txDb.runAsync(
-          `INSERT INTO referral_status_history (
-            id, referral_id, from_status, to_status, changed_by_id, facility_id, notes, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
-          statusHistoryId,
-          referralId,
-          currentStatus,
-          nextStatus,
-          doctorId,
-          facilityId,
-          transitionNotes,
-          now
-        );
+          const updatedHistory = [...existingHistory, newHistoryEntry];
+          const newVersion = (referralRow.version || 1) + 1;
 
-        await syncQueueRepository.enqueue(
-          {
-            entityType: 'referrals',
-            entityId: referralId,
-            operation: 'update',
-            payload: {
-              id: referralId,
-              patient_id: patientId,
-              created_by: referralRow.created_by,
-              from_facility: referralRow.from_facility,
-              to_facility: referralRow.to_facility,
-              from_facility_id: referralRow.from_facility_id,
-              to_facility_id: referralRow.to_facility_id,
-              urgency: referralRow.urgency,
-              reason: referralRow.reason,
-              status: nextStatus,
-              status_history: updatedHistory,
-              version: newVersion,
-              updated_at: now,
+          await txDb.runAsync(
+            `UPDATE referrals
+             SET status = ?,
+                 care_episode_id = COALESCE(care_episode_id, ?),
+                 status_history = ?,
+                 version = ?,
+                 updated_at = ?
+             WHERE id = ?;`,
+            nextStatus,
+            resolvedEpisodeId,
+            JSON.stringify(updatedHistory),
+            newVersion,
+            now,
+            referralId
+          );
+
+          await txDb.runAsync(
+            `INSERT INTO referral_status_history (
+              id, referral_id, from_status, to_status, changed_by_id, facility_id, notes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+            statusHistoryId,
+            referralId,
+            currentStatus,
+            nextStatus,
+            doctorId,
+            facilityId,
+            transitionNotes,
+            now
+          );
+
+          await syncQueueRepository.enqueue(
+            {
+              entityType: 'referrals',
+              entityId: referralId,
+              operation: 'update',
+              payload: {
+                id: referralId,
+                patient_id: patientId,
+                care_episode_id: resolvedEpisodeId,
+                created_by: referralRow.created_by,
+                from_facility: referralRow.from_facility,
+                to_facility: referralRow.to_facility,
+                from_facility_id: referralRow.from_facility_id,
+                to_facility_id: referralRow.to_facility_id,
+                urgency: referralRow.urgency,
+                reason: referralRow.reason,
+                status: nextStatus,
+                status_history: updatedHistory,
+                version: newVersion,
+                updated_at: now,
+              },
+              userId: doctorId,
             },
-            userId: doctorId,
-          },
-          txDb
-        );
+            txDb
+          );
 
-        resultReferral = {
-          id: referralId,
-          patientId,
-          encounterId,
-          createdBy: referralRow.created_by,
-          fromFacility: referralRow.from_facility,
-          toFacility: referralRow.to_facility,
-          fromFacilityId: referralRow.from_facility_id ?? undefined,
-          toFacilityId: referralRow.to_facility_id ?? undefined,
-          urgency: referralRow.urgency as any,
-          reason: referralRow.reason,
-          status: nextStatus,
-          statusHistory: updatedHistory,
-          version: newVersion,
-          isDeleted: false,
-          createdAt: referralRow.created_at,
-          updatedAt: now,
-        };
+          resultReferral = {
+            id: referralId,
+            patientId,
+            encounterId,
+            createdBy: referralRow.created_by,
+            fromFacility: referralRow.from_facility,
+            toFacility: referralRow.to_facility,
+            fromFacilityId: referralRow.from_facility_id ?? undefined,
+            toFacilityId: referralRow.to_facility_id ?? undefined,
+            urgency: referralRow.urgency as any,
+            reason: referralRow.reason,
+            status: nextStatus,
+            statusHistory: updatedHistory,
+            version: newVersion,
+            isDeleted: false,
+            createdAt: referralRow.created_at,
+            updatedAt: now,
+          };
+        }
 
         // E. Care Gap Auto-Resolution (if any matching active gap exists for patient)
         if (faultInjectionPoint === 'DURING_CAREGAP') {
@@ -593,7 +723,7 @@ export const consultationService = {
           doctorId,
           encounterId,
           facilityId,
-          JSON.stringify({ referralId, diagnosis: finalDiagnosis, followUpRequired }),
+          JSON.stringify({ referralId, careEpisodeId: resolvedEpisodeId, diagnosis: finalDiagnosis, followUpRequired }),
           now
         );
 
@@ -602,12 +732,21 @@ export const consultationService = {
         }
 
         // G. Clean up draft safely
-        await consultationDraftRepository.deleteDraft(referralId);
+        if (referralId) {
+          await consultationDraftRepository.deleteDraft(referralId);
+        }
+        await consultationDraftRepository.deleteDraft(patientId);
       });
+
+      // Post-transaction: Re-evaluate Care Blocker dynamically
+      if (resolvedEpisodeId) {
+        await careEpisodeRepository.evaluateCareBlocker(resolvedEpisodeId);
+      }
 
       logger.info('consultationService', 'Doctor consultation completed atomically', {
         encounterId: resultEncounter?.id,
         referralId,
+        careEpisodeId: resolvedEpisodeId,
         patientId,
       });
 
@@ -618,6 +757,8 @@ export const consultationService = {
         document: resultDocument,
         followup: resultFollowup,
         referral: resultReferral,
+        careEpisodeId: resolvedEpisodeId || undefined,
+        createdAshaTasks: createdTasks,
       };
     } catch (err: any) {
       logger.error('consultationService', 'Failed to complete consultation atomically', { error: String(err) });
@@ -628,3 +769,4 @@ export const consultationService = {
     }
   },
 };
+

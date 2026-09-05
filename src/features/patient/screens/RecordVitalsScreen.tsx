@@ -39,12 +39,31 @@ import { AppButton } from '../../../components/AppButton';
 import { AppTextInput } from '../../../components/AppTextInput';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { AudioGuidanceButton } from '../../../components/AudioGuidanceButton';
-import { encounterRepository, careNeedRepository, visitDraftRepository } from '../../../storage';
+import {
+  encounterRepository,
+  careNeedRepository,
+  visitDraftRepository,
+  careEpisodeRepository,
+  ashaTaskRepository,
+  followupRepository,
+} from '../../../storage';
 import { getVitalsByPatient } from '../../../storage/repositories/helpers/vitalsQueryHelper';
-import { evaluateRisk, hasClinicalInputs, isRedFlagSymptom, RiskAssessmentResult } from '../../triage';
+import {
+  evaluateRisk,
+  hasClinicalInputs,
+  isAssessmentSufficientForLowRisk,
+  isRedFlagSymptom,
+  RiskAssessmentResult,
+} from '../../triage';
 import { useSessionStore } from '../../../core/sessionStore';
 import { vitalsEntrySchema, VitalsEntryInput } from '../validation/patientSchemas';
-import { Patient, Vitals, EncounterType } from '../../../types/domain';
+import {
+  Patient,
+  Vitals,
+  EncounterType,
+  AccessBarrierType,
+  CareProgram,
+} from '../../../types/domain';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
@@ -54,6 +73,59 @@ interface RecordVitalsScreenProps {
   onCancel: () => void;
   onNavigateToCreateReferral?: (patient: Patient, careNeedId?: string) => void;
 }
+
+export type CheckingReason =
+  | 'GENERAL'
+  | 'BP_NCD'
+  | 'DIABETES'
+  | 'FEVER'
+  | 'RESPIRATORY'
+  | 'MATERNAL'
+  | 'CHILD'
+  | 'FOLLOWUP'
+  | 'OTHER';
+
+export const CHECKING_REASONS: {
+  id: CheckingReason;
+  title: string;
+  subtitle: string;
+  icon: 'vitals' | 'blood-pressure' | 'glucose' | 'temperature' | 'oxygen' | 'user' | 'users' | 'calendar' | 'medical';
+  program: CareProgram;
+}[] = [
+  { id: 'GENERAL', title: 'General Check', subtitle: 'Wellness & vitals', icon: 'vitals', program: 'GENERAL' },
+  { id: 'BP_NCD', title: 'Blood Pressure', subtitle: 'Hypertension check', icon: 'blood-pressure', program: 'NCD' },
+  { id: 'DIABETES', title: 'Blood Sugar', subtitle: 'Diabetes / Glucose', icon: 'glucose', program: 'NCD' },
+  { id: 'FEVER', title: 'Fever / Infection', subtitle: 'Acute febrile illness', icon: 'temperature', program: 'INFECTIOUS_DISEASE' },
+  { id: 'RESPIRATORY', title: 'Cough / Breath', subtitle: 'Respiratory screen', icon: 'oxygen', program: 'INFECTIOUS_DISEASE' },
+  { id: 'MATERNAL', title: 'Maternal / ANC', subtitle: 'Pregnancy / Postnatal', icon: 'user', program: 'MATERNAL' },
+  { id: 'CHILD', title: 'Child Health', subtitle: 'Pediatric / Immunize', icon: 'users', program: 'CHILD' },
+  { id: 'FOLLOWUP', title: 'Post Follow-up', subtitle: 'Review of treatment', icon: 'calendar', program: 'GENERAL' },
+  { id: 'OTHER', title: 'Other Concern', subtitle: 'Unlisted complaint', icon: 'medical', program: 'OTHER' },
+];
+
+export const ACCESS_BARRIERS_OPTIONS: {
+  id: AccessBarrierType;
+  label: string;
+  desc: string;
+  icon: 'location' | 'time' | 'shield' | 'hospital' | 'medical' | 'medication' | 'offline' | 'help';
+}[] = [
+  { id: 'TRAVEL_BURDEN', label: 'Travel Burden (Distance/Time/Terrain)', desc: 'Excessive travel time, remote distance, or difficult terrain', icon: 'location' },
+  { id: 'TRANSPORT', label: 'No Transport', desc: 'No bus, auto, or vehicle available', icon: 'time' },
+  { id: 'COST', label: 'Cost / Wage Loss', desc: 'Cannot afford transit fares or daily wage loss', icon: 'shield' },
+  { id: 'SPECIALIST_UNAVAILABLE', label: 'Specialist Missing', desc: 'Required doctor not present at local PHC', icon: 'hospital' },
+  { id: 'DIAGNOSTIC_UNAVAILABLE', label: 'Lab Test Missing', desc: 'Required blood/diagnostic tests unavailable locally', icon: 'medical' },
+  { id: 'MEDICINE_UNAVAILABLE', label: 'Medicine Stockout', desc: 'Prescribed medicines out of stock at Sub-Centre', icon: 'medication' },
+  { id: 'CONNECTIVITY', label: 'No Phone / Network', desc: 'No mobile network for follow-up or teleconsult', icon: 'offline' },
+  { id: 'LANGUAGE', label: 'Language / Literacy', desc: 'Difficulty understanding clinical guidance', icon: 'help' },
+];
+
+export type NextActionType =
+  | 'EMERGENCY_ESCALATION'
+  | 'FACILITY_REFERRAL'
+  | 'TELECONSULT'
+  | 'INVESTIGATION'
+  | 'DOCTOR_REVIEW'
+  | 'LOCAL_MONITORING';
 
 const COMMON_SYMPTOM_CHIPS = [
   'Fever',
@@ -93,6 +165,10 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
   const currentUserId = useSessionStore((state) => state.userId) || 'asha_local_user';
   const assignedFacility = useSessionStore((state) => state.facilityId) || 'fac_shivajinagar_sc';
   const isOnline = useSessionStore((state) => state.isOnline);
+
+  // Visit Focus & Access Barriers State
+  const [checkingReason, setCheckingReason] = useState<CheckingReason>('GENERAL');
+  const [selectedBarriers, setSelectedBarriers] = useState<AccessBarrierType[]>([]);
 
   // Vitals State
   const [systolicBp, setSystolicBp] = useState('');
@@ -165,6 +241,12 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               {
                 text: 'Resume Draft',
                 onPress: () => {
+                  if (d.checkingReason && CHECKING_REASONS.some((r) => r.id === d.checkingReason)) {
+                    setCheckingReason(d.checkingReason as CheckingReason);
+                  }
+                  if (d.accessBarriers && Array.isArray(d.accessBarriers)) {
+                    setSelectedBarriers(d.accessBarriers as AccessBarrierType[]);
+                  }
                   if (d.systolicBp) setSystolicBp(d.systolicBp);
                   if (d.diastolicBp) setDiastolicBp(d.diastolicBp);
                   if (d.heartRate) setHeartRate(d.heartRate);
@@ -201,6 +283,8 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
   // 2. DEBOUNCED DRAFT AUTOSAVE
   useEffect(() => {
     const isDirty =
+      checkingReason !== 'GENERAL' ||
+      selectedBarriers.length > 0 ||
       systolicBp.length > 0 ||
       diastolicBp.length > 0 ||
       heartRate.length > 0 ||
@@ -216,6 +300,8 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     const timer = setTimeout(async () => {
       try {
         await visitDraftRepository.saveDraft(patient.id, currentUserId, {
+          checkingReason,
+          accessBarriers: selectedBarriers,
           systolicBp,
           diastolicBp,
           heartRate,
@@ -237,6 +323,8 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
 
     return () => clearTimeout(timer);
   }, [
+    checkingReason,
+    selectedBarriers,
     systolicBp,
     diastolicBp,
     heartRate,
@@ -353,10 +441,52 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     return isRedFlagSymptom(combinedSymptomText);
   }, [combinedSymptomText, noSymptomsReported]);
 
+  // Check if clinical context is sufficient to clear patient as LOW RISK (prevents false reassurance on single vital)
+  const isAssessmentSufficient = useMemo(() => {
+    // If any abnormal rule triggered, immediately evaluate tier (emergency, high, moderate)
+    if (triageAssessment.score > 0) return true;
+
+    const effectiveSystolic = repeatSystolicBp || systolicBp;
+    const effectiveDiastolic = repeatDiastolicBp || diastolicBp;
+
+    return isAssessmentSufficientForLowRisk(
+      {
+        vitals: {
+          systolicBp: effectiveSystolic ? parseInt(effectiveSystolic, 10) : undefined,
+          diastolicBp: effectiveDiastolic ? parseInt(effectiveDiastolic, 10) : undefined,
+          heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
+          spO2: spO2 ? parseInt(spO2, 10) : undefined,
+          temperatureFahrenheit: normalizedTempFahrenheit,
+          bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
+        },
+        symptoms: combinedSymptomText ? [{ description: combinedSymptomText, severity }] : undefined,
+        age: patient.demographics.age,
+      },
+      noSymptomsReported
+    );
+  }, [
+    triageAssessment.score,
+    repeatSystolicBp,
+    systolicBp,
+    repeatDiastolicBp,
+    diastolicBp,
+    heartRate,
+    spO2,
+    normalizedTempFahrenheit,
+    bloodGlucose,
+    combinedSymptomText,
+    severity,
+    patient.demographics.age,
+    noSymptomsReported,
+  ]);
+
   // Audio Speech Text for TTS
   const speechText = useMemo(() => {
     if (!hasInputs) {
       return `Assessment for ${fullName}. No vital signs or symptoms have been entered yet.`;
+    }
+    if (!isAssessmentSufficient) {
+      return `Assessment for ${fullName}. Incomplete assessment with single vital recorded. Please record additional vitals or screen for acute symptoms.`;
     }
     const parts: string[] = [`Clinical assessment for ${fullName}.`];
     const sys = repeatSystolicBp || systolicBp;
@@ -371,6 +501,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     return parts.join(' ');
   }, [
     hasInputs,
+    isAssessmentSufficient,
     fullName,
     systolicBp,
     diastolicBp,
@@ -405,9 +536,85 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     });
   };
 
+  const handleToggleBarrier = (barrierId: AccessBarrierType) => {
+    setSelectedBarriers((prev) =>
+      prev.includes(barrierId) ? prev.filter((b) => b !== barrierId) : [...prev, barrierId]
+    );
+  };
+
+  // Structured Next Action recommendation derived canonically from triage & access barriers
+  const nextAction = useMemo(() => {
+    if (triageAssessment.tier === 'emergency') {
+      return {
+        type: 'EMERGENCY_ESCALATION' as NextActionType,
+        title: 'Immediate 108 Emergency Transfer',
+        badge: 'EMERGENCY',
+        explanation:
+          'Critical red-flag symptoms/vitals detected. Call 108 ambulance for immediate transfer to nearest equipped facility (CHC/DH). Do not delay for routine steps.',
+        variant: 'danger' as const,
+        icon: 'danger' as const,
+      };
+    }
+    if (triageAssessment.tier === 'high') {
+      return {
+        type: 'FACILITY_REFERRAL' as NextActionType,
+        title: 'Facility Referral Required',
+        badge: 'HIGH PRIORITY',
+        explanation:
+          'High-risk physiological or acute presentation. Route referral to Medical Officer at PHC/CHC for clinical consultation within 24-48 hours.',
+        variant: 'warning' as const,
+        icon: 'hospital' as const,
+      };
+    }
+    if (selectedBarriers.includes('SPECIALIST_UNAVAILABLE') || selectedBarriers.includes('TRAVEL_BURDEN')) {
+      return {
+        type: 'TELECONSULT' as NextActionType,
+        title: 'eSanjeevani / MO Teleconsultation',
+        badge: 'TRAVEL SAVER',
+        explanation:
+          'Patient faces severe distance/transport burden or local specialist is absent. Connect patient to Medical Officer via teleconsultation to prevent unnecessary travel.',
+        variant: 'info' as const,
+        icon: 'video' as const,
+      };
+    }
+    if (selectedBarriers.includes('DIAGNOSTIC_UNAVAILABLE') || (bloodGlucose && parseInt(bloodGlucose, 10) >= 200)) {
+      return {
+        type: 'INVESTIGATION' as NextActionType,
+        title: 'Local Diagnostic Testing Required',
+        badge: 'DIAGNOSTIC GAP',
+        explanation:
+          'Elevated screening value or diagnostic unavailability. Schedule diagnostic test at nearest lab-equipped facility before escalation.',
+        variant: 'info' as const,
+        icon: 'medical' as const,
+      };
+    }
+    if (triageAssessment.tier === 'medium') {
+      return {
+        type: 'DOCTOR_REVIEW' as NextActionType,
+        title: 'Medical Officer Review at PHC OPD',
+        badge: 'CLINICAL REVIEW',
+        explanation:
+          'Moderate risk findings. Recommend patient attend the next regular PHC OPD or weekly Village Health Nutrition Day (VHND) camp.',
+        variant: 'warning' as const,
+        icon: 'calendar' as const,
+      };
+    }
+    return {
+      type: 'LOCAL_MONITORING' as NextActionType,
+      title: 'Community Health Monitoring',
+      badge: 'ROUTINE CARE',
+      explanation:
+        'Vitals and symptoms are within normal baseline. Continue home-based monitoring and schedule routine ASHA follow-up in 14-30 days.',
+      variant: 'success' as const,
+      icon: 'vitals' as const,
+    };
+  }, [triageAssessment.tier, selectedBarriers, bloodGlucose]);
+
   // Exit & Interruption Protection Dialog
   const handleBackOrCancel = () => {
     const isDirty =
+      checkingReason !== 'GENERAL' ||
+      selectedBarriers.length > 0 ||
       systolicBp.length > 0 ||
       diastolicBp.length > 0 ||
       heartRate.length > 0 ||
@@ -429,6 +636,8 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
             onPress: async () => {
               try {
                 await visitDraftRepository.saveDraft(patient.id, currentUserId, {
+                  checkingReason,
+                  accessBarriers: selectedBarriers,
                   systolicBp,
                   diastolicBp,
                   heartRate,
@@ -540,9 +749,52 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
 
       const encounterType: EncounterType = previousVitals ? 'followup' : 'triage';
 
+      // 0. Find or anchor Care Episode
+      let careEpisodeId: string | undefined = undefined;
+      try {
+        const activeEpisode = await careEpisodeRepository.getActiveEpisodeForPatient(patient.id);
+        const mappedProgram = CHECKING_REASONS.find((r) => r.id === checkingReason)?.program || 'GENERAL';
+        const episodeSeverity =
+          triageAssessment.tier === 'emergency'
+            ? 'EMERGENCY'
+            : triageAssessment.tier === 'high'
+            ? 'HIGH'
+            : triageAssessment.tier === 'medium'
+            ? 'MODERATE'
+            : 'ROUTINE';
+
+        const barrierObjects = selectedBarriers.map((b) => ({
+          type: b,
+          reportedAt: new Date().toISOString(),
+        }));
+
+        if (activeEpisode) {
+          careEpisodeId = activeEpisode.id;
+          if (barrierObjects.length > 0) {
+            await careEpisodeRepository.recordAccessBarriers(activeEpisode.id, barrierObjects);
+          }
+          await careEpisodeRepository.updateSeverity(activeEpisode.id, episodeSeverity);
+        } else {
+          const newEpisode = await careEpisodeRepository.createEpisode({
+            patientId: patient.id,
+            careProgram: mappedProgram,
+            severity: episodeSeverity,
+            primaryCareNeed: CHECKING_REASONS.find((r) => r.id === checkingReason)?.title,
+            accessBarriers: barrierObjects,
+            createdBy: currentUserId,
+            createdByRole: 'asha',
+            facilityId: assignedFacility,
+          });
+          careEpisodeId = newEpisode.id;
+        }
+      } catch (cepErr) {
+        logger.warn('RecordVitalsScreen', 'Failed to anchor care episode', { error: String(cepErr) });
+      }
+
       // 1. Create Encounter with Vitals, Repeat Vitals, Symptoms, and Triage Risk Assessment atomically
       const { encounter } = await encounterRepository.createEncounter({
         patientId: patient.id,
+        careEpisodeId,
         type: encounterType,
         performedBy: currentUserId,
         facilityId: assignedFacility,
@@ -558,7 +810,41 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         },
       });
 
-      // 2. Automatic Care Need Creation (Idempotent for high/emergency triage)
+      // 1.1 Complete matching pending ASHA tasks for this patient/episode
+      try {
+        const pendingTasks = await ashaTaskRepository.getTasksForPatient(patient.id);
+        for (const task of pendingTasks.filter(
+          (t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS' || t.status === 'OVERDUE'
+        )) {
+          if (!careEpisodeId || task.careEpisodeId === careEpisodeId) {
+            await ashaTaskRepository.completeTask(task.id, encounter.id);
+          }
+        }
+      } catch (taskErr) {
+        logger.warn('RecordVitalsScreen', 'Failed to complete matching asha tasks', { error: String(taskErr) });
+      }
+
+      // 1.2 Complete earliest pending clinician follow-up for this patient
+      try {
+        const pendingFollowups = await followupRepository.getByPatientId(patient.id);
+        const earliestPending = pendingFollowups.find((f) => f.status === 'pending');
+        if (earliestPending) {
+          await followupRepository.completeFollowup(earliestPending.id);
+        }
+      } catch (fuErr) {
+        logger.warn('RecordVitalsScreen', 'Failed to complete matching followup', { error: String(fuErr) });
+      }
+
+      // 2. Re-evaluate care blocker dynamically based on relational state
+      if (careEpisodeId) {
+        try {
+          await careEpisodeRepository.evaluateCareBlocker(careEpisodeId);
+        } catch (ebErr) {
+          logger.warn('RecordVitalsScreen', 'Failed to re-evaluate care blocker', { error: String(ebErr) });
+        }
+      }
+
+      // 3. Automatic Care Need Creation (Idempotent for high/emergency triage)
       let createdCareNeedId: string | undefined = undefined;
       if (triageAssessment.tier === 'emergency' || triageAssessment.tier === 'high') {
         const careNeed = await careNeedRepository.createCareNeed({
@@ -573,10 +859,10 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         createdCareNeedId = careNeed.id;
       }
 
-      // 3. Clear local draft on successful persistence
+      // 4. Clear local draft on successful persistence
       await visitDraftRepository.deleteDraft(patient.id, currentUserId);
 
-      // 4. Handoff to referral if requested or prompt confirmation
+      // 5. Handoff to referral if requested or prompt confirmation
       if (andRouteReferral && onNavigateToCreateReferral) {
         onNavigateToCreateReferral(patient, createdCareNeedId);
       } else {
@@ -679,6 +965,47 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               </Text>
             </View>
           )}
+        </View>
+
+        {/* ============================================================ */}
+        {/* 1B. VISIT FOCUS & CARE PROGRAM REASON SELECTOR               */}
+        {/* ============================================================ */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleGroup}>
+              <AppIcon name="medical" size="sm" color={colors.primary} />
+              <View>
+                <Text style={styles.sectionTitle}>Visit Focus & Care Program</Text>
+                <Text style={styles.sectionSub}>What clinical need are you assessing today?</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.reasonGrid}>
+            {CHECKING_REASONS.map((reason) => {
+              const isSelected = checkingReason === reason.id;
+              return (
+                <TouchableOpacity
+                  key={reason.id}
+                  style={[styles.reasonCard, isSelected && styles.reasonCardSelected]}
+                  onPress={() => setCheckingReason(reason.id)}
+                  activeOpacity={0.7}
+                >
+                  <AppIcon
+                    name={reason.icon}
+                    size="sm"
+                    color={isSelected ? colors.primaryDark : colors.textSecondary}
+                  />
+                  <Text style={[styles.reasonCardTitle, isSelected && styles.reasonCardTitleSelected]}>
+                    {reason.title}
+                  </Text>
+                  <Text style={styles.reasonCardSub} numberOfLines={1}>
+                    {reason.subtitle}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {/* ============================================================ */}
@@ -1096,12 +1423,63 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         </View>
 
         {/* ============================================================ */}
-        {/* 5. SECTION 4: CLINICAL DECISION SUPPORT (ADVISORY)           */}
+        {/* 4. SECTION 4: ACCESS BARRIERS & TRAVEL BURDEN                */}
+        {/* ============================================================ */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleGroup}>
+              <AppIcon name="location" size="sm" color={colors.primary} />
+              <View>
+                <Text style={styles.sectionTitle}>4. Access Barriers & Travel Burden</Text>
+                <Text style={styles.sectionSub}>Factors hindering health-seeking or facility travel</Text>
+              </View>
+            </View>
+            {selectedBarriers.length > 0 && (
+              <TouchableOpacity onPress={() => setSelectedBarriers([])}>
+                <Text style={styles.clearBarriersText}>Clear ({selectedBarriers.length})</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View style={styles.barrierChipsWrap}>
+            {ACCESS_BARRIERS_OPTIONS.map((barrier) => {
+              const isSelected = selectedBarriers.includes(barrier.id);
+              return (
+                <TouchableOpacity
+                  key={barrier.id}
+                  style={[styles.barrierChip, isSelected && styles.barrierChipSelected]}
+                  onPress={() => handleToggleBarrier(barrier.id)}
+                  activeOpacity={0.7}
+                >
+                  <AppIcon
+                    name={barrier.icon}
+                    size="xs"
+                    color={isSelected ? colors.textOnPrimary : colors.primaryDark}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.barrierChipTitle, isSelected && styles.barrierChipTitleSelected]}>
+                      {barrier.label}
+                    </Text>
+                    <Text
+                      style={[styles.barrierChipDesc, isSelected && styles.barrierChipDescSelected]}
+                      numberOfLines={1}
+                    >
+                      {barrier.desc}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* ============================================================ */}
+        {/* 5. CANONICAL CDSS PROTOCOL GUIDANCE & REASONING CARD         */}
         {/* ============================================================ */}
         <View
           style={[
             styles.cdssCard,
-            !hasInputs
+            !hasInputs || !isAssessmentSufficient
               ? styles.cdssCardNotAssessed
               : isEmergency || isHighRisk
               ? styles.cdssCardDanger
@@ -1114,7 +1492,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
             <View style={styles.cdssTitleBadge}>
               <AppIcon
                 name={
-                  !hasInputs
+                  !hasInputs || !isAssessmentSufficient
                     ? 'vitals'
                     : isEmergency || isHighRisk
                     ? 'danger'
@@ -1124,7 +1502,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
                 }
                 size="sm"
                 color={
-                  !hasInputs
+                  !hasInputs || !isAssessmentSufficient
                     ? colors.textSecondary
                     : isEmergency || isHighRisk
                     ? colors.dangerText
@@ -1142,7 +1520,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
             <View
               style={[
                 styles.riskPill,
-                !hasInputs
+                !hasInputs || !isAssessmentSufficient
                   ? styles.riskPillNeutral
                   : isEmergency || isHighRisk
                   ? styles.riskPillDanger
@@ -1152,7 +1530,11 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               ]}
             >
               <Text style={styles.riskPillText}>
-                {!hasInputs ? 'NOT YET ASSESSED' : `${triageAssessment.tier.toUpperCase()} RISK`}
+                {!hasInputs
+                  ? 'NOT YET ASSESSED'
+                  : !isAssessmentSufficient
+                  ? 'INCOMPLETE ASSESSMENT'
+                  : `${triageAssessment.tier.toUpperCase()} RISK`}
               </Text>
             </View>
           </View>
@@ -1162,6 +1544,13 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
             <View style={styles.cdssReasonBox}>
               <Text style={styles.cdssReasonText}>
                 Enter physiological measurements or reported symptoms above to view advisory protocol guidance.
+              </Text>
+            </View>
+          ) : !isAssessmentSufficient ? (
+            <View style={styles.cdssReasonBox}>
+              <Text style={styles.cdssReasonTitle}>Incomplete Assessment — More Data Needed:</Text>
+              <Text style={styles.cdssReasonText}>
+                Single vital recorded. Complete blood pressure (systolic & diastolic) and assess patient symptoms or select "No acute symptoms reported" before evaluating overall risk.
               </Text>
             </View>
           ) : (
@@ -1177,6 +1566,60 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               </View>
             </>
           )}
+        </View>
+
+        {/* ============================================================ */}
+        {/* 6. STRUCTURED NEXT ACTION RECOMMENDATION BANNER              */}
+        {/* ============================================================ */}
+        <View
+          style={[
+            styles.nextActionCard,
+            nextAction.variant === 'danger'
+              ? styles.nextActionCardDanger
+              : nextAction.variant === 'warning'
+              ? styles.nextActionCardWarning
+              : nextAction.variant === 'info'
+              ? styles.nextActionCardInfo
+              : styles.nextActionCardSuccess,
+          ]}
+        >
+          <View style={styles.nextActionHeaderRow}>
+            <View style={styles.nextActionTitleGroup}>
+              <AppIcon
+                name={nextAction.icon}
+                size="sm"
+                color={
+                  nextAction.variant === 'danger'
+                    ? colors.dangerText
+                    : nextAction.variant === 'warning'
+                    ? colors.warningText
+                    : nextAction.variant === 'info'
+                    ? colors.primaryDark
+                    : colors.successText
+                }
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.nextActionPre}>RECOMMENDED NEXT ACTION</Text>
+                <Text style={styles.nextActionTitle}>{nextAction.title}</Text>
+              </View>
+            </View>
+            <View
+              style={[
+                styles.nextActionBadge,
+                nextAction.variant === 'danger'
+                  ? styles.nextActionBadgeDanger
+                  : nextAction.variant === 'warning'
+                  ? styles.nextActionBadgeWarning
+                  : nextAction.variant === 'info'
+                  ? styles.nextActionBadgeInfo
+                  : styles.nextActionBadgeSuccess,
+              ]}
+            >
+              <Text style={styles.nextActionBadgeText}>{nextAction.badge}</Text>
+            </View>
+          </View>
+
+          <Text style={styles.nextActionExplanation}>{nextAction.explanation}</Text>
         </View>
       </View>
 
@@ -1760,5 +2203,157 @@ const styles = StyleSheet.create({
   modalSymptomItemTextSelected: {
     fontWeight: '700',
     color: colors.primaryDark,
+  },
+  // Reason selector styles
+  reasonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  reasonCard: {
+    width: '31%',
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.xs,
+    alignItems: 'center',
+    gap: 3,
+  },
+  reasonCardSelected: {
+    backgroundColor: colors.primarySubtle,
+    borderColor: colors.primary,
+  },
+  reasonCardTitle: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  reasonCardTitleSelected: {
+    color: colors.primaryDark,
+  },
+  reasonCardSub: {
+    ...typography.caption,
+    fontSize: 9,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  // Access Barrier styles
+  clearBarriersText: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  barrierChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  barrierChip: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderRadius: layout.borderRadiusSm,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  barrierChipSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryDark,
+  },
+  barrierChipTitle: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textPrimary,
+  },
+  barrierChipTitleSelected: {
+    color: colors.textOnPrimary,
+  },
+  barrierChipDesc: {
+    ...typography.caption,
+    fontSize: 9,
+    color: colors.textSecondary,
+  },
+  barrierChipDescSelected: {
+    color: 'rgba(255,255,255,0.85)',
+  },
+  // Next Action Banner styles
+  nextActionCard: {
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.md,
+    borderWidth: 1.5,
+    gap: spacing.xs,
+    ...layout.cardShadow,
+  },
+  nextActionCardDanger: {
+    backgroundColor: colors.dangerBg,
+    borderColor: colors.danger,
+  },
+  nextActionCardWarning: {
+    backgroundColor: colors.warningBg,
+    borderColor: colors.warning,
+  },
+  nextActionCardInfo: {
+    backgroundColor: colors.surfaceSubtle,
+    borderColor: colors.primary,
+  },
+  nextActionCardSuccess: {
+    backgroundColor: colors.successBg,
+    borderColor: colors.success,
+  },
+  nextActionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  nextActionTitleGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  nextActionPre: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+  },
+  nextActionTitle: {
+    ...typography.cardHeading,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  nextActionBadge: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusPill,
+  },
+  nextActionBadgeDanger: {
+    backgroundColor: colors.danger,
+  },
+  nextActionBadgeWarning: {
+    backgroundColor: colors.warning,
+  },
+  nextActionBadgeInfo: {
+    backgroundColor: colors.primary,
+  },
+  nextActionBadgeSuccess: {
+    backgroundColor: colors.success,
+  },
+  nextActionBadgeText: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: '#ffffff',
+  },
+  nextActionExplanation: {
+    ...typography.body,
+    fontSize: 12,
+    color: colors.textPrimary,
+    lineHeight: 17,
   },
 });

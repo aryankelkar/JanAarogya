@@ -16,7 +16,30 @@ import {
   DiagnosticResultItem,
 } from '../../types/domain';
 import { syncQueueRepository } from './syncQueueRepository';
+import { careEpisodeRepository } from './careEpisodeRepository';
 import { logger } from '../../core/logger';
+
+export interface FacilityDiagnosticWithTravel extends FacilityDiagnostic {
+  distanceKm?: number;
+  travelBurden?: 'LOW' | 'MEDIUM' | 'HIGH';
+  latitude?: number;
+  longitude?: number;
+  block?: string;
+}
+
+function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+}
 
 export const DEFAULT_DIAGNOSTIC_TESTS: DiagnosticTest[] = [
   { id: 'diag_cbc', name: 'Complete Blood Count (CBC / Hemogram)', code: '58410-2', category: 'laboratory', sampleType: 'blood', standardTurnaroundHours: 4, isCommon: true, description: 'Hb, TLC, DLC, Platelet count for anemia & infection' },
@@ -104,11 +127,94 @@ export const diagnosticRepository = {
   },
 
   /**
+   * Find capable diagnostic facilities minimizing rural patient travel burden.
+   * Ranks facilities offering the test by physical distance from patient or source facility.
+   */
+  async findCapableFacilitiesWithTravelEstimate(params: {
+    testId: string;
+    userLat?: number;
+    userLon?: number;
+    fromFacilityId?: string;
+  }): Promise<FacilityDiagnosticWithTravel[]> {
+    await this.seedBaseline();
+    const db = await getDatabase();
+
+    let originLat = params.userLat;
+    let originLon = params.userLon;
+
+    if ((originLat === undefined || originLon === undefined) && params.fromFacilityId) {
+      const originFac = await db.getFirstAsync<{ latitude: number | null; longitude: number | null }>(
+        'SELECT latitude, longitude FROM facilities WHERE id = ?;',
+        params.fromFacilityId
+      );
+      if (originFac?.latitude && originFac?.longitude) {
+        originLat = originFac.latitude;
+        originLon = originFac.longitude;
+      }
+    }
+
+    const rows = await db.getAllAsync<any>(
+      `SELECT fd.*, f.name AS fac_name, f.latitude, f.longitude, f.block, f.referral_level,
+              dt.name AS test_name, dt.category, dt.sample_type
+       FROM facility_diagnostics fd
+       JOIN facilities f ON f.id = fd.facility_id
+       JOIN diagnostic_tests dt ON dt.id = fd.test_id
+       WHERE fd.test_id = ? AND fd.is_available = 1 AND f.status = 'active'
+       ORDER BY f.referral_level ASC;`,
+      params.testId
+    );
+
+    const results: FacilityDiagnosticWithTravel[] = rows.map((r) => {
+      let distanceKm: number | undefined;
+      let travelBurden: 'LOW' | 'MEDIUM' | 'HIGH' = 'LOW';
+
+      if (originLat !== undefined && originLon !== undefined && r.latitude && r.longitude) {
+        distanceKm = calculateDistanceKm(originLat, originLon, r.latitude, r.longitude);
+        if (distanceKm > 25) {
+          travelBurden = 'HIGH';
+        } else if (distanceKm > 10) {
+          travelBurden = 'MEDIUM';
+        } else {
+          travelBurden = 'LOW';
+        }
+      }
+
+      return {
+        id: r.id,
+        facilityId: r.facility_id,
+        testId: r.test_id,
+        isAvailable: r.is_available === 1,
+        estimatedTurnaroundHours: r.estimated_turnaround_hours,
+        bookingRequired: r.booking_required === 1,
+        priceInr: r.price_inr,
+        lastUpdatedAt: r.last_updated_at,
+        facilityName: r.fac_name,
+        latitude: r.latitude ?? undefined,
+        longitude: r.longitude ?? undefined,
+        block: r.block ?? undefined,
+        distanceKm,
+        travelBurden,
+      };
+    });
+
+    if (originLat !== undefined && originLon !== undefined) {
+      results.sort((a, b) => {
+        const distA = a.distanceKm ?? 9999;
+        const distB = b.distanceKm ?? 9999;
+        return distA - distB;
+      });
+    }
+
+    return results;
+  },
+
+  /**
    * Create a new Diagnostic Test Order.
    */
   async createOrder(params: {
     patientId: string;
     encounterId?: string;
+    careEpisodeId?: string;
     referralId?: string;
     testId: string;
     testName: string;
@@ -127,13 +233,14 @@ export const diagnosticRepository = {
 
     await db.runAsync(
       `INSERT INTO diagnostic_orders (
-        id, patient_id, encounter_id, referral_id, test_id, test_name, ordered_by,
+        id, patient_id, encounter_id, care_episode_id, referral_id, test_id, test_name, ordered_by,
         ordering_facility_id, destination_facility_id, status, clinical_indication,
         urgency, scheduled_at, version, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?);`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?);`,
       id,
       params.patientId,
       params.encounterId || null,
+      params.careEpisodeId || null,
       params.referralId || null,
       params.testId,
       params.testName,
@@ -152,6 +259,7 @@ export const diagnosticRepository = {
       id,
       patientId: params.patientId,
       encounterId: params.encounterId,
+      careEpisodeId: params.careEpisodeId,
       referralId: params.referralId,
       testId: params.testId,
       testName: params.testName,
@@ -176,6 +284,15 @@ export const diagnosticRepository = {
       userId: params.orderedBy,
     });
 
+    // Reactively evaluate care blocker if anchored to an episode
+    if (params.careEpisodeId) {
+      try {
+        await careEpisodeRepository.evaluateCareBlocker(params.careEpisodeId);
+      } catch {
+        // ignore eval failure
+      }
+    }
+
     logger.info('DiagnosticRepository', 'Diagnostic order created', {
       orderId: id,
       patientId: params.patientId,
@@ -192,7 +309,12 @@ export const diagnosticRepository = {
     orderId: string,
     status: DiagnosticOrderStatus,
     actorId: string,
-    metadata?: { sampleCollectedAt?: string; sampleCollectedBy?: string; scheduledAt?: string }
+    metadata?: {
+      sampleCollectedAt?: string;
+      sampleCollectedBy?: string;
+      scheduledAt?: string;
+      cancellationReason?: string;
+    }
   ): Promise<void> {
     const db = await getDatabase();
     const now = new Date().toISOString();
@@ -208,6 +330,10 @@ export const diagnosticRepository = {
       sql += ', scheduled_at = ?';
       params.push(metadata.scheduledAt);
     }
+    if (metadata?.cancellationReason) {
+      sql += ', cancellation_reason = ?';
+      params.push(metadata.cancellationReason);
+    }
 
     sql += ' WHERE id = ?;';
     params.push(orderId);
@@ -222,7 +348,34 @@ export const diagnosticRepository = {
       userId: actorId,
     });
 
+    // Reactively evaluate care blocker if this order belongs to an active episode
+    try {
+      const row = await db.getFirstAsync<{ care_episode_id: string | null }>(
+        'SELECT care_episode_id FROM diagnostic_orders WHERE id = ?;',
+        orderId
+      );
+      if (row?.care_episode_id) {
+        await careEpisodeRepository.evaluateCareBlocker(row.care_episode_id);
+      }
+    } catch {
+      // ignore care blocker eval failure
+    }
+
     logger.info('DiagnosticRepository', 'Diagnostic order status updated', { orderId, status });
+  },
+
+  /**
+   * Cancel or record unable to complete for a diagnostic order with clinical/operational justification.
+   */
+  async cancelOrder(
+    orderId: string,
+    actorId: string,
+    reason: string,
+    status: 'CANCELLED' | 'UNABLE_TO_COMPLETE' = 'CANCELLED'
+  ): Promise<void> {
+    await this.updateStatus(orderId, status, actorId, {
+      cancellationReason: reason,
+    });
   },
 
   /**
@@ -335,6 +488,7 @@ export const diagnosticRepository = {
       id: r.id,
       patientId: r.patient_id,
       encounterId: r.encounter_id,
+      careEpisodeId: r.care_episode_id ?? undefined,
       referralId: r.referral_id,
       testId: r.test_id,
       testName: r.test_name,
@@ -355,6 +509,50 @@ export const diagnosticRepository = {
       reviewedBy: r.reviewed_by,
       reviewedAt: r.reviewed_at,
       doctorNotes: r.doctor_notes,
+      cancellationReason: r.cancellation_reason ?? undefined,
+      version: r.version,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      syncedAt: r.synced_at,
+    }));
+  },
+
+  /**
+   * Get all Diagnostic Orders for a specific Care Episode.
+   */
+  async getOrdersByCareEpisode(careEpisodeId: string): Promise<DiagnosticOrder[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<any>(
+      'SELECT * FROM diagnostic_orders WHERE care_episode_id = ? ORDER BY created_at DESC;',
+      careEpisodeId
+    );
+
+    return rows.map((r) => ({
+      id: r.id,
+      patientId: r.patient_id,
+      encounterId: r.encounter_id,
+      careEpisodeId: r.care_episode_id ?? undefined,
+      referralId: r.referral_id,
+      testId: r.test_id,
+      testName: r.test_name,
+      orderedBy: r.ordered_by,
+      orderingFacilityId: r.ordering_facility_id,
+      destinationFacilityId: r.destination_facility_id,
+      status: r.status,
+      clinicalIndication: r.clinical_indication,
+      urgency: r.urgency,
+      scheduledAt: r.scheduled_at,
+      sampleCollectedAt: r.sample_collected_at,
+      sampleCollectedBy: r.sample_collected_by,
+      resultsJson: r.results_json,
+      results: r.results_json ? JSON.parse(r.results_json) : undefined,
+      resultSummary: r.result_summary,
+      reportedAt: r.reported_at,
+      reportedBy: r.reported_by,
+      reviewedBy: r.reviewed_by,
+      reviewedAt: r.reviewed_at,
+      doctorNotes: r.doctor_notes,
+      cancellationReason: r.cancellation_reason ?? undefined,
       version: r.version,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -379,6 +577,7 @@ export const diagnosticRepository = {
       id: r.id,
       patientId: r.patient_id,
       encounterId: r.encounter_id,
+      careEpisodeId: r.care_episode_id ?? undefined,
       referralId: r.referral_id,
       testId: r.test_id,
       testName: r.test_name,
@@ -399,6 +598,7 @@ export const diagnosticRepository = {
       reviewedBy: r.reviewed_by,
       reviewedAt: r.reviewed_at,
       doctorNotes: r.doctor_notes,
+      cancellationReason: r.cancellation_reason ?? undefined,
       version: r.version,
       createdAt: r.created_at,
       updatedAt: r.updated_at,

@@ -26,6 +26,8 @@ export interface VisitDraftData {
   additionalNotes?: string;
   severity?: 'mild' | 'moderate' | 'severe';
   noSymptomsReported?: boolean;
+  checkingReason?: string;
+  accessBarriers?: string[];
   lastSavedAt: string;
 }
 

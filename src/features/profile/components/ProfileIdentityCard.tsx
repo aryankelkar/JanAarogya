@@ -54,10 +54,11 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
 
   const localizedRoleTitle = t(`roles.${role}`, { defaultValue: roleTitle });
 
-  const displayId = identifier
-    ? identifier.length > 16 && identifier.includes('-')
-      ? `${role === 'patient' ? 'PAT' : 'STF'}-${identifier.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`
-      : identifier
+  const rawId = identifier?.trim();
+  const displayId = rawId && rawId.length > 0
+    ? rawId.length > 16 && rawId.includes('-')
+      ? `${role === 'patient' ? 'PAT' : 'STF'}-${rawId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`
+      : rawId
     : undefined;
 
   return (

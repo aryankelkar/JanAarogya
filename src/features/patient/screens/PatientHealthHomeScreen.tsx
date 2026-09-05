@@ -650,7 +650,10 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
                 </View>
                 <View style={styles.emergencyInfo}>
                   <Text style={styles.emergencyTitle}>Emergency Assistance 108</Text>
-                  <Text style={styles.emergencySub}>Free 24x7 Government Ambulance Service</Text>
+                  <Text style={styles.emergencySub}>Free 24x7 Government Ambulance Service · Nearest DH/SDH</Text>
+                  <Text style={[typography.caption, { fontSize: 10, color: colors.textMuted, marginTop: 2 }]}>
+                    Places direct 108 call. Does not automatically dispatch emergency vehicles.
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity

@@ -13,7 +13,7 @@
  * Aligned with Architecture.md §10, §11, PRD.md §10, §11, and Doctor Experience 3.0 Specs.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   BackHandler,
@@ -40,18 +40,32 @@ import {
   encounterRepository,
   consultationDraftRepository,
 } from '../../../storage';
-import { consultationService } from '../../../services/consultationService';
+import { consultationService, DelegatedAshaTaskInput } from '../../../services/consultationService';
+import { careEpisodeRepository } from '../../../storage/repositories/careEpisodeRepository';
+import { diagnosticService } from '../../diagnostics/services/diagnosticService';
 import { referralStateMachine } from '../../referral/services/referralStateMachine';
 import { DoctorReferralRoutingModal } from '../../referral/components/DoctorReferralRoutingModal';
 import { useSessionStore } from '../../../core/sessionStore';
 import { useResponsive } from '../../../core/responsive';
-import { Referral, Patient, PrescriptionItem, Vitals, ConsultationDraft } from '../../../types/domain';
+import {
+  Referral,
+  Patient,
+  PrescriptionItem,
+  Vitals,
+  ConsultationDraft,
+  CareEpisode,
+  AccessBarrier,
+  DiagnosticTest,
+  DiagnosticOrder,
+} from '../../../types/domain';
+import { ashaTaskRepository, AshaTask, AshaTaskType } from '../../../storage/repositories/ashaTaskRepository';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
 interface DoctorConsultationWorkspaceScreenProps {
-  referral: Referral;
+  referral?: Referral;
   patient: Patient;
+  careEpisodeId?: string;
   onNavigateToTeleconsultation?: (patient: Patient, referral?: Referral) => void;
   onBack: () => void;
   onConsultationCompleted: () => void;
@@ -78,9 +92,42 @@ const ESSENTIAL_MED_PRESETS: PrescriptionItem[] = [
   { medicineName: 'Cetirizine', dosage: '10 mg', frequency: '0-0-1', durationDays: 5, instructions: 'At bedtime' },
 ];
 
+export const COMMON_ASHA_TASKS: Array<{
+  type: AshaTaskType;
+  title: string;
+  defaultDays: number;
+  instructions: string;
+}> = [
+  {
+    type: 'BP_MONITORING',
+    title: 'Home Blood Pressure Monitoring',
+    defaultDays: 3,
+    instructions: 'Measure resting BP in seated position. Escalate immediately if SBP >= 160 or DBP >= 100.',
+  },
+  {
+    type: 'BLOOD_GLUCOSE_CHECK',
+    title: 'Random / Fasting Blood Glucose Check',
+    defaultDays: 7,
+    instructions: 'Check morning fasting blood sugar. Note dietary intake before test.',
+  },
+  {
+    type: 'MEDICINE_COMPLIANCE',
+    title: 'Medication Adherence Verification',
+    defaultDays: 5,
+    instructions: 'Verify blister pack count and ensure patient is taking prescribed doses correctly.',
+  },
+  {
+    type: 'SYMPTOM_ASSESSMENT',
+    title: 'High-Risk Symptom Monitoring',
+    defaultDays: 2,
+    instructions: 'Observe for shortness of breath, chest pain, bilateral leg swelling, or dizziness.',
+  },
+];
+
 export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorkspaceScreenProps> = ({
   referral: initialReferral,
   patient,
+  careEpisodeId,
   onNavigateToTeleconsultation,
   onBack,
   onConsultationCompleted,
@@ -91,9 +138,41 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
   const doctorId = useSessionStore((state) => state.userId) || 'doctor_local_user';
   const assignedFacility = useSessionStore((state) => state.facilityId) || 'fac_hospital_queue';
 
-  const [currentReferral, setCurrentReferral] = useState<Referral>(initialReferral);
+  const isDirectIntake = !initialReferral;
+  const defaultDirectReferral: Referral = useMemo(
+    () => ({
+      id: `walkin_${patient.id}_${Date.now()}`,
+      patientId: patient.id,
+      createdBy: doctorId,
+      fromFacility: assignedFacility,
+      toFacility: assignedFacility,
+      fromFacilityId: assignedFacility,
+      toFacilityId: assignedFacility,
+      urgency: 'routine',
+      reason: 'Direct Walk-In Consultation',
+      status: 'In Consultation',
+      statusHistory: [],
+      version: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }),
+    [patient.id, doctorId, assignedFacility]
+  );
+
+  const [currentReferral, setCurrentReferral] = useState<Referral>(initialReferral || defaultDirectReferral);
   const [latestVitals, setLatestVitals] = useState<Vitals | null>(null);
-  const [activeStep, setActiveStep] = useState<number>(1); // 1: Snapshot, 2: Assessment, 3: Diagnosis, 4: Treatment, 5: Follow-up, 6: Review
+  const [activeCareEpisode, setActiveCareEpisode] = useState<CareEpisode | null>(null);
+  const [accessBarriers, setAccessBarriers] = useState<AccessBarrier[]>([]);
+  const [availableTests, setAvailableTests] = useState<DiagnosticTest[]>([]);
+  const [orderedInvestigations, setOrderedInvestigations] = useState<DiagnosticOrder[]>([]);
+  const [isInvestigationModalVisible, setIsInvestigationModalVisible] = useState(false);
+  const [selectedTestId, setSelectedTestId] = useState('');
+  const [investigationIndication, setInvestigationIndication] = useState('');
+  const [isOrderingInvestigation, setIsOrderingInvestigation] = useState(false);
+  const [delegatedTasks, setDelegatedTasks] = useState<DelegatedAshaTaskInput[]>([]);
+  const [patientAshaTasks, setPatientAshaTasks] = useState<AshaTask[]>([]);
+
+  const [activeStep, setActiveStep] = useState<number>(isDirectIntake ? 2 : 1); // 1: Snapshot, 2: Assessment, 3: Diagnosis, 4: Treatment, 5: Follow-up, 6: Review
   const [consultationMode, setConsultationMode] = useState<'in_person' | 'telemedicine'>('in_person');
 
   // Clinical Consultation Fields
@@ -133,7 +212,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
     documentAttached?: boolean;
   } | null>(null);
 
-  // Load Patient Clinical Context (Latest Vitals) & Check for Draft
+  // Load Patient Clinical Context (Latest Vitals), Care Episode, Diagnostics, & Draft
   useEffect(() => {
     async function loadInitialContext() {
       try {
@@ -141,6 +220,25 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
         if (vitalsList.length > 0) {
           setLatestVitals(vitalsList[0]);
         }
+
+        // Load active Care Episode and access barriers
+        const ep = careEpisodeId
+          ? await careEpisodeRepository.getEpisodeById(careEpisodeId)
+          : await careEpisodeRepository.getActiveEpisodeForPatient(patient.id);
+        if (ep) {
+          setActiveCareEpisode(ep);
+          setAccessBarriers(ep.accessBarriers || []);
+        }
+
+        // Load diagnostic catalog and patient's active orders
+        const tests = await diagnosticService.getCatalog();
+        setAvailableTests(tests);
+        const orders = await diagnosticService.getPatientOrders(patient.id);
+        setOrderedInvestigations(orders);
+
+        // Load existing ASHA tasks for this patient
+        const existingTasks = await ashaTaskRepository.getTasksForPatient(patient.id);
+        setPatientAshaTasks(existingTasks);
 
         // Check if previous draft exists
         const draft = await consultationDraftRepository.getDraft(currentReferral.id);
@@ -153,7 +251,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
       }
     }
     loadInitialContext();
-  }, [patient.id, currentReferral.id]);
+  }, [patient.id, currentReferral.id, careEpisodeId]);
 
   // Draft Auto-Save mechanism
   const triggerAutoSave = useCallback(
@@ -371,6 +469,61 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
     triggerAutoSave({ medications: updatedMeds });
   };
 
+  // Investigation Order Action
+  const handleOrderInvestigation = async () => {
+    if (!selectedTestId) {
+      Alert.alert('Validation', 'Please select a laboratory or radiological test.');
+      return;
+    }
+    const test = availableTests.find((t) => t.id === selectedTestId);
+    if (!test) return;
+
+    setIsOrderingInvestigation(true);
+    try {
+      const order = await diagnosticService.orderTest({
+        patientId: patient.id,
+        testId: test.id,
+        testName: test.name,
+        orderedBy: doctorId,
+        orderingFacilityId: assignedFacility,
+        destinationFacilityId: assignedFacility,
+        clinicalIndication: investigationIndication.trim() || (diagnosis || customDiagnosisInput) || 'Clinical investigation',
+        urgency: currentReferral.urgency === 'emergency' ? 'emergency' : currentReferral.urgency === 'urgent' ? 'urgent' : 'routine',
+      });
+
+      setOrderedInvestigations((prev) => [order, ...prev]);
+      setIsInvestigationModalVisible(false);
+      setSelectedTestId('');
+      setInvestigationIndication('');
+      Alert.alert('Investigation Ordered', `${test.name} has been dispatched to laboratory queue.`);
+    } catch (err) {
+      Alert.alert('Error', `Failed to order investigation: ${String(err)}`);
+    } finally {
+      setIsOrderingInvestigation(false);
+    }
+  };
+
+  // Delegated ASHA Task Toggle
+  const handleToggleAshaTask = (preset: typeof COMMON_ASHA_TASKS[0]) => {
+    setDelegatedTasks((prev) => {
+      const exists = prev.some((t) => t.taskType === preset.type);
+      if (exists) {
+        return prev.filter((t) => t.taskType !== preset.type);
+      } else {
+        return [
+          ...prev,
+          {
+            taskType: preset.type,
+            title: preset.title,
+            instructions: preset.instructions,
+            dueDays: preset.defaultDays,
+            priority: (currentReferral.urgency === 'emergency' ? 'HIGH' : currentReferral.urgency === 'urgent' ? 'URGENT' : 'ROUTINE') as any,
+          },
+        ];
+      }
+    });
+  };
+
   // Complete Consultation Action (Atomic Transaction)
   const handleCompleteConsultation = async () => {
     setValidationErrors([]);
@@ -395,14 +548,15 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
     setIsSubmitting(true);
     try {
       logger.info('DoctorConsultationWorkspaceScreen', 'Completing clinical consultation atomically', {
-        referralId: currentReferral.id,
+        referralId: initialReferral ? currentReferral.id : undefined,
         patientId: patient.id,
       });
 
       // Execute Single Unified Atomic Transaction
       const result = await consultationService.completeConsultation({
         patientId: patient.id,
-        referralId: currentReferral.id,
+        referralId: initialReferral ? currentReferral.id : undefined,
+        careEpisodeId: activeCareEpisode?.id || careEpisodeId,
         doctorId,
         facilityId: assignedFacility,
         mode: consultationMode,
@@ -420,6 +574,7 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
         followUpRequired,
         followUpInterval,
         followUpNotes,
+        ashaTasks: delegatedTasks,
       });
 
       if (!result.success) {
@@ -768,6 +923,76 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                   </View>
                 ) : null}
 
+                {/* 10-Second Frontline ASHA Handoff & Access Barriers Banner */}
+                <View style={styles.ashaHandoffBanner}>
+                  <View style={styles.ashaHandoffBannerHeader}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                      <AppIcon name="medical" size="xs" color={colors.primaryDark} />
+                      <Text style={styles.ashaHandoffBannerTitle}>10-Second Frontline Handoff</Text>
+                      {isDirectIntake && (
+                        <View style={styles.walkinBadge}>
+                          <Text style={styles.walkinBadgeText}>Direct Walk-In Intake</Text>
+                        </View>
+                      )}
+                    </View>
+                    <StatusBadge
+                      label={currentReferral.urgency?.toUpperCase() || 'ROUTINE'}
+                      variant={currentReferral.urgency === 'emergency' ? 'error' : currentReferral.urgency === 'urgent' ? 'warning' : 'info'}
+                      size="sm"
+                    />
+                  </View>
+
+                  {/* Physiological Vitals Quick-Read */}
+                  {latestVitals ? (
+                    <View style={styles.handoffVitalsRow}>
+                      <View style={styles.handoffVitalChip}>
+                        <Text style={styles.handoffVitalLabel}>BP</Text>
+                        <Text style={[styles.handoffVitalValue, latestVitals.systolicBp && latestVitals.systolicBp >= 140 ? { color: colors.danger } : {}]}>
+                          {latestVitals.systolicBp || '--'}/{latestVitals.diastolicBp || '--'}
+                        </Text>
+                      </View>
+                      <View style={styles.handoffVitalChip}>
+                        <Text style={styles.handoffVitalLabel}>Pulse</Text>
+                        <Text style={styles.handoffVitalValue}>{latestVitals.heartRate || '--'} bpm</Text>
+                      </View>
+                      <View style={styles.handoffVitalChip}>
+                        <Text style={styles.handoffVitalLabel}>SpO₂</Text>
+                        <Text style={[styles.handoffVitalValue, latestVitals.spO2 && latestVitals.spO2 < 95 ? { color: colors.danger } : {}]}>
+                          {latestVitals.spO2 || '--'}%
+                        </Text>
+                      </View>
+                      <View style={styles.handoffVitalChip}>
+                        <Text style={styles.handoffVitalLabel}>Temp</Text>
+                        <Text style={styles.handoffVitalValue}>
+                          {latestVitals.temperatureFahrenheit ? `${latestVitals.temperatureFahrenheit}°F` : '--'}
+                        </Text>
+                      </View>
+                      {latestVitals.bloodGlucoseMgDl ? (
+                        <View style={styles.handoffVitalChip}>
+                          <Text style={styles.handoffVitalLabel}>Sugar</Text>
+                          <Text style={styles.handoffVitalValue}>{latestVitals.bloodGlucoseMgDl} mg/dL</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {/* Captured Access Barriers (Travel burden, transport, cost, unavailability) */}
+                  {accessBarriers.length > 0 && (
+                    <View style={styles.handoffBarriersRow}>
+                      <Text style={styles.handoffBarriersLabel}>Access Barriers:</Text>
+                      <View style={styles.handoffBarrierChips}>
+                        {accessBarriers.map((b, idx) => (
+                          <View key={idx} style={styles.barrierBadge}>
+                            <Text style={styles.barrierBadgeText}>
+                              ⚠ {b.type.replace(/_/g, ' ')} {b.distanceKm ? `(${b.distanceKm} km)` : ''}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                </View>
+
                 {/* Progress Stepper Bar */}
                 <View style={styles.progressStepperBar}>
                   {[
@@ -991,6 +1216,48 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                       </View>
                     )}
 
+                    {/* Diagnostic Investigations Ordering */}
+                    <View style={styles.investigationsSection}>
+                      <View style={styles.rxHeaderRow}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                          <AppIcon name="medical" size="xs" color={colors.primaryDark} />
+                          <Text style={styles.presetLabel}>LAB & RADIOLOGY INVESTIGATIONS</Text>
+                        </View>
+                        <AppButton
+                          title="+ Order Test"
+                          size="sm"
+                          variant="outline"
+                          onPress={() => setIsInvestigationModalVisible(true)}
+                        />
+                      </View>
+
+                      {orderedInvestigations.length > 0 ? (
+                        <View style={styles.ordersList}>
+                          {orderedInvestigations.map((ord) => (
+                            <View key={ord.id} style={styles.investigationCard}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.investigationTestName}>{ord.testName}</Text>
+                                <Text style={styles.investigationMeta}>
+                                  {ord.clinicalIndication} · {ord.urgency.toUpperCase()}
+                                </Text>
+                              </View>
+                              <StatusBadge
+                                label={ord.status}
+                                variant={ord.status === 'RESULT_AVAILABLE' ? 'success' : 'info'}
+                                size="sm"
+                              />
+                            </View>
+                          ))}
+                        </View>
+                      ) : (
+                        <View style={styles.noInvestigationsCard}>
+                          <Text style={styles.noInvestigationsText}>
+                            No lab investigations ordered for this episode. Tap "+ Order Test" to order CBC, Sugar, ECG, X-Ray, etc.
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
                     {/* Optional Prescription Document Capture */}
                     <PrescriptionDocumentCapture
                       attachedDocument={attachedDocument}
@@ -1110,6 +1377,57 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                           <Text style={styles.ashaHandoffDetail}>• Check: BP, medication adherence, symptoms</Text>
                           <Text style={styles.ashaHandoffDetail}>• Escalate if: Symptoms worsen or BP elevated</Text>
                         </View>
+
+                        {/* Delegated Village ASHA Tasks */}
+                        <View style={styles.delegatedTasksContainer}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs }}>
+                            <AppIcon name="home" size="xs" color={colors.primaryDark} />
+                            <Text style={styles.delegatedTasksHeader}>DELEGATE CLINICAL TASKS TO ASHA</Text>
+                          </View>
+                          <Text style={styles.delegatedTasksSub}>
+                            Select specific protocols to dispatch to village ASHA's worklist:
+                          </Text>
+                          <View style={styles.ashaTaskChipsRow}>
+                            {COMMON_ASHA_TASKS.map((preset) => {
+                              const isSelected = delegatedTasks.some((t) => t.taskType === preset.type);
+                              return (
+                                <TouchableOpacity
+                                  key={preset.type}
+                                  style={[styles.ashaTaskChip, isSelected && styles.ashaTaskChipActive]}
+                                  onPress={() => handleToggleAshaTask(preset)}
+                                  activeOpacity={0.7}
+                                >
+                                  <Text style={[styles.ashaTaskChipText, isSelected && styles.ashaTaskChipTextActive]}>
+                                    {isSelected ? `✓ ${preset.title}` : `+ ${preset.title}`}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                          {delegatedTasks.length > 0 && (
+                            <Text style={styles.delegatedTasksCountText}>
+                              {delegatedTasks.length} task{delegatedTasks.length > 1 ? 's' : ''} will be dispatched upon completion
+                            </Text>
+                          )}
+
+                          {patientAshaTasks.length > 0 && (
+                            <View style={{ marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderLight }}>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary, marginBottom: 4 }}>
+                                RECENT COMMUNITY ASHA ACTIONS:
+                              </Text>
+                              {patientAshaTasks.slice(0, 3).map((task) => (
+                                <View key={task.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 }}>
+                                  <Text style={{ fontSize: 12, color: colors.textPrimary, flex: 1 }} numberOfLines={1}>
+                                    • {task.title}
+                                  </Text>
+                                  <Text style={{ fontSize: 10, fontWeight: '600', color: task.status === 'COMPLETED' ? colors.success : colors.warning }}>
+                                    {task.status}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                          )}
+                        </View>
                       </>
                     ) : (
                       <View style={styles.noFollowUpNotice}>
@@ -1189,6 +1507,20 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                         <Text style={styles.reviewLabel}>Follow-up:</Text>
                         <Text style={styles.reviewValue}>
                           {followUpRequired ? `${followUpInterval} · ASHA` : 'No follow-up'}
+                        </Text>
+                      </View>
+
+                      <View style={styles.reviewRow}>
+                        <Text style={styles.reviewLabel}>Lab Tests:</Text>
+                        <Text style={styles.reviewValue}>
+                          {orderedInvestigations.length > 0 ? `${orderedInvestigations.length} investigation(s) ordered` : 'None ordered'}
+                        </Text>
+                      </View>
+
+                      <View style={styles.reviewRow}>
+                        <Text style={styles.reviewLabel}>ASHA Tasks:</Text>
+                        <Text style={styles.reviewValue}>
+                          {delegatedTasks.length > 0 ? `${delegatedTasks.length} community task(s) delegated` : 'None delegated'}
                         </Text>
                       </View>
                     </View>
@@ -1452,6 +1784,65 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
           placeholder="e.g. Before breakfast"
           value={medInstructions}
           onChangeText={setMedInstructions}
+        />
+      </KeyboardAwareModal>
+
+      {/* Order Diagnostic Investigation Modal */}
+      <KeyboardAwareModal
+        visible={isInvestigationModalVisible}
+        onClose={() => setIsInvestigationModalVisible(false)}
+        title="Order Diagnostic Investigation"
+        icon="medical"
+        actions={
+          <View style={styles.modalButtonRow}>
+            <AppButton
+              title="Cancel"
+              variant="outline"
+              size="md"
+              onPress={() => setIsInvestigationModalVisible(false)}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              title="Confirm Order"
+              size="md"
+              onPress={handleOrderInvestigation}
+              isLoading={isOrderingInvestigation}
+              style={{ flex: 1.5 }}
+            />
+          </View>
+        }
+      >
+        <Text style={styles.modalDesc}>
+          Select laboratory, point-of-care, or radiological investigation to dispatch:
+        </Text>
+
+        <ScrollView style={{ maxHeight: 220, marginBottom: spacing.sm }}>
+          {availableTests.map((t) => {
+            const isSelected = selectedTestId === t.id;
+            return (
+              <TouchableOpacity
+                key={t.id}
+                style={[styles.testOptionCard, isSelected && styles.testOptionCardActive]}
+                onPress={() => setSelectedTestId(t.id)}
+                activeOpacity={0.7}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.testOptionName, isSelected && styles.testOptionNameActive]}>
+                    {t.name}
+                  </Text>
+                  <Text style={styles.testOptionDesc}>{t.description || t.category}</Text>
+                </View>
+                {isSelected && <AppIcon name="check" size="xs" color={colors.primaryDark} />}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        <AppTextInput
+          label="Clinical Indication / Notes"
+          placeholder="e.g. Suspected acute exacerbation, check baseline CBC"
+          value={investigationIndication}
+          onChangeText={setInvestigationIndication}
         />
       </KeyboardAwareModal>
 
@@ -2206,5 +2597,220 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontSize: 11,
     color: colors.textMuted,
+  },
+  walkinBadge: {
+    backgroundColor: colors.infoBg,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: layout.borderRadiusPill,
+    borderWidth: 1,
+    borderColor: colors.info,
+  },
+  walkinBadgeText: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.infoText,
+  },
+  ashaHandoffBanner: {
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadiusMd,
+    padding: spacing.sm,
+    marginBottom: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+    ...layout.cardShadow,
+  },
+  ashaHandoffBannerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  ashaHandoffBannerTitle: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.primaryDark,
+    letterSpacing: 0.3,
+  },
+  handoffVitalsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginBottom: spacing.xs,
+  },
+  handoffVitalChip: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    alignItems: 'center',
+    minWidth: 55,
+  },
+  handoffVitalLabel: {
+    ...typography.captionBold,
+    fontSize: 9,
+    color: colors.textSecondary,
+  },
+  handoffVitalValue: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textPrimary,
+  },
+  handoffBarriersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flexWrap: 'wrap',
+    marginTop: 2,
+  },
+  handoffBarriersLabel: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.warningText,
+  },
+  handoffBarrierChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  barrierBadge: {
+    backgroundColor: colors.warningBg,
+    borderRadius: layout.borderRadiusPill,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+  },
+  barrierBadgeText: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.warningText,
+    fontWeight: '600',
+  },
+  investigationsSection: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  ordersList: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  investigationCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  investigationTestName: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  investigationMeta: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  noInvestigationsCard: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    marginTop: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderStyle: 'dashed',
+  },
+  noInvestigationsText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  delegatedTasksContainer: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    marginTop: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  delegatedTasksHeader: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.primaryDark,
+    letterSpacing: 0.5,
+  },
+  delegatedTasksSub: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  ashaTaskChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  ashaTaskChip: {
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: layout.borderRadiusPill,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  ashaTaskChipActive: {
+    backgroundColor: colors.primarySubtle,
+    borderColor: colors.primary,
+  },
+  ashaTaskChipText: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  ashaTaskChipTextActive: {
+    color: colors.primaryDark,
+  },
+  delegatedTasksCountText: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.primaryDark,
+    marginTop: spacing.xs,
+  },
+  testOptionCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: spacing.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    marginBottom: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  testOptionCardActive: {
+    backgroundColor: colors.primarySubtle,
+    borderColor: colors.primary,
+  },
+  testOptionName: {
+    ...typography.captionBold,
+    fontSize: 13,
+    color: colors.textPrimary,
+  },
+  testOptionNameActive: {
+    color: colors.primaryDark,
+  },
+  testOptionDesc: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
 });

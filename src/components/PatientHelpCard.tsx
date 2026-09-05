@@ -190,6 +190,9 @@ export const PatientHelpCard: React.FC<PatientHelpCardProps> = ({
         <Text style={styles.emergencyText}>
           {t('help.emergencyAdvice', { defaultValue: 'For chest pain, breathlessness, or acute emergencies, call 108 immediately.' })}
         </Text>
+        <Text style={[styles.emergencyText, { fontSize: 11, color: colors.textSecondary, marginTop: 2, fontStyle: 'italic' }]}>
+          {t('help.emergencyDisclaimer', { defaultValue: 'Note: Dial 108 to speak with Maharashtra Emergency Response. Jan-Aarogya triggers phone dialing and does not automatically dispatch vehicles.' })}
+        </Text>
         <TouchableOpacity
           style={styles.call108Btn}
           onPress={handleCall108}

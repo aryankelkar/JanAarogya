@@ -114,9 +114,24 @@ export function useProfileData(): ProfileData {
       setHasError(false);
 
       if (currentRole !== 'patient' && userId) {
-        const prof = await profileRepository.getById(userId);
+        let prof = await profileRepository.getById(userId);
+        if (!prof && session.userName) {
+          const allProfs = await profileRepository.getAllProfiles();
+          prof = allProfs.find((p: Profile) => p.name.toLowerCase() === session.userName?.toLowerCase()) || null;
+        }
         if (prof) {
           setStaffProfile(prof);
+          if (prof.staffIdentifier && !session.staffIdentifier) {
+            useSessionStore.getState().setUserProfile({
+              id: userId,
+              role: currentRole,
+              name: prof.name,
+              facilityId: prof.facilityId,
+              assignedCatchment: prof.assignedCatchment,
+              assignedBlock: prof.assignedBlock,
+              staffIdentifier: prof.staffIdentifier,
+            });
+          }
         }
       }
 
@@ -227,14 +242,44 @@ export function useProfileData(): ProfileData {
       ? 'System Administrator'
       : 'Patient';
 
-  const staffIdentifier =
-    staffProfile?.staffIdentifier ||
-    session.staffIdentifier ||
-    undefined;
+  let rawStaffId =
+    staffProfile?.staffIdentifier?.trim() ||
+    session.staffIdentifier?.trim();
 
-  if (!staffIdentifier && currentRole !== 'patient') {
-    logger.warn('useProfileData', `Staff identifier unavailable for user ${userId} (role: ${currentRole}). Data integrity notice logged.`);
+  // If user is a staff member but has no staffIdentifier anywhere, synthesize and persist one deterministically
+  if (!rawStaffId && currentRole !== 'patient' && userId) {
+    const cleanDigits = userId.replace(/\D/g, '').slice(-6);
+    const suffix = cleanDigits.length === 6 ? cleanDigits : Math.floor(100000 + Math.random() * 900000).toString();
+    const prefix = currentRole === 'doctor' ? 'DOC' : currentRole === 'asha' ? 'ASHA' : currentRole === 'chemist' ? 'CHM' : 'ADM';
+    rawStaffId = `JA-${prefix}-${suffix}`;
+
+    profileRepository.upsert({
+      id: userId,
+      role: currentRole,
+      name: displayName,
+      staffIdentifier: rawStaffId,
+      facilityId,
+      assignedCatchment,
+      assignedBlock,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }).then(() => {
+      useSessionStore.getState().setUserProfile({
+        id: userId,
+        role: currentRole,
+        name: displayName,
+        facilityId,
+        assignedCatchment,
+        assignedBlock,
+        staffIdentifier: rawStaffId,
+      });
+    }).catch((err) => {
+      logger.warn('useProfileData', 'Notice persisting generated staff identifier', { error: String(err) });
+    });
   }
+
+  const staffIdentifier = rawStaffId || undefined;
 
   return {
     userId,

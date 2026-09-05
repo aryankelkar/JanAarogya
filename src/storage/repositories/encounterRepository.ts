@@ -62,6 +62,7 @@ export const encounterRepository = {
    */
   async createEncounter(data: {
     patientId: string;
+    careEpisodeId?: string;
     type: EncounterType;
     performedBy: string;
     facilityId?: string;
@@ -96,6 +97,7 @@ export const encounterRepository = {
     const encounter: Encounter = {
       id: encounterId,
       patientId: data.patientId,
+      careEpisodeId: data.careEpisodeId,
       facilityId: data.facilityId,
       type: data.type,
       status: 'completed',
@@ -126,10 +128,11 @@ export const encounterRepository = {
       // 1. Insert Encounter
       await db.runAsync(
         `INSERT INTO encounters (
-          id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
+          id, patient_id, care_episode_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
         encounterId,
         data.patientId,
+        data.careEpisodeId ?? null,
         data.facilityId ?? null,
         data.type,
         'completed',
@@ -147,12 +150,12 @@ export const encounterRepository = {
           payload: {
             id: encounterId,
             patient_id: data.patientId,
+            care_episode_id: data.careEpisodeId ?? null,
             facility_id: data.facilityId ?? null,
             type: data.type,
             status: 'completed',
             performed_by: data.performedBy,
             actor_type: actorType,
-            version: 1,
             created_at: now,
             updated_at: now,
           },

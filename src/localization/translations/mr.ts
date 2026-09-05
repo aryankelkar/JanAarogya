@@ -666,4 +666,37 @@ export const mr: TranslationSchema = {
     securityNotice: 'सुरक्षा सूचना',
     inPersonNotice: 'प्रमाणपत्रे रीसेट करण्यापूर्वी प्रत्यक्ष ओळख पडताळणी आवश्यक आहे.',
   },
+
+  accessBarriers: {
+    title: 'आरोग्य सेवेतील अडचणी व प्रवासाचा भार',
+    distance: 'प्रवासाचा भार (अंतर / वेळ / दुर्गम परिसर)',
+    transport: 'थेट वाहनाचा अभाव / महागडे भाडे',
+    cost: 'मजुरीचे नुकसान / पैशांची अडचण',
+    childcare: 'घरातील लहान मुले किंवा वृद्धांची काळजी',
+    mobility: 'चालता न येणे / हालचालीस अडचण',
+    none: 'कोणतीही मोठी अडचण नाही',
+  },
+
+  careBlockers: {
+    // Canonical taxonomy mappings
+    WAITING_FOR_PATIENT: 'रुग्ण आगमन किंवा तपासणीची प्रतीक्षा',
+    WAITING_FOR_DOCTOR: 'रुग्ण पोहोचला आहे; डॉक्टर तपासणीची प्रतीक्षा',
+    WAITING_FOR_REFERRAL: 'रेफरल आणि रुग्णालय हस्तांतरण प्रक्रिया सुरू',
+    WAITING_FOR_FACILITY: 'दवाखान्यातील बेड किंवा उपकरणांच्या उपलब्धतेची प्रतीक्षा',
+    WAITING_FOR_INVESTIGATION: 'लॅब चाचणी किंवा नमुना तपासणी प्रलंबित',
+    WAITING_FOR_RESULT_REVIEW: 'तपासणी अहवाल तयार; डॉक्टर आढाव्याची प्रतीक्षा',
+    WAITING_FOR_MEDICINE: 'औषध वितरण किंवा फार्मसी साठ्याची प्रतीक्षा',
+    WAITING_FOR_FOLLOWUP: 'आशा सेविका पाठपुरावा किंवा गृहभेट प्रलंबित',
+    WAITING_FOR_TRANSPORT: 'प्रवास किंवा वाहन सहाय्याची आवश्यकता',
+    EMERGENCY_ACTION_REQUIRED: 'तातडीचे उपचार आवश्यक; त्वरित वैद्यकीय लक्ष',
+    RESOLVED: 'उपचार पूर्ण; क्लिनिकल लूप यशस्वीपणे बंद',
+
+    // Backward-compatible camelCase keys
+    waitingForPatient: 'रुग्ण दवाखान्यात पोहोचण्याची प्रतीक्षा',
+    diagnosticPending: 'तपासणी (लॅब) अहवाल प्रलंबित',
+    medicationPending: 'औषधे मिळणे बाकी',
+    specialistPending: 'तज्ज्ञ डॉक्टरांचा सल्ला आवश्यक',
+    followupPending: 'आशा सेविका भेट प्रलंबित',
+    resolved: 'उपचार पूर्ण व समाधानकारक',
+  },
 };

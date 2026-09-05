@@ -19,6 +19,7 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '../../../components/layout/AppShell';
@@ -30,12 +31,19 @@ import { AppIcon } from '../../../components/icons/AppIcon';
 import { AppButton } from '../../../components/AppButton';
 import { careObligationRepository } from '../../../storage/repositories/careObligationRepository';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
-import { CareObligation, Patient } from '../../../types/domain';
+import { ashaTaskRepository } from '../../../storage/repositories/ashaTaskRepository';
+import { useSessionStore } from '../../../core/sessionStore';
+import { CareObligation, Patient, AshaTask } from '../../../types/domain';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
 interface WorklistItem {
   obligation: CareObligation;
+  patient: Patient;
+}
+
+interface DoctorTaskItem {
+  task: AshaTask;
   patient: Patient;
 }
 
@@ -56,15 +64,21 @@ export const AshaDailyWorklistScreen: React.FC<AshaDailyWorklistScreenProps> = (
   onBack,
 }) => {
   const { t } = useTranslation();
+  const currentUserId = useSessionStore((state) => state.userId) || 'asha_local_user';
 
+  const [activeTab, setActiveTab] = useState<'visits' | 'doctor_tasks'>('visits');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [villageGroups, setVillageGroups] = useState<VillageWorkGroup[]>([]);
+  const [doctorTasks, setDoctorTasks] = useState<DoctorTaskItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
 
   const loadWorklist = useCallback(async () => {
     try {
-      const allPatients = await patientRepository.getAll();
+      const [allPatients, tasks] = await Promise.all([
+        patientRepository.getAll(),
+        ashaTaskRepository.getTasksForAsha(currentUserId, 'PENDING').catch(() => []),
+      ]);
       const worklistItems: WorklistItem[] = [];
 
       for (const patient of allPatients) {
@@ -95,7 +109,17 @@ export const AshaDailyWorklistScreen: React.FC<AshaDailyWorklistScreenProps> = (
         groups.push({ village, items });
       }
 
+      // Map doctor tasks to patient items
+      const mappedDoctorTasks: DoctorTaskItem[] = [];
+      for (const task of tasks) {
+        const patient = allPatients.find((p) => p.id === task.patientId);
+        if (patient) {
+          mappedDoctorTasks.push({ task, patient });
+        }
+      }
+
       setVillageGroups(groups);
+      setDoctorTasks(mappedDoctorTasks);
       setTotalCount(worklistItems.length);
     } catch (err) {
       logger.error('AshaDailyWorklistScreen', 'Failed to load worklist', { error: String(err) });
@@ -103,10 +127,12 @@ export const AshaDailyWorklistScreen: React.FC<AshaDailyWorklistScreenProps> = (
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     loadWorklist();
+    const unsub = ashaTaskRepository.subscribe(loadWorklist);
+    return () => unsub();
   }, [loadWorklist]);
 
   const onRefresh = () => {
@@ -118,11 +144,44 @@ export const AshaDailyWorklistScreen: React.FC<AshaDailyWorklistScreenProps> = (
     <AppShell>
       <AppHeader
         title={t('asha.worklistTitle', { defaultValue: "Today's Field Work" })}
-        subtitle={`${totalCount} ${t('asha.pendingVisits', { defaultValue: 'visits scheduled today' })}`}
+        subtitle={`${totalCount + doctorTasks.length} ${t('asha.pendingVisits', { defaultValue: 'tasks scheduled today' })}`}
         variant="page"
         onBack={onBack}
       />
       <ScreenContainer>
+        {/* Worklist Tab Selector */}
+        <View style={styles.tabToggleRow}>
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'visits' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('visits')}
+            activeOpacity={0.7}
+          >
+            <AppIcon
+              name="calendar"
+              size="xs"
+              color={activeTab === 'visits' ? colors.textOnPrimary : colors.textSecondary}
+            />
+            <Text style={[styles.tabButtonText, activeTab === 'visits' && styles.tabButtonTextActive]}>
+              Field Visits ({totalCount})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'doctor_tasks' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('doctor_tasks')}
+            activeOpacity={0.7}
+          >
+            <AppIcon
+              name="hospital"
+              size="xs"
+              color={activeTab === 'doctor_tasks' ? colors.textOnPrimary : colors.textSecondary}
+            />
+            <Text style={[styles.tabButtonText, activeTab === 'doctor_tasks' && styles.tabButtonTextActive]}>
+              Doctor Tasks ({doctorTasks.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.contentContainer}
@@ -130,6 +189,65 @@ export const AshaDailyWorklistScreen: React.FC<AshaDailyWorklistScreenProps> = (
         >
           {isLoading ? (
             <LoadingState message={t('common.loading', { defaultValue: 'Loading worklist...' })} />
+          ) : activeTab === 'doctor_tasks' ? (
+            doctorTasks.length === 0 ? (
+              <EmptyState
+                icon="check"
+                title="All Doctor Tasks Completed"
+                description="No pending tasks assigned by medical officers. Routine home screenings and visits are up to date."
+              />
+            ) : (
+              doctorTasks.map(({ task, patient }) => {
+                const isUrgent = task.priority === 'HIGH' || task.priority === 'URGENT';
+                return (
+                  <View
+                    key={task.id}
+                    style={[styles.taskCard, isUrgent && styles.taskCardUrgent]}
+                  >
+                    <View style={styles.taskHeaderRow}>
+                      <View style={styles.taskIdentityCol}>
+                        <Text style={styles.patientNameText}>
+                          {patient.demographics.firstName} {patient.demographics.lastName}
+                        </Text>
+                        <Text style={styles.patientMetaText}>
+                          {patient.demographics.age}y · {patient.demographics.gender.toUpperCase()} · {patient.demographics.village} · {patient.patientIdentifier || patient.id}
+                        </Text>
+                      </View>
+
+                      <StatusBadge
+                        label={task.priority}
+                        variant={isUrgent ? 'error' : 'info'}
+                        size="sm"
+                      />
+                    </View>
+
+                    <Text style={styles.taskTitleText}>{task.title}</Text>
+                    {task.instructions && (
+                      <Text style={styles.taskDescText}>{task.instructions}</Text>
+                    )}
+
+                    <View style={styles.actionBtnRow}>
+                      <AppButton
+                        title="+ Record Visit"
+                        variant={isUrgent ? 'danger' : 'primary'}
+                        size="md"
+                        onPress={() => onNavigateToRecordVisit && onNavigateToRecordVisit(patient)}
+                        style={{ flex: 1.5 }}
+                      />
+                      {onNavigateToPatientDetails && (
+                        <AppButton
+                          title={t('common.details', { defaultValue: 'Details' })}
+                          variant="outline"
+                          size="md"
+                          onPress={() => onNavigateToPatientDetails(patient)}
+                          style={{ flex: 1 }}
+                        />
+                      )}
+                    </View>
+                  </View>
+                );
+              })
+            )
           ) : villageGroups.length === 0 ? (
             <EmptyState
               icon="check"
@@ -312,5 +430,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xs,
     marginTop: spacing.xs,
+  },
+  tabToggleRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  tabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.sm,
+    borderRadius: layout.borderRadiusSm,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  tabButtonActive: {
+    backgroundColor: colors.primaryDark,
+    borderColor: colors.primaryDark,
+  },
+  tabButtonText: {
+    ...typography.captionBold,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  tabButtonTextActive: {
+    color: colors.textOnPrimary,
   },
 });
