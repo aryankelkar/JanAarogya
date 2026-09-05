@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import './src/core/i18n'; // Initialize i18n
 import { RootNavigator } from './src/core/navigation/RootNavigator';
 import { runMigrations } from './src/storage';
+import { ensureFacilityCatalogueInitialized } from './src/features/facilities/services/facilityInitializationService';
 import { networkService } from './src/services/networkService';
 import { syncSchedulerService } from './src/features/sync/services/syncSchedulerService';
 import { logger } from './src/core/logger';
@@ -48,6 +49,9 @@ export default function App() {
       syncSchedulerService.start();
       setIsDbReady(true);
       logger.info('App', 'Local database migrations, network monitoring, and 5s auto-sync ready');
+      ensureFacilityCatalogueInitialized('AppStartup').catch((catErr) => {
+        logger.warn('App', 'Background facility catalogue warm-up error', { error: String(catErr) });
+      });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       logger.error('App', 'Failed to initialize app services', { error: errMsg });

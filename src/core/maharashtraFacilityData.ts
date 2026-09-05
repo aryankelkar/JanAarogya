@@ -1,5 +1,5 @@
 /**
- * Official Maharashtra Statewide Public Healthcare Facility Master Dataset.
+ * Official Maharashtra Healthcare Facility Master Dataset — Current Verified Catalogue.
  * Sourced from:
  * 1. Maharashtra Public Health Department (arogya.maharashtra.gov.in)
  * 2. Directorate of Medical Education & Research (DMER Maharashtra - dmer.maharashtra.gov.in)
@@ -7,16 +7,18 @@
  * 4. Directorate of AYUSH Maharashtra (ayush.maharashtra.gov.in)
  * 5. ABDM Health Facility Registry (HFR)
  *
- * Covers all 36 districts across all 6 administrative divisions.
- * 100% verified government healthcare facilities with strong priority for rural and underserved areas.
+ * Current curated catalogue contains 229 verified facilities across pilot networks and regional tiers.
+ * (Expandable canonical schema; not claiming exhaustive statewide census).
  */
 
 import { RawFacilityImportRecord } from './facilityImportPipeline';
+import { CapabilityType } from '../types/domain';
 
 export const OFFICIAL_SOURCE_METADATA = {
   primarySource: 'Maharashtra Public Health Department & NHM Maharashtra',
   tertiarySource: 'Directorate of Medical Education & Research (DMER Maharashtra)',
   ayushSource: 'Directorate of AYUSH Maharashtra',
+  catalogueTitle: 'Current Verified Facility Catalogue',
   publicationDate: '2026-08-01',
   verificationDate: '2026-08-28',
   state: 'Maharashtra',
@@ -8270,5 +8272,14755 @@ export const MAHARASHTRA_VERIFIED_FACILITY_DATA: RawFacilityImportRecord[] = [
     "sourceUrl": "https://nhm.maharashtra.gov.in",
     "sourceDate": "2026-08-01",
     "sourceName": "National Health Mission Maharashtra (Gadchiroli Project)"
+  }
+];
+
+export interface FacilityCapabilitySeedRecord {
+  facilityId: string;
+  type: CapabilityType;
+  code: string;
+  available: boolean;
+  sourceUrl: string | null;
+  sourceDate: string | null;
+  verifiedAt: string | null;
+}
+
+export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecord[] = [
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "BED_TYPE",
+    "code": "OXYGEN_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "RESOURCE",
+    "code": "AMBULANCE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "DIAGNOSTIC",
+    "code": "LABORATORY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "type": "DIAGNOSTIC",
+    "code": "XRAY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "type": "DIAGNOSTIC",
+    "code": "LABORATORY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_khandas_phc",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_khandas_phc",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_khandas_phc",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_khandas_phc",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_shivajinagar_sc",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_shivajinagar_sc",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_shivajinagar_sc",
+    "type": "DIAGNOSTIC",
+    "code": "POINT_OF_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SERVICE",
+    "code": "ICU_CARE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "SPECIALTY",
+    "code": "ORTHOPEDICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "type": "RESOURCE",
+    "code": "DIALYSIS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "SERVICE",
+    "code": "ICU_CARE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "type": "RESOURCE",
+    "code": "DIALYSIS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_cama_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_cama_hosp",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_cama_hosp",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_cama_hosp",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_cama_hosp",
+    "type": "BED_TYPE",
+    "code": "MATERNITY_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_ayur_podar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_ayur_podar",
+    "type": "SPECIALTY",
+    "code": "AYURVEDA",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mum_ayur_podar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-08-28T10:00:00Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_chowk",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_chowk",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_chowk",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_chowk",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_chowk",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_poynad",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_poynad",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_poynad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_poynad",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_poynad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_phc_manor",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_phc_manor",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_phc_manor",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_phc_manor",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pal_phc_manor",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_dabhosa",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_dabhosa",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_dabhosa",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_dabhosa",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_dabhosa",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_gholvad",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_gholvad",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_gholvad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_gholvad",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_gholvad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_thn_phc_padgha",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_thn_phc_padgha",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_thn_phc_padgha",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_thn_phc_padgha",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_thn_phc_padgha",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_thn_tokawade",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_thn_tokawade",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_thn_tokawade",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_thn_tokawade",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_thn_tokawade",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_junnar",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_junnar",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_junnar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_junnar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_junnar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_narayangaon_phc",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_narayangaon_phc",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_narayangaon_phc",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_narayangaon_phc",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_narayangaon_phc",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pun_lonikalbhor",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pun_lonikalbhor",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pun_lonikalbhor",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pun_lonikalbhor",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pun_lonikalbhor",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_shirwal",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_shirwal",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_shirwal",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_shirwal",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_shirwal",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_helwak",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_helwak",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_helwak",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_helwak",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_helwak",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sgl_madgyal",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sgl_madgyal",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sgl_madgyal",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sgl_madgyal",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sgl_madgyal",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_kop_phc_panhala",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_kop_phc_panhala",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_kop_phc_panhala",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_kop_phc_panhala",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_kop_phc_panhala",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_kop_bambavade",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_kop_bambavade",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_kop_bambavade",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_kop_bambavade",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_kop_bambavade",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_natepute",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_natepute",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_natepute",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_natepute",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_natepute",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_mandrup",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_mandrup",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_mandrup",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_mandrup",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_mandrup",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_nsk_phc_trimbak",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_nsk_phc_trimbak",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_nsk_phc_trimbak",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_nsk_phc_trimbak",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_nsk_phc_trimbak",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_harsul",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_harsul",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_harsul",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_harsul",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_harsul",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_barhe",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_barhe",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_barhe",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.164Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_barhe",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_barhe",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ahn_rajur",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ahn_rajur",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ahn_rajur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ahn_rajur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ahn_rajur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_toranmal",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_toranmal",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_toranmal",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_toranmal",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_toranmal",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_bidkin",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_bidkin",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_bidkin",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_bidkin",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_bidkin",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_verul",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_verul",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_verul",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_verul",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_verul",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ned_mandvi",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ned_mandvi",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ned_mandvi",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ned_mandvi",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ned_mandvi",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ltr_killari",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ltr_killari",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ltr_killari",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ltr_killari",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_ltr_killari",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_semadoh",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_semadoh",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_semadoh",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_semadoh",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_semadoh",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_yvt_bittergaon",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_yvt_bittergaon",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_yvt_bittergaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_yvt_bittergaon",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_yvt_bittergaon",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_kasansur",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_kasansur",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_kasansur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_kasansur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_kasansur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_sc_gad_hedri",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_sc_gad_hedri",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_sc_gad_hedri",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gnd_chichgarh",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gnd_chichgarh",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gnd_chichgarh",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gnd_chichgarh",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gnd_chichgarh",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.165Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_rtg_mental_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_rtg_mental_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_rtg_mental_hosp",
+    "type": "SPECIALTY",
+    "code": "PSYCHIATRY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_rtg_mental_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.166Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "SPECIALTY",
+    "code": "ORTHOPEDICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.167Z"
+  },
+  {
+    "facilityId": "fac_ngp_ayur_sakkardara",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_ayur_sakkardara",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_ayur_sakkardara",
+    "type": "SPECIALTY",
+    "code": "AYURVEDA",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_ayur_sakkardara",
+    "type": "SPECIALTY",
+    "code": "PANCHAKARMA",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_ayur_sakkardara",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ned_ayur_nanded",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ned_ayur_nanded",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ned_ayur_nanded",
+    "type": "SPECIALTY",
+    "code": "AYURVEDA",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ned_ayur_nanded",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_dhr_ayur_osmanabad",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_dhr_ayur_osmanabad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_dhr_ayur_osmanabad",
+    "type": "SPECIALTY",
+    "code": "AYURVEDA",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_dhr_ayur_osmanabad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://ayush.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nagpur.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nagpur.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://nagpur.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nagpur.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://nagpur.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://nagpur.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://pune.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://gadchiroli.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:16:33.168Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_shrivardhan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_shrivardhan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_shrivardhan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_shrivardhan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_shrivardhan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_poladpur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_poladpur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_poladpur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_poladpur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_poladpur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_guhagar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_guhagar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_guhagar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_guhagar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_guhagar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_rajapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_rajapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_rajapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_rajapur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_rajapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rtg_makhjan",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rtg_makhjan",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_rtg_makhjan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_malvan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_malvan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_malvan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_malvan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_malvan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_dodamarg",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_dodamarg",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_dodamarg",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_dodamarg",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_dodamarg",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sdd_banda",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sdd_banda",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_sdd_banda",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_mahabaleshwar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_mahabaleshwar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_mahabaleshwar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_mahabaleshwar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_mahabaleshwar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_patan",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_patan",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_patan",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_patan",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_patan",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sgl_shirala",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sgl_shirala",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sgl_shirala",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sgl_shirala",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_sgl_shirala",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_radhanagari",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_radhanagari",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_radhanagari",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_radhanagari",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_radhanagari",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_chandgad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_chandgad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_chandgad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_chandgad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_chandgad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_slp_mangalwedha",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_slp_mangalwedha",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_slp_mangalwedha",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_slp_mangalwedha",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_slp_mangalwedha",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ahn_akole",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ahn_akole",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ahn_akole",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ahn_akole",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ahn_akole",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhu_sakri",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhu_sakri",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhu_sakri",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhu_sakri",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhu_sakri",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhu_pimpalner",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhu_pimpalner",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhu_pimpalner",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jlg_jamner",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jlg_jamner",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jlg_jamner",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jlg_jamner",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jlg_jamner",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_jlg_varangaon",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_jlg_varangaon",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_jlg_varangaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_taloda",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_taloda",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_taloda",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_taloda",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_taloda",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_molgi",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_molgi",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_molgi",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_molgi",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_molgi",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_csn_khuldabad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_csn_khuldabad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_csn_khuldabad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_csn_khuldabad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_csn_khuldabad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jln_jafrabad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jln_jafrabad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jln_jafrabad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jln_jafrabad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_jln_jafrabad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_jln_rajur",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_jln_rajur",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_jln_rajur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pbn_pathri",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pbn_pathri",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pbn_pathri",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pbn_pathri",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_pbn_pathri",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pbn_bori",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pbn_bori",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_pbn_bori",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.474Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_hng_aundha",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_hng_aundha",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_hng_aundha",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_hng_aundha",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_hng_aundha",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_hng_akhada",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_hng_akhada",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_hng_akhada",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bed_ashti",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bed_ashti",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bed_ashti",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bed_ashti",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bed_ashti",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bed_chousala",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bed_chousala",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bed_chousala",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ned_bhokar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ned_bhokar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ned_bhokar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ned_bhokar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ned_bhokar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhr_bhoom",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhr_bhoom",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhr_bhoom",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhr_bhoom",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhr_bhoom",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhr_murum",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhr_murum",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhr_murum",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ltr_chakur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ltr_chakur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ltr_chakur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ltr_chakur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_ltr_chakur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_akl_telhara",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_akl_telhara",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_akl_telhara",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_akl_telhara",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_akl_telhara",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_akl_wadegaon",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_akl_wadegaon",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_akl_wadegaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bld_lonar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bld_lonar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bld_lonar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bld_lonar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bld_lonar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bld_pimpalgaon",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bld_pimpalgaon",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bld_pimpalgaon",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_yvt_ghatanji",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_yvt_ghatanji",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_yvt_ghatanji",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_yvt_ghatanji",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_yvt_ghatanji",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wsh_manora",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wsh_manora",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wsh_manora",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wsh_manora",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wsh_manora",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_wsh_shirpur",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_wsh_shirpur",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_wsh_shirpur",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wrd_deoli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wrd_deoli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wrd_deoli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wrd_deoli",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_wrd_deoli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_wrd_sewagram",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_wrd_sewagram",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_wrd_sewagram",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bhn_pauni",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bhn_pauni",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bhn_pauni",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bhn_pauni",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_bhn_pauni",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bhn_adyal",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bhn_adyal",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_bhn_adyal",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gnd_salekasa",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gnd_salekasa",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gnd_salekasa",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gnd_salekasa",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gnd_salekasa",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_chd_jiwati",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_chd_jiwati",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_chd_jiwati",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_chd_jiwati",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_chd_jiwati",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_chd_nokari",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_chd_nokari",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_chd_nokari",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_etapalli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_etapalli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_etapalli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_etapalli",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_etapalli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_sironcha",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_sironcha",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_sironcha",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_sironcha",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_sironcha",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_allapalli",
+    "type": "SERVICE",
+    "code": "PRIMARY_CARE",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_allapalli",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_allapalli",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://nhm.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:22:00.475Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SPECIALTY",
+    "code": "CARDIOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "SPECIALTY",
+    "code": "NEPHROLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.249Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "SERVICE",
+    "code": "MATERNITY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "ORTHOPEDICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SPECIALTY",
+    "code": "PULMONOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "ORTHOPEDICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_mental_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_mental_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_mental_hosp",
+    "type": "SPECIALTY",
+    "code": "PSYCHIATRY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_thn_mental_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_mental_yerawada",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_mental_yerawada",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_mental_yerawada",
+    "type": "SPECIALTY",
+    "code": "PSYCHIATRY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_pun_mental_yerawada",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ngp_mental_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ngp_mental_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ngp_mental_hosp",
+    "type": "SPECIALTY",
+    "code": "PSYCHIATRY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_ngp_mental_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_csn_mental_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_csn_mental_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_csn_mental_hosp",
+    "type": "SPECIALTY",
+    "code": "PSYCHIATRY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_csn_mental_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SPECIALTY",
+    "code": "ORTHOPEDICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.250Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "SPECIALTY",
+    "code": "CARDIOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "SPECIALTY",
+    "code": "NEUROSURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "SPECIALTY",
+    "code": "NEPHROLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "SPECIALTY",
+    "code": "UROLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "type": "RESOURCE",
+    "code": "DIALYSIS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_mum_gdc_mumbai",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_mum_gdc_mumbai",
+    "type": "SPECIALTY",
+    "code": "ORAL_MAXILLOFACIAL_SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_mum_gdc_mumbai",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_gdc_nagpur",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_gdc_nagpur",
+    "type": "SPECIALTY",
+    "code": "ORAL_MAXILLOFACIAL_SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_ngp_gdc_nagpur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_csn_gdc_aurangabad",
+    "type": "SERVICE",
+    "code": "OUTPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_csn_gdc_aurangabad",
+    "type": "SPECIALTY",
+    "code": "ORAL_MAXILLOFACIAL_SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_csn_gdc_aurangabad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.251Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SPECIALTY",
+    "code": "CARDIOLOGY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "SPECIALTY",
+    "code": "NEPHROLOGY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_mum_sewri_tb",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_mum_sewri_tb",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_mum_sewri_tb",
+    "type": "SPECIALTY",
+    "code": "PULMONOLOGY",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_mum_sewri_tb",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://facility.abdm.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.252Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_rtg_gmc_ratnagiri",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sdd_gmc_sindhudurg",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_gmc_satara",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_str_sdh_karad",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gmc_miraj",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.253Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_sgl_gh_sangli",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_gmc_nashik",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_malegaon",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhu_gmc_dhule",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_jlg_gmc_jalgaon",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ndb_gmc_nandurbar",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_pbn_gmc_parbhani",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bed_sdh_ambajogai",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_dhs_gmc_dharashiv",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_ltr_gmc_latur",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_pdmc_amravati",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_amr_sdh_dharni",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://arogya.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_akl_gmc_akola",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bld_gmc_buldhana",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_yvt_gmc_yavatmal",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_bhn_gmc_bhandara",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_gnd_gmc_gondia",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SERVICE",
+    "code": "EMERGENCY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SERVICE",
+    "code": "GENERAL_INPATIENT",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SERVICE",
+    "code": "MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SPECIALTY",
+    "code": "GENERAL_MEDICINE",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SPECIALTY",
+    "code": "SURGERY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SPECIALTY",
+    "code": "OBSTETRICS_GYNECOLOGY",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "SPECIALTY",
+    "code": "PEDIATRICS",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "BED_TYPE",
+    "code": "GENERAL_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "BED_TYPE",
+    "code": "ICU_BED",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "RESOURCE",
+    "code": "OXYGEN",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  },
+  {
+    "facilityId": "fac_cnd_gmc_chandrapur",
+    "type": "RESOURCE",
+    "code": "VENTILATOR",
+    "available": true,
+    "sourceUrl": "https://dmer.maharashtra.gov.in",
+    "sourceDate": "2026-08-01",
+    "verifiedAt": "2026-09-04T08:34:59.254Z"
+  }
+];
+
+export interface FacilityCapacityBaselineSeedRecord {
+  facilityId: string;
+  capacityType: string;
+  total: number;
+  baselineDate: string | null;
+  sourceUrl: string | null;
+}
+
+export const MAHARASHTRA_FACILITY_CAPACITY_BASELINE_DATA: FacilityCapacityBaselineSeedRecord[] = [
+  {
+    "facilityId": "fac_karjat_sdh",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_karjat_sdh",
+    "capacityType": "OXYGEN_BED",
+    "total": 15,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_kashele_chc",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_khandas_phc",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "capacityType": "GENERAL_BED",
+    "total": 300,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_rgd_gmc_alibag",
+    "capacityType": "ICU_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "capacityType": "GENERAL_BED",
+    "total": 1352,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_gmc_jj",
+    "capacityType": "ICU_BED",
+    "total": 120,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_cama_hosp",
+    "capacityType": "MATERNITY_BED",
+    "total": 367,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_st_george",
+    "capacityType": "GENERAL_BED",
+    "total": 460,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_msb_kem_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 1800,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://portal.mcgm.gov.in"
+  },
+  {
+    "facilityId": "fac_thn_civil_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 350,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_gmc_sassoon",
+    "capacityType": "GENERAL_BED",
+    "total": 1296,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_dh_aundh",
+    "capacityType": "GENERAL_BED",
+    "total": 300,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_gmch_nagpur",
+    "capacityType": "GENERAL_BED",
+    "total": 1401,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_csn_gmch_ghati",
+    "capacityType": "GENERAL_BED",
+    "total": 1177,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_neral",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_chowk",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_rgd_poynad",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pal_chc_kasa",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pal_phc_manor",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_dabhosa",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_pal_gholvad",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_thn_phc_padgha",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_thn_tokawade",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_phc_junnar",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_phc_ambegaon",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_chc_chakan",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_narayangaon_phc",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_pun_lonikalbhor",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_shirwal",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_str_helwak",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_sgl_madgyal",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_kop_phc_panhala",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_kop_bambavade",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_natepute",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_slp_mandrup",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_nsk_phc_trimbak",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_harsul",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_nsk_barhe",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_ahn_rajur",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_khapar",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_ndb_toranmal",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_bidkin",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_csn_verul",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_ned_mandvi",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_ltr_killari",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_amr_phc_chikhaldara",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_semadoh",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_amr_harisal",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_yvt_bittergaon",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_gad_phc_bhamragad",
+    "capacityType": "GENERAL_BED",
+    "total": 12,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_kasansur",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_gnd_chichgarh",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_thn_sdh_shahapur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pal_sdh_dahanu",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_sng_sdh_sawantwadi",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_sdh_manchar",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_malegaon_sdh",
+    "capacityType": "GENERAL_BED",
+    "total": 200,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_nsk_sdh_kalwan",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ndb_sdh_navapur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_gad_sdh_aheri",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_gad_sdh_kurkheda",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_amr_sdh_achalpur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ramtek_sdh",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_nsk_chc_niphad",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_csn_phc_paithan",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_roha",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_pal_mokhada",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_nsk_surgana",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_rtg_mental_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 365,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_gmc_mayo",
+    "capacityType": "GENERAL_BED",
+    "total": 774,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_ayur_sakkardara",
+    "capacityType": "GENERAL_BED",
+    "total": 175,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://ayush.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ned_ayur_nanded",
+    "capacityType": "GENERAL_BED",
+    "total": 150,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://ayush.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_dhr_ayur_osmanabad",
+    "capacityType": "GENERAL_BED",
+    "total": 125,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://ayush.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_phc_saoner",
+    "capacityType": "GENERAL_BED",
+    "total": 20,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nagpur.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_paud",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://pune.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_pun_velhe",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://pune.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_chamorshi",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://gadchiroli.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_dhanora",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://gadchiroli.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mangaon",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rgd_mahad",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_shrivardhan",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_rgd_poladpur",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_khed",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_rtg_dapoli",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_guhagar",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_rtg_rajapur",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_rtg_makhjan",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sdd_kankavli",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_malvan",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_sdd_dodamarg",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_sdd_banda",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_karad",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_str_phaltan",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_mahabaleshwar",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_str_patan",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_islampur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_sgl_jath",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_sgl_shirala",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_klp_ichalkaranji",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_radhanagari",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_klp_chandgad",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_barshi",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_slp_akkalkot",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_slp_mangalwedha",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ahn_sangamner",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_ahn_akole",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhu_shirpur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhu_sakri",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhu_pimpalner",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_bhusawal",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jlg_chalisgaon",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_jlg_jamner",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_jlg_varangaon",
+    "capacityType": "GENERAL_BED",
+    "total": 8,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ndb_dhadgaon",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_taloda",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_ndb_molgi",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_vaijapur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_csn_sillod",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_csn_khuldabad",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_ambad",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_jln_partur",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_jln_jafrabad",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_jln_rajur",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_gangakhed",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_pbn_jintur",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_pbn_pathri",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_pbn_bori",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_hng_basmath",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_hng_aundha",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_hng_akhada",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_parli",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bed_kaij",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_bed_ashti",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_bed_chousala",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_kinwat",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ned_degloor",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_ned_bhokar",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_tuljapur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_dhr_omerga",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_dhr_bhoom",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_dhr_murum",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_udgir",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_ltr_nilanga",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_ltr_chakur",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_akl_akot",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_akl_telhara",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_akl_wadegaon",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_khamgaon",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bld_shegaon",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_bld_lonar",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_bld_pimpalgaon",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_pusad",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_yvt_kelapur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_yvt_ghatanji",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wsh_karanja",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_wsh_manora",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_wsh_shirpur",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_wrd_hinganghat",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_wrd_deoli",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_wrd_sewagram",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_bhn_tumsar",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_bhn_pauni",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_bhn_adyal",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gnd_deori",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_gnd_salekasa",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_warora",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_chd_rajura",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_chd_jiwati",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_chd_nokari",
+    "capacityType": "GENERAL_BED",
+    "total": 6,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_sdh_gad_armori",
+    "capacityType": "GENERAL_BED",
+    "total": 50,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_etapalli",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_rh_gad_sironcha",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mh_phc_gad_allapalli",
+    "capacityType": "GENERAL_BED",
+    "total": 10,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://nhm.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_thn_sdh_ulhasnagar",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_rtg_sdh_kamothe",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_sdh_baramati",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_klp_sdh_gadhinglaj",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_slp_sdh_pandharpur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ahn_sdh_shirdi",
+    "capacityType": "GENERAL_BED",
+    "total": 300,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_plg_rh_jawhar",
+    "capacityType": "GENERAL_BED",
+    "total": 30,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_plg_dh_palghar",
+    "capacityType": "GENERAL_BED",
+    "total": 200,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_nsk_civil_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 500,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ahn_dh_ahilyanagar",
+    "capacityType": "GENERAL_BED",
+    "total": 450,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_jln_dh_jalna",
+    "capacityType": "GENERAL_BED",
+    "total": 300,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_hng_dh_hingoli",
+    "capacityType": "GENERAL_BED",
+    "total": 200,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_bed_dh_beed",
+    "capacityType": "GENERAL_BED",
+    "total": 350,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_wsh_dh_washim",
+    "capacityType": "GENERAL_BED",
+    "total": 200,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_wrd_dh_wardha",
+    "capacityType": "GENERAL_BED",
+    "total": 300,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_gdc_dh_gadchiroli",
+    "capacityType": "GENERAL_BED",
+    "total": 300,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_thn_mental_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 1500,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_pun_mental_yerawada",
+    "capacityType": "GENERAL_BED",
+    "total": 2540,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_mental_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 940,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_csn_mental_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 400,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://arogya.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_klp_gmc_cpr",
+    "capacityType": "GENERAL_BED",
+    "total": 650,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_slp_gmc_solapur",
+    "capacityType": "GENERAL_BED",
+    "total": 730,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_nnd_gmc_nanded",
+    "capacityType": "GENERAL_BED",
+    "total": 750,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_ssh_nagpur",
+    "capacityType": "GENERAL_BED",
+    "total": 250,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_gdc_mumbai",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_ngp_gdc_nagpur",
+    "capacityType": "GENERAL_BED",
+    "total": 100,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_csn_gdc_aurangabad",
+    "capacityType": "GENERAL_BED",
+    "total": 80,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://dmer.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_ayur_podar",
+    "capacityType": "GENERAL_BED",
+    "total": 210,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://ayush.maharashtra.gov.in"
+  },
+  {
+    "facilityId": "fac_msb_cooper_hosp",
+    "capacityType": "GENERAL_BED",
+    "total": 630,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://facility.abdm.gov.in"
+  },
+  {
+    "facilityId": "fac_msb_shatabdi_govandi",
+    "capacityType": "GENERAL_BED",
+    "total": 310,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://facility.abdm.gov.in"
+  },
+  {
+    "facilityId": "fac_mum_sewri_tb",
+    "capacityType": "GENERAL_BED",
+    "total": 1000,
+    "baselineDate": "2026-08-01",
+    "sourceUrl": "https://facility.abdm.gov.in"
   }
 ];

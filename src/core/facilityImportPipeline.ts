@@ -194,10 +194,41 @@ export function runFacilityImportPipeline(
   const seenCodes = new Map<string, string>(); // code -> id
   const seenFingerprints = new Map<string, string>(); // fingerprint -> id
 
-  const validDistrictNames = new Set(MAHARASHTRA_DISTRICTS.map((d) => d.name.toLowerCase()));
-  const districtCodeMap = new Map<string, string>(
-    MAHARASHTRA_DISTRICTS.map((d) => [d.name.toLowerCase(), d.code])
-  );
+  const validDistrictNames = new Set<string>();
+  const districtCodeMap = new Map<string, string>();
+
+  for (const d of MAHARASHTRA_DISTRICTS) {
+    const rawLower = d.name.toLowerCase();
+    validDistrictNames.add(rawLower);
+    districtCodeMap.set(rawLower, d.code);
+
+    const match = d.name.match(/^([^(]+)\s*\(([^)]+)\)$/);
+    if (match) {
+      const primary = match[1].trim().toLowerCase();
+      const secondary = match[2].trim().toLowerCase();
+      validDistrictNames.add(primary);
+      validDistrictNames.add(secondary);
+      districtCodeMap.set(primary, d.code);
+      districtCodeMap.set(secondary, d.code);
+    }
+  }
+
+  // Explicit canonical aliases for newly renamed and historical Maharashtra districts
+  const districtAliases: Record<string, string> = {
+    'ahilyanagar': 'AHM',
+    'ahmednagar': 'AHM',
+    'dharashiv': 'DHA',
+    'osmanabad': 'DHA',
+    'chhatrapati sambhajinagar': 'CSN',
+    'aurangabad': 'CSN',
+  };
+
+  for (const [alias, code] of Object.entries(districtAliases)) {
+    validDistrictNames.add(alias);
+    if (!districtCodeMap.has(alias)) {
+      districtCodeMap.set(alias, code);
+    }
+  }
 
   let missingCoordinates = 0;
   let missingServices = 0;

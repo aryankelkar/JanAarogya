@@ -32,6 +32,7 @@ export type AshaTabParamList = {
 export type DoctorTabParamList = {
   ConsultQueue: undefined;
   ReferralTracking: undefined;
+  DiagnosticTests: undefined;
   Profile: undefined;
 };
 

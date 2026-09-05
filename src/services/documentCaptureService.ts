@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { logger } from '../core/logger';
@@ -12,16 +13,22 @@ export interface DocumentCaptureResult {
   height?: number;
   base64Thumbnail?: string;
   remoteStorageKey?: string;
+  fileName?: string;
 }
 
 export interface DocumentValidationOptions {
-  maxSizeBytes?: number; // Default: 5MB (5,242,880 bytes)
+  maxSizeBytes?: number; // Default: 5MB
   allowedMimeTypes?: string[]; // Default: image/jpeg, image/png, image/webp
 }
 
 const DEFAULT_OPTIONS: DocumentValidationOptions = {
   maxSizeBytes: 5 * 1024 * 1024, // 5MB
   allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+};
+
+export const REPORT_VALIDATION_OPTIONS: DocumentValidationOptions = {
+  maxSizeBytes: 10 * 1024 * 1024, // 10MB clinical report limit
+  allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'],
 };
 
 export class CameraCancelledError extends Error {
@@ -32,9 +39,16 @@ export class CameraCancelledError extends Error {
 }
 
 export class CameraPermissionDeniedError extends Error {
-  constructor(message = 'Camera permission is required to photograph prescription documents.') {
+  constructor(message = 'Camera permission is required to photograph documents.') {
     super(message);
     this.name = 'CameraPermissionDeniedError';
+  }
+}
+
+export class MediaLibraryPermissionDeniedError extends Error {
+  constructor(message = 'Photo library permission is required to select medical test reports.') {
+    super(message);
+    this.name = 'MediaLibraryPermissionDeniedError';
   }
 }
 
@@ -54,6 +68,10 @@ export function generateChecksum(input: string): string {
 
 const PRESCRIPTIONS_DIR = FileSystem.documentDirectory
   ? `${FileSystem.documentDirectory}prescriptions/`
+  : null;
+
+const DIAGNOSTIC_REPORTS_DIR = FileSystem.documentDirectory
+  ? `${FileSystem.documentDirectory}diagnostic_reports/`
   : null;
 
 async function ensureDirectoryExists(dir: string): Promise<void> {
@@ -235,12 +253,337 @@ export const documentCaptureService = {
   },
 
   /**
+   * Request media library permission from Android / iOS runtime.
+   */
+  async requestMediaLibraryPermission(): Promise<boolean> {
+    if (Platform.OS === 'web') return true;
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      return status === ImagePicker.PermissionStatus.GRANTED;
+    } catch (err) {
+      logger.error('documentCaptureService', 'Error requesting media library permission', { error: String(err) });
+      return false;
+    }
+  },
+
+  /**
+   * Capture a diagnostic medical test report using native camera.
+   * Copies to persistent diagnostic_reports directory, validates boundaries, and returns complete attachment metadata.
+   */
+  async captureDiagnosticReportPhoto(params?: {
+    mockPath?: string;
+    mockSize?: number;
+    mockMime?: string;
+  }): Promise<DocumentCaptureResult> {
+    logger.info('documentCaptureService', 'Initiating diagnostic report camera capture');
+
+    if (params?.mockPath) {
+      const localPath = params.mockPath;
+      const mimeType = params.mockMime || 'image/jpeg';
+      const fileSize = params.mockSize || 185000;
+      const checksum = generateChecksum(localPath + '_' + fileSize);
+
+      const validation = this.validateDocument({ localPath, mimeType, fileSize }, REPORT_VALIDATION_OPTIONS);
+      if (!validation.valid) {
+        throw new Error(validation.error || 'Document validation failed.');
+      }
+
+      return {
+        localPath,
+        mimeType,
+        fileSize,
+        checksum,
+        width: 1200,
+        height: 1600,
+      };
+    }
+
+    const hasPermission = await this.requestCameraPermission();
+    if (!hasPermission) {
+      throw new CameraPermissionDeniedError();
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.85,
+    });
+
+    if (result.canceled || !result.assets || result.assets.length === 0) {
+      throw new CameraCancelledError();
+    }
+
+    const asset = result.assets[0];
+    const tempUri = asset.uri;
+
+    let persistentPath = tempUri;
+    let actualFileSize = asset.fileSize || 0;
+
+    if (DIAGNOSTIC_REPORTS_DIR && Platform.OS !== 'web') {
+      try {
+        await ensureDirectoryExists(DIAGNOSTIC_REPORTS_DIR);
+        const fileName = `diag_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.jpg`;
+        persistentPath = `${DIAGNOSTIC_REPORTS_DIR}${fileName}`;
+
+        await FileSystem.copyAsync({
+          from: tempUri,
+          to: persistentPath,
+        });
+
+        const fileInfo = await FileSystem.getInfoAsync(persistentPath);
+        if (fileInfo.exists && typeof fileInfo.size === 'number') {
+          actualFileSize = fileInfo.size;
+        }
+      } catch (copyErr) {
+        logger.warn('documentCaptureService', 'Could not copy to persistent dir, using source URI', {
+          error: String(copyErr),
+        });
+        persistentPath = tempUri;
+      }
+    }
+
+    if (actualFileSize <= 0) actualFileSize = 180000;
+
+    const mimeType = asset.mimeType || 'image/jpeg';
+    const checksum = generateChecksum(`${persistentPath}_${actualFileSize}_${Date.now()}`);
+
+    const validation = this.validateDocument({
+      localPath: persistentPath,
+      mimeType,
+      fileSize: actualFileSize,
+    }, REPORT_VALIDATION_OPTIONS);
+
+    if (!validation.valid) {
+      await this.deleteLocalDocument(persistentPath);
+      throw new Error(validation.error || 'Document validation failed.');
+    }
+
+    return {
+      localPath: persistentPath,
+      mimeType,
+      fileSize: actualFileSize,
+      checksum,
+      width: asset.width,
+      height: asset.height,
+    };
+  },
+
+  /**
+   * Pick an existing medical report photograph from device photo gallery.
+   */
+  async pickPhotoFromLibrary(params?: {
+    mockPath?: string;
+    mockSize?: number;
+    mockMime?: string;
+  }): Promise<DocumentCaptureResult> {
+    logger.info('documentCaptureService', 'Selecting report image from photo library');
+
+    if (params?.mockPath) {
+      const localPath = params.mockPath;
+      const mimeType = params.mockMime || 'image/jpeg';
+      const fileSize = params.mockSize || 220000;
+      const checksum = generateChecksum(localPath + '_' + fileSize);
+
+      const validation = this.validateDocument({ localPath, mimeType, fileSize }, REPORT_VALIDATION_OPTIONS);
+      if (!validation.valid) throw new Error(validation.error || 'Document validation failed.');
+
+      return {
+        localPath,
+        mimeType,
+        fileSize,
+        checksum,
+        width: 1200,
+        height: 1600,
+      };
+    }
+
+    const hasPermission = await this.requestMediaLibraryPermission();
+    if (!hasPermission) {
+      throw new MediaLibraryPermissionDeniedError();
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.85,
+    });
+
+    if (result.canceled || !result.assets || result.assets.length === 0) {
+      throw new CameraCancelledError('User cancelled photo selection.');
+    }
+
+    const asset = result.assets[0];
+    const tempUri = asset.uri;
+
+    let persistentPath = tempUri;
+    let actualFileSize = asset.fileSize || 0;
+
+    if (DIAGNOSTIC_REPORTS_DIR && Platform.OS !== 'web') {
+      try {
+        await ensureDirectoryExists(DIAGNOSTIC_REPORTS_DIR);
+        const ext = asset.mimeType === 'image/png' ? 'png' : 'jpg';
+        const fileName = `diag_gal_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+        persistentPath = `${DIAGNOSTIC_REPORTS_DIR}${fileName}`;
+
+        await FileSystem.copyAsync({
+          from: tempUri,
+          to: persistentPath,
+        });
+
+        const fileInfo = await FileSystem.getInfoAsync(persistentPath);
+        if (fileInfo.exists && typeof fileInfo.size === 'number') {
+          actualFileSize = fileInfo.size;
+        }
+      } catch (copyErr) {
+        persistentPath = tempUri;
+      }
+    }
+
+    if (actualFileSize <= 0) actualFileSize = 200000;
+    const mimeType = asset.mimeType || 'image/jpeg';
+    const checksum = generateChecksum(`${persistentPath}_${actualFileSize}_${Date.now()}`);
+
+    const validation = this.validateDocument({
+      localPath: persistentPath,
+      mimeType,
+      fileSize: actualFileSize,
+    }, REPORT_VALIDATION_OPTIONS);
+
+    if (!validation.valid) {
+      await this.deleteLocalDocument(persistentPath);
+      throw new Error(validation.error || 'Document validation failed.');
+    }
+
+    return {
+      localPath: persistentPath,
+      mimeType,
+      fileSize: actualFileSize,
+      checksum,
+      width: asset.width,
+      height: asset.height,
+    };
+  },
+
+  /**
+   * Pick a PDF or medical report document using document picker.
+   */
+  async pickDiagnosticReportDocument(params?: {
+    mockPath?: string;
+    mockSize?: number;
+    mockMime?: string;
+    mockName?: string;
+  }): Promise<DocumentCaptureResult> {
+    logger.info('documentCaptureService', 'Selecting document from file picker');
+
+    if (params?.mockPath) {
+      const localPath = params.mockPath;
+      const mimeType = params.mockMime || 'application/pdf';
+      const fileSize = params.mockSize || 310000;
+      const checksum = generateChecksum(localPath + '_' + fileSize);
+
+      const validation = this.validateDocument({ localPath, mimeType, fileSize }, REPORT_VALIDATION_OPTIONS);
+      if (!validation.valid) throw new Error(validation.error || 'Document validation failed.');
+
+      return {
+        localPath,
+        mimeType,
+        fileSize,
+        checksum,
+        fileName: params.mockName || 'lab_report.pdf',
+      };
+    }
+
+    const docResult = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      copyToCacheDirectory: true,
+    });
+
+    if (docResult.canceled || !docResult.assets || docResult.assets.length === 0) {
+      throw new CameraCancelledError('User cancelled document selection.');
+    }
+
+    const fileAsset = docResult.assets[0];
+    const tempUri = fileAsset.uri;
+    let persistentPath = tempUri;
+    let actualFileSize = fileAsset.size || 0;
+
+    if (DIAGNOSTIC_REPORTS_DIR && Platform.OS !== 'web') {
+      try {
+        await ensureDirectoryExists(DIAGNOSTIC_REPORTS_DIR);
+        const safeExt = fileAsset.name.endsWith('.pdf') ? 'pdf' : 'jpg';
+        const fileName = `diag_doc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${safeExt}`;
+        persistentPath = `${DIAGNOSTIC_REPORTS_DIR}${fileName}`;
+
+        await FileSystem.copyAsync({
+          from: tempUri,
+          to: persistentPath,
+        });
+
+        const fileInfo = await FileSystem.getInfoAsync(persistentPath);
+        if (fileInfo.exists && typeof fileInfo.size === 'number') {
+          actualFileSize = fileInfo.size;
+        }
+      } catch (copyErr) {
+        persistentPath = tempUri;
+      }
+    }
+
+    if (actualFileSize <= 0) actualFileSize = fileAsset.size || 150000;
+    const mimeType = fileAsset.mimeType || (fileAsset.name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+    const checksum = generateChecksum(`${persistentPath}_${actualFileSize}_${Date.now()}`);
+
+    const validation = this.validateDocument({
+      localPath: persistentPath,
+      mimeType,
+      fileSize: actualFileSize,
+    }, REPORT_VALIDATION_OPTIONS);
+
+    if (!validation.valid) {
+      await this.deleteLocalDocument(persistentPath);
+      throw new Error(validation.error || 'Document validation failed.');
+    }
+
+    return {
+      localPath: persistentPath,
+      mimeType,
+      fileSize: actualFileSize,
+      checksum,
+      fileName: fileAsset.name,
+    };
+  },
+
+  /**
+   * Create a structured manual text report attachment.
+   * Does NOT treat manually entered text as authoritative; stores it as patient-provided evidence.
+   */
+  createManualTextReport(text: string): DocumentCaptureResult {
+    if (!text || !text.trim()) {
+      throw new Error('Report details cannot be empty.');
+    }
+
+    const trimmed = text.trim();
+    const checksum = generateChecksum(`manual_text_${trimmed}_${Date.now()}`);
+    const localPath = `text://patient_entered_${Date.now()}`;
+
+    return {
+      localPath,
+      mimeType: 'text/plain',
+      fileSize: Buffer.byteLength ? Buffer.byteLength(trimmed, 'utf8') : trimmed.length,
+      checksum,
+      fileName: 'Report details provided manually',
+    };
+  },
+
+  /**
    * Safely delete a local document file from persistent storage.
    */
   async deleteLocalDocument(localPath: string): Promise<boolean> {
     try {
       if (!localPath) return false;
-      if (PRESCRIPTIONS_DIR && localPath.startsWith(PRESCRIPTIONS_DIR)) {
+      const isPrescription = PRESCRIPTIONS_DIR && localPath.startsWith(PRESCRIPTIONS_DIR);
+      const isDiagnostic = DIAGNOSTIC_REPORTS_DIR && localPath.startsWith(DIAGNOSTIC_REPORTS_DIR);
+
+      if (isPrescription || isDiagnostic) {
         const info = await FileSystem.getInfoAsync(localPath);
         if (info.exists) {
           await FileSystem.deleteAsync(localPath, { idempotent: true });

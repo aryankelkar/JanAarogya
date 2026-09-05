@@ -146,41 +146,38 @@ export const facilityMatchingService = {
         continue;
       }
 
-      // 4. Construct Explainable Positive Reasons
+      // 4. Construct Explainable Positive Reasons (§5)
       const positiveReasons: string[] = [];
-      if (serviceMatch) {
-        positiveReasons.push('Required service available');
-      }
-      if (specialtyMatch) {
-        positiveReasons.push('Required specialty available');
-      }
-      if (emergencyMatch && emergencyRequired) {
-        positiveReasons.push('24/7 Emergency care available');
-      }
-      if (careNeed.oxygenRequired && hasCap('RESOURCE', 'OXYGEN')) {
-        positiveReasons.push('Medical oxygen supply available');
-      }
-      if (careNeed.ventilatorRequired && hasCap('RESOURCE', 'VENTILATOR')) {
-        positiveReasons.push('Ventilator support available');
-      }
-      if (careNeed.dialysisRequired && hasCap('RESOURCE', 'DIALYSIS')) {
-        positiveReasons.push('Dialysis unit available');
+      if (specialtyMatch || serviceMatch) {
+        positiveReasons.push(careNeed.requiredSpecialty === 'GENERAL_MEDICINE' ? 'General Medicine' : careNeed.requiredSpecialty.replace(/_/g, ' '));
       }
       if (bedMatch && careNeed.requiredBedType !== 'NONE') {
-        if (reportedAvailable !== undefined && reportedAvailable > 0) {
-          positiveReasons.push(`${reportedAvailable} beds reported available`);
-        } else {
-          positiveReasons.push('Required bed type supported');
-        }
+        const bedName = careNeed.requiredBedType === 'GENERAL_BED' ? 'General Ward Bed' : careNeed.requiredBedType.replace(/_/g, ' ');
+        positiveReasons.push(bedName);
+      }
+      if (emergencyMatch && emergencyRequired) {
+        positiveReasons.push('24/7 Emergency Care');
+      }
+      if (careNeed.oxygenRequired && hasCap('RESOURCE', 'OXYGEN')) {
+        positiveReasons.push('Medical Oxygen Supply');
+      }
+      if (careNeed.ventilatorRequired && hasCap('RESOURCE', 'VENTILATOR')) {
+        positiveReasons.push('ICU Ventilator Support');
+      }
+      if (careNeed.dialysisRequired && hasCap('RESOURCE', 'DIALYSIS')) {
+        positiveReasons.push('Dialysis Unit');
       }
       if (distanceKm !== null) {
         positiveReasons.push(distanceFormatted);
       }
+      if (reportedAvailable !== undefined && reportedAvailable !== null && reportedAvailable > 0) {
+        positiveReasons.push(`${reportedAvailable} beds reported available`);
+      }
 
-      // 5. Construct Transparent Warnings
+      // 5. Construct Transparent, Non-Penalizing Missing Capability Explanations (§6)
       const warnings: string[] = [];
       if (receivingStatus === 'NOT_ACCEPTING') {
-        warnings.push('Facility is currently not accepting incoming referrals');
+        warnings.push('Facility is temporarily not accepting incoming referrals');
       } else if (receivingStatus === 'LIMITED') {
         warnings.push('Facility reports limited intake capacity');
       }
@@ -191,7 +188,7 @@ export const facilityMatchingService = {
       }
 
       if (options.originConfidence === 'LOW') {
-        warnings.push('Distance is approximate (based on general catchment area)');
+        warnings.push('Distance is approximate');
       } else if (distanceKm === null) {
         warnings.push('Distance unavailable (facility coordinates unverified)');
       }
@@ -200,15 +197,21 @@ export const facilityMatchingService = {
         warnings.push('Facility currently reports zero open beds');
       }
 
-      if (!specialtyMatch) {
-        warnings.push('Required clinical specialty not offered at this facility');
+      // Explain only the specific missing clinical requirement that matters (without calling facility defective)
+      if (bedMatch === false && careNeed.requiredBedType !== 'NONE') {
+        const bedLabel = careNeed.requiredBedType === 'GENERAL_BED' ? 'General ward bed' : careNeed.requiredBedType.replace(/_/g, ' ').toLowerCase();
+        warnings.push(`${bedLabel} care is not available at this facility`);
       }
-      if (!serviceMatch) {
-        warnings.push('Required clinical service not registered');
+      if (!specialtyMatch && !serviceMatch) {
+        const servLabel = careNeed.requiredSpecialty ? careNeed.requiredSpecialty.replace(/_/g, ' ').toLowerCase() : 'required service';
+        warnings.push(`${servLabel} is not registered at this facility`);
+      }
+      if (emergencyRequired && !emergencyMatch) {
+        warnings.push('24/7 emergency care is not available at this facility');
       }
 
-      // 6. Determine Clinical Suitability Tier
-      // Note Refinement #17: STALE capacity != facility unsuitable! Stale capacity reduces ranking weight, not clinical suitability.
+      // 6. Determine Clinical Suitability Tier (§4)
+      // CARE NEED -> REQUIRED CAPABILITIES -> ALL ESSENTIAL SATISFIED -> RECOMMENDED
       let suitability: FacilityMatchCandidate['suitability'] = 'UNSUITABLE';
       const allEssentialCapsMatch = emergencyMatch && serviceMatch && specialtyMatch && resourcesMatch && bedMatch;
 
@@ -251,11 +254,12 @@ export const facilityMatchingService = {
     }
 
     // 7. Deterministic Sorting:
-    // 1. Emergency capability & clinical suitability tier
-    // 2. Receiving Status
-    // 3. Capacity Freshness
+    // 1. Clinical suitability tier (EXACT_MATCH > SUITABLE > PARTIAL > UNSUITABLE)
+    // 2. Receiving Status (ACCEPTING > LIMITED > UNKNOWN > NOT_ACCEPTING)
+    // 3. Capacity Freshness (FRESH > AGING > STALE > UNKNOWN)
     // 4. Reported Available Beds
     // 5. Distance (Closer ranks higher)
+    // 6. Facility name (Stable tie-breaker)
     candidates.sort((a, b) => {
       // Primary: Suitability Tier
       const suitWeight = { EXACT_MATCH: 4, SUITABLE: 3, PARTIAL: 2, UNSUITABLE: 1 };
@@ -293,9 +297,11 @@ export const facilityMatchingService = {
       return a.facility.name.localeCompare(b.facility.name);
     });
 
-    // 8. Assign Ranks and Recommendation Flag
+    // 8. Assign Ranks and Recommendation Flag (§4: All facilities satisfying essential clinical requirements are recommended)
     return candidates.map((cand, index) => {
-      const isRecommended = index === 0 && cand.suitability !== 'UNSUITABLE';
+      const isRecommended =
+        (cand.suitability === 'EXACT_MATCH' || cand.suitability === 'SUITABLE') &&
+        cand.receivingStatus !== 'NOT_ACCEPTING';
       return {
         ...cand,
         rank: index + 1,

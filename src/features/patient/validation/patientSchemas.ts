@@ -93,6 +93,12 @@ export const vitalsEntrySchema = z.object({
     .min(90, { message: 'Temperature too low (min 90°F)' })
     .max(110, { message: 'Temperature too high (max 110°F)' })
     .optional(),
+  temperatureCelsius: z
+    .number({ invalid_type_error: 'Temperature must be a number' })
+    .min(32.2, { message: 'Temperature too low (min 32.2°C)' })
+    .max(43.3, { message: 'Temperature too high (max 43.3°C)' })
+    .optional(),
+  temperatureUnit: z.enum(['C', 'F']).optional(),
   respiratoryRate: z
     .number({ invalid_type_error: 'Respiratory rate must be a number' })
     .int()

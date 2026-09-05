@@ -40,6 +40,107 @@ async function ensureColumnExists(
 }
 
 /**
+ * Ensures clinical_documents table has encounter_id as NULLABLE.
+ * Mobile devices running SQLite instances created under legacy schemas where encounter_id
+ * had a NOT NULL constraint must have the table safely rebuilt so diagnostic attachments
+ * outside active encounters (at care episode or order level) persist without constraint failure.
+ */
+export async function ensureClinicalDocumentsEncounterIdNullable(
+  db: Awaited<ReturnType<typeof getDatabase>>
+): Promise<void> {
+  try {
+    const cols = await db.getAllAsync<{ name: string; notnull: number }>(
+      'PRAGMA table_info(clinical_documents);'
+    );
+    if (!cols || cols.length === 0) return;
+
+    const encounterCol = cols.find((c) => c.name === 'encounter_id');
+    if (encounterCol && encounterCol.notnull === 1) {
+      logger.info('Migrations', 'Detected legacy NOT NULL on clinical_documents.encounter_id; executing dynamic table relaxation');
+
+      const existingColNames = cols.map((c) => c.name);
+      const knownCols = [
+        'id', 'patient_id', 'encounter_id', 'prescription_id', 'diagnostic_order_id', 'care_episode_id',
+        'document_type', 'local_path', 'remote_storage_key', 'mime_type', 'file_size', 'checksum',
+        'captured_by', 'uploaded_role', 'report_date', 'source_facility_id', 'source_facility_name',
+        'verification_status', 'attachment_group_id', 'notes', 'facility_id', 'version', 'is_deleted',
+        'created_at', 'updated_at', 'synced_at',
+      ];
+      const commonCols = existingColNames.filter((c) => knownCols.includes(c));
+      const colsToSelect = commonCols.join(', ');
+
+      await db.execAsync('PRAGMA foreign_keys = OFF;');
+      await db.execAsync('DROP TABLE IF EXISTS clinical_documents_backup;');
+
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS clinical_documents_backup (
+          id TEXT PRIMARY KEY,
+          patient_id TEXT NOT NULL,
+          encounter_id TEXT,
+          prescription_id TEXT,
+          diagnostic_order_id TEXT,
+          care_episode_id TEXT,
+          document_type TEXT NOT NULL DEFAULT 'PRESCRIPTION',
+          local_path TEXT NOT NULL,
+          remote_storage_key TEXT,
+          mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+          file_size INTEGER NOT NULL DEFAULT 0,
+          checksum TEXT NOT NULL,
+          captured_by TEXT NOT NULL,
+          uploaded_role TEXT NOT NULL DEFAULT 'PATIENT',
+          report_date TEXT,
+          source_facility_id TEXT,
+          source_facility_name TEXT,
+          verification_status TEXT NOT NULL DEFAULT 'NOT_VERIFIED',
+          attachment_group_id TEXT,
+          notes TEXT,
+          facility_id TEXT,
+          version INTEGER NOT NULL DEFAULT 1,
+          is_deleted INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          synced_at TEXT,
+          FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+          FOREIGN KEY (encounter_id) REFERENCES encounters(id) ON DELETE CASCADE,
+          FOREIGN KEY (prescription_id) REFERENCES prescriptions(id) ON DELETE SET NULL,
+          FOREIGN KEY (diagnostic_order_id) REFERENCES diagnostic_orders(id) ON DELETE SET NULL,
+          FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL,
+          FOREIGN KEY (source_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
+          FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL
+        );
+      `);
+
+      await db.execAsync(`
+        INSERT INTO clinical_documents_backup (${colsToSelect})
+        SELECT ${colsToSelect} FROM clinical_documents;
+      `);
+
+      await db.execAsync('DROP TABLE clinical_documents;');
+      await db.execAsync('ALTER TABLE clinical_documents_backup RENAME TO clinical_documents;');
+
+      await db.execAsync(`
+        CREATE INDEX IF NOT EXISTS idx_clinical_documents_pat ON clinical_documents(patient_id);
+        CREATE INDEX IF NOT EXISTS idx_clinical_documents_enc ON clinical_documents(encounter_id);
+        CREATE INDEX IF NOT EXISTS idx_clinical_documents_rx ON clinical_documents(prescription_id);
+        CREATE INDEX IF NOT EXISTS idx_clinical_documents_diag ON clinical_documents(diagnostic_order_id);
+        CREATE INDEX IF NOT EXISTS idx_clinical_documents_ep ON clinical_documents(care_episode_id);
+      `);
+
+      await db.execAsync('PRAGMA foreign_keys = ON;');
+
+      logger.info('Migrations', 'Successfully relaxed NOT NULL constraint on clinical_documents.encounter_id');
+    }
+  } catch (err) {
+    logger.warn('Migrations', 'Notice checking/relaxing NOT NULL on clinical_documents.encounter_id', {
+      error: String(err),
+    });
+    try {
+      await db.execAsync('PRAGMA foreign_keys = ON;');
+    } catch {}
+  }
+}
+
+/**
  * Ensures all evolving table columns exist prior to index creation.
  * This guarantees seamless upgrades on mobile devices with existing older database instances.
  */
@@ -81,6 +182,11 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'encounters', 'version', 'INTEGER DEFAULT 1');
   await ensureColumnExists(db, 'encounters', 'is_deleted', 'INTEGER DEFAULT 0');
   await ensureColumnExists(db, 'encounters', 'care_episode_id', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'chief_complaint', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'clinical_notes', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'clinical_impression', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'impression_certainty', 'TEXT');
+  await ensureColumnExists(db, 'encounters', 'treatment_plan', 'TEXT');
   await ensureColumnExists(db, 'encounters', 'created_at', 'TEXT');
   await ensureColumnExists(db, 'encounters', 'updated_at', 'TEXT');
   await ensureColumnExists(db, 'encounters', 'synced_at', 'TEXT');
@@ -365,6 +471,9 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'diagnostic_orders', 'verified_by', 'TEXT');
   await ensureColumnExists(db, 'diagnostic_orders', 'verified_at', 'TEXT');
   await ensureColumnExists(db, 'diagnostic_orders', 'result_source', 'TEXT');
+
+  // Ensure clinical_documents.encounter_id is nullable on existing SQLite database instances
+  await ensureClinicalDocumentsEncounterIdNullable(db);
 }
 
 const MIGRATIONS: Migration[] = [
@@ -878,6 +987,26 @@ const MIGRATIONS: Migration[] = [
       await ensureColumnExists(db, 'diagnostic_orders', 'cancellation_reason', 'TEXT');
       await ensureColumnExists(db, 'appointments', 'care_episode_id', 'TEXT');
 
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 16,
+    description: 'Add normalized clinical documentation columns to encounters (chief_complaint, clinical_notes, clinical_impression, impression_certainty, treatment_plan)',
+    up: async (db) => {
+      await ensureColumnExists(db, 'encounters', 'chief_complaint', 'TEXT');
+      await ensureColumnExists(db, 'encounters', 'clinical_notes', 'TEXT');
+      await ensureColumnExists(db, 'encounters', 'clinical_impression', 'TEXT');
+      await ensureColumnExists(db, 'encounters', 'impression_certainty', 'TEXT');
+      await ensureColumnExists(db, 'encounters', 'treatment_plan', 'TEXT');
+      await ensureAllTableColumnsExist(db);
+    },
+  },
+  {
+    version: 20,
+    description: 'Relax NOT NULL constraint on clinical_documents.encounter_id for diagnostic report attachments',
+    up: async (db) => {
+      await ensureClinicalDocumentsEncounterIdNullable(db);
       await ensureAllTableColumnsExist(db);
     },
   },

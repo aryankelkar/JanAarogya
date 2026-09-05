@@ -622,6 +622,8 @@ export const careEpisodeRepository = {
         heartRate: v.heart_rate ?? parsedValues.heartRate,
         spO2: v.sp_o2 ?? parsedValues.spO2,
         temperatureFahrenheit: v.temperature_f ?? parsedValues.temperatureFahrenheit,
+        temperatureCelsius: parsedValues.temperatureCelsius ?? (v.temperature_f != null ? parseFloat((((v.temperature_f - 32) * 5) / 9).toFixed(1)) : undefined),
+        temperatureUnit: parsedValues.temperatureUnit ?? 'C',
         respiratoryRate: v.respiratory_rate ?? parsedValues.respiratoryRate,
         bloodGlucoseMgDl: v.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
         provenance: v.provenance || 'asha_entered',
@@ -1106,6 +1108,8 @@ export const careEpisodeRepository = {
           heartRate: v.heart_rate ?? parsedValues.heartRate,
           spO2: v.sp_o2 ?? parsedValues.spO2,
           temperatureFahrenheit: v.temperature_f ?? parsedValues.temperatureFahrenheit,
+          temperatureCelsius: parsedValues.temperatureCelsius ?? (v.temperature_f != null ? parseFloat((((v.temperature_f - 32) * 5) / 9).toFixed(1)) : undefined),
+          temperatureUnit: parsedValues.temperatureUnit ?? 'C',
           respiratoryRate: v.respiratory_rate ?? parsedValues.respiratoryRate,
           bloodGlucoseMgDl: v.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
           provenance: v.provenance || 'asha_entered',
@@ -1324,6 +1328,8 @@ export const careEpisodeRepository = {
         heartRate: v.heart_rate ?? parsedValues.heartRate,
         spO2: v.sp_o2 ?? parsedValues.spO2,
         temperatureFahrenheit: v.temperature_f ?? parsedValues.temperatureFahrenheit,
+        temperatureCelsius: parsedValues.temperatureCelsius ?? (v.temperature_f != null ? parseFloat((((v.temperature_f - 32) * 5) / 9).toFixed(1)) : undefined),
+        temperatureUnit: parsedValues.temperatureUnit ?? 'C',
         respiratoryRate: v.respiratory_rate ?? parsedValues.respiratoryRate,
         bloodGlucoseMgDl: v.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
         provenance: v.provenance || 'asha_entered',
@@ -1597,6 +1603,8 @@ export interface CareEpisodeTimelineRecord {
       heartRate?: number;
       spO2?: number;
       temperatureFahrenheit?: number;
+      temperatureCelsius?: number;
+      temperatureUnit?: 'C' | 'F';
       respiratoryRate?: number;
       bloodGlucoseMgDl?: number;
       provenance?: string;

@@ -143,10 +143,10 @@ const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
   vitals: ['id', 'patient_id', 'encounter_id', 'recorded_by', 'values', 'recorded_at'],
   symptoms: ['id', 'patient_id', 'encounter_id', 'description', 'severity', 'duration_days', 'recorded_at'],
   risk_assessments: ['id', 'patient_id', 'encounter_id', 'tier', 'explanation', 'triggered_rules', 'created_at'],
-  diagnostic_orders: ['id', 'patient_id', 'care_episode_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'sample_collected_at', 'sample_collected_by', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'doctor_notes', 'cancellation_reason', 'created_at', 'updated_at'],
+  diagnostic_orders: ['id', 'patient_id', 'care_episode_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'sample_collected_at', 'sample_collected_by', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'verified_by', 'verified_at', 'result_source', 'doctor_notes', 'cancellation_reason', 'created_at', 'updated_at'],
   referrals: [...REFERRAL_REMOTE_COLUMNS],
   prescriptions: ['id', 'patient_id', 'care_episode_id', 'doctor_id', 'encounter_id', 'items', 'notes', 'created_at'],
-  clinical_documents: ['id', 'patient_id', 'encounter_id', 'prescription_id', 'document_type', 'local_path', 'remote_storage_key', 'mime_type', 'file_size', 'checksum', 'captured_by', 'facility_id', 'version', 'is_deleted', 'created_at', 'updated_at'],
+  clinical_documents: ['id', 'patient_id', 'encounter_id', 'prescription_id', 'diagnostic_order_id', 'care_episode_id', 'document_type', 'local_path', 'remote_storage_key', 'mime_type', 'file_size', 'checksum', 'captured_by', 'uploaded_role', 'report_date', 'source_facility_id', 'source_facility_name', 'verification_status', 'attachment_group_id', 'notes', 'facility_id', 'version', 'is_deleted', 'created_at', 'updated_at'],
   followups: ['id', 'patient_id', 'care_episode_id', 'due_date', 'referral_id', 'status', 'instructions', 'created_at', 'updated_at'],
   asha_tasks: ['id', 'patient_id', 'care_episode_id', 'assigned_by', 'assigned_to', 'task_type', 'title', 'instructions', 'priority', 'due_at', 'status', 'completed_at', 'source_encounter_id', 'version', 'created_at', 'updated_at'],
   care_gaps: ['id', 'patient_id', 'type', 'description', 'detected_at', 'resolved_at'],
@@ -490,6 +490,8 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
         heartRate: payload.heart_rate ?? payload.heartRate ?? null,
         spO2: payload.sp_o2 ?? payload.spO2 ?? null,
         temperatureFahrenheit: payload.temperature_f ?? payload.temperatureFahrenheit ?? null,
+        temperatureCelsius: payload.temperatureCelsius ?? (payload.temperature_f != null ? parseFloat((((payload.temperature_f - 32) * 5) / 9).toFixed(1)) : null),
+        temperatureUnit: payload.temperatureUnit ?? (payload.temperatureCelsius != null ? 'C' : 'F'),
         respiratoryRate: payload.respiratory_rate ?? payload.respiratoryRate ?? null,
         bloodGlucoseMgDl: payload.blood_glucose_mg_dl ?? payload.bloodGlucoseMgDl ?? null,
       };
@@ -1183,12 +1185,24 @@ export const syncEngine = {
           const localPath = String(docRecord.local_path || payloadRecord.local_path || '');
           let remoteStorageKey = docRecord.remote_storage_key || payloadRecord.remote_storage_key || null;
 
-          // Step 1: Upload JPEG binary to Supabase Storage if not yet uploaded
-          if (!remoteStorageKey && localPath && (localPath.startsWith('file://') || localPath.startsWith('/'))) {
+          // Step 1: Upload binary to Supabase Storage if not yet uploaded
+          const isTextReport = localPath.startsWith('text://');
+          if (isTextReport && !remoteStorageKey) {
+            remoteStorageKey = `text://${item.entityId}`;
+            const nowIso = new Date().toISOString();
+            await db.runAsync(
+              'UPDATE clinical_documents SET remote_storage_key = ?, synced_at = ?, updated_at = ? WHERE id = ?;',
+              remoteStorageKey,
+              nowIso,
+              nowIso,
+              item.entityId
+            );
+          } else if (!remoteStorageKey && localPath && (localPath.startsWith('file://') || localPath.startsWith('/'))) {
             try {
               const fileInfo = await FileSystem.getInfoAsync(localPath);
               if (fileInfo.exists) {
-                const targetKey = `${patientId}/${item.entityId}.jpg`;
+                const ext = docRecord.mime_type === 'application/pdf' ? 'pdf' : docRecord.mime_type === 'image/png' ? 'png' : 'jpg';
+                const targetKey = `${patientId}/${item.entityId}.${ext}`;
                 const base64Data = await FileSystem.readAsStringAsync(localPath, {
                   encoding: FileSystem.EncodingType.Base64,
                 });

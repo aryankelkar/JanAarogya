@@ -183,6 +183,8 @@ export const encounterRepository = {
           heartRate: v.heartRate,
           spO2: v.spO2,
           temperatureFahrenheit: v.temperatureFahrenheit,
+          temperatureCelsius: v.temperatureCelsius,
+          temperatureUnit: v.temperatureUnit,
           respiratoryRate: v.respiratoryRate,
           bloodGlucoseMgDl: v.bloodGlucoseMgDl,
           values: data.vitals,
@@ -258,6 +260,8 @@ export const encounterRepository = {
           heartRate: rv.heartRate,
           spO2: rv.spO2,
           temperatureFahrenheit: rv.temperatureFahrenheit,
+          temperatureCelsius: rv.temperatureCelsius,
+          temperatureUnit: rv.temperatureUnit,
           respiratoryRate: rv.respiratoryRate,
           bloodGlucoseMgDl: rv.bloodGlucoseMgDl,
           values: rv,
@@ -444,14 +448,20 @@ export const encounterRepository = {
       patientId
     );
 
-    return rows.map((r) => ({
+    return rows.map((r: any) => ({
       id: r.id,
       patientId: r.patient_id,
+      careEpisodeId: r.care_episode_id ?? undefined,
       facilityId: r.facility_id ?? undefined,
       type: r.type,
       status: r.status,
       performedBy: r.performed_by,
       actorType: r.actor_type || 'asha',
+      chiefComplaint: r.chief_complaint ?? undefined,
+      clinicalNotes: r.clinical_notes ?? undefined,
+      clinicalImpression: r.clinical_impression ?? undefined,
+      impressionCertainty: r.impression_certainty ?? undefined,
+      treatmentPlan: r.treatment_plan ?? undefined,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     }));
@@ -470,11 +480,17 @@ export const encounterRepository = {
     return {
       id: r.id,
       patientId: r.patient_id,
+      careEpisodeId: r.care_episode_id ?? undefined,
       facilityId: r.facility_id ?? undefined,
       type: r.type,
       status: r.status,
       performedBy: r.performed_by,
       actorType: r.actor_type || 'asha',
+      chiefComplaint: r.chief_complaint ?? undefined,
+      clinicalNotes: r.clinical_notes ?? undefined,
+      clinicalImpression: r.clinical_impression ?? undefined,
+      impressionCertainty: r.impression_certainty ?? undefined,
+      treatmentPlan: r.treatment_plan ?? undefined,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     };
@@ -552,6 +568,8 @@ export const encounterRepository = {
         heartRate: r.heart_rate ?? parsedValues.heartRate,
         spO2: r.sp_o2 ?? parsedValues.spO2,
         temperatureFahrenheit: r.temperature_f ?? parsedValues.temperatureFahrenheit,
+        temperatureCelsius: parsedValues.temperatureCelsius ?? (r.temperature_f != null ? parseFloat((((r.temperature_f - 32) * 5) / 9).toFixed(1)) : undefined),
+        temperatureUnit: parsedValues.temperatureUnit ?? 'C',
         respiratoryRate: r.respiratory_rate ?? parsedValues.respiratoryRate,
         bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
         values: {
@@ -561,6 +579,8 @@ export const encounterRepository = {
           heartRate: r.heart_rate ?? parsedValues.heartRate,
           spO2: r.sp_o2 ?? parsedValues.spO2,
           temperatureFahrenheit: r.temperature_f ?? parsedValues.temperatureFahrenheit,
+          temperatureCelsius: parsedValues.temperatureCelsius ?? (r.temperature_f != null ? parseFloat((((r.temperature_f - 32) * 5) / 9).toFixed(1)) : undefined),
+          temperatureUnit: parsedValues.temperatureUnit ?? 'C',
           respiratoryRate: r.respiratory_rate ?? parsedValues.respiratoryRate,
           bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
         },

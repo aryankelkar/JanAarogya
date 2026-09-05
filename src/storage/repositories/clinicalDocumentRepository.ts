@@ -15,6 +15,7 @@
  */
 
 import { getDatabase } from '../database';
+import { ensureClinicalDocumentsEncounterIdNullable } from '../migrations';
 import { syncQueueRepository } from './syncQueueRepository';
 import { auditEventRepository } from './auditEventRepository';
 import { ClinicalDocument, ClinicalDocumentType } from '../../types/domain';
@@ -45,8 +46,10 @@ type SQLiteDb = Awaited<ReturnType<typeof getDatabase>>;
 interface ClinicalDocumentRow {
   id: string;
   patient_id: string;
-  encounter_id: string;
+  encounter_id: string | null;
   prescription_id: string | null;
+  diagnostic_order_id: string | null;
+  care_episode_id: string | null;
   document_type: string;
   local_path: string;
   remote_storage_key: string | null;
@@ -54,6 +57,13 @@ interface ClinicalDocumentRow {
   file_size: number;
   checksum: string;
   captured_by: string;
+  uploaded_role: string | null;
+  report_date: string | null;
+  source_facility_id: string | null;
+  source_facility_name: string | null;
+  verification_status: string | null;
+  attachment_group_id: string | null;
+  notes: string | null;
   facility_id: string | null;
   version: number;
   is_deleted: number;
@@ -66,8 +76,10 @@ function mapRowToDocument(row: ClinicalDocumentRow): ClinicalDocument {
   return {
     id: row.id,
     patientId: row.patient_id,
-    encounterId: row.encounter_id,
+    encounterId: row.encounter_id ?? undefined,
     prescriptionId: row.prescription_id ?? undefined,
+    diagnosticOrderId: row.diagnostic_order_id ?? undefined,
+    careEpisodeId: row.care_episode_id ?? undefined,
     documentType: row.document_type as ClinicalDocumentType,
     localPath: row.local_path,
     remoteStorageKey: row.remote_storage_key ?? undefined,
@@ -75,6 +87,13 @@ function mapRowToDocument(row: ClinicalDocumentRow): ClinicalDocument {
     fileSize: row.file_size,
     checksum: row.checksum,
     capturedBy: row.captured_by,
+    uploadedRole: (row.uploaded_role as any) || 'PATIENT',
+    reportDate: row.report_date ?? undefined,
+    sourceFacilityId: row.source_facility_id ?? undefined,
+    sourceFacilityName: row.source_facility_name ?? undefined,
+    verificationStatus: (row.verification_status as any) || 'NOT_VERIFIED',
+    attachmentGroupId: row.attachment_group_id ?? undefined,
+    notes: row.notes ?? undefined,
     facilityId: row.facility_id ?? undefined,
     version: row.version,
     isDeleted: row.is_deleted === 1,
@@ -87,8 +106,10 @@ function mapRowToDocument(row: ClinicalDocumentRow): ClinicalDocument {
 export interface CreateClinicalDocumentInput {
   id?: string;
   patientId: string;
-  encounterId: string;
+  encounterId?: string;
   prescriptionId?: string;
+  diagnosticOrderId?: string;
+  careEpisodeId?: string;
   documentType?: ClinicalDocumentType;
   localPath: string;
   remoteStorageKey?: string;
@@ -96,6 +117,13 @@ export interface CreateClinicalDocumentInput {
   fileSize?: number;
   checksum: string;
   capturedBy: string;
+  uploadedRole?: 'PATIENT' | 'ASHA' | 'DOCTOR' | 'LAB_STAFF';
+  reportDate?: string;
+  sourceFacilityId?: string;
+  sourceFacilityName?: string;
+  verificationStatus?: 'NOT_VERIFIED' | 'VERIFIED';
+  attachmentGroupId?: string;
+  notes?: string;
   facilityId?: string;
 }
 
@@ -126,18 +154,48 @@ export const clinicalDocumentRepository = {
       throw new Error(`Clinical Safety Violation: Cannot attach document to deleted patient ${input.patientId}.`);
     }
 
-    // 2. Relational Linkage Guard: Encounter must exist and belong to patient
-    const encounter = await db.getFirstAsync<{ id: string; patient_id: string }>(
-      'SELECT id, patient_id FROM encounters WHERE id = ?;',
-      input.encounterId
-    );
-    if (!encounter) {
-      throw new Error(`Linkage Safety Violation: Encounter ${input.encounterId} does not exist.`);
-    }
-    if (encounter.patient_id !== input.patientId) {
-      throw new Error(
-        `Wrong Encounter Violation: Encounter ${input.encounterId} belongs to patient ${encounter.patient_id}, not ${input.patientId}.`
+    // 2. Relational Linkage Guard: Diagnostic Order validation (if attached to diagnostic order)
+    let effectiveEncounterId = input.encounterId || null;
+    let effectiveCareEpisodeId = input.careEpisodeId || null;
+
+    if (input.diagnosticOrderId) {
+      const order = await db.getFirstAsync<{ id: string; patient_id: string; care_episode_id: string | null; encounter_id: string | null }>(
+        'SELECT id, patient_id, care_episode_id, encounter_id FROM diagnostic_orders WHERE id = ?;',
+        input.diagnosticOrderId
       );
+      if (!order) {
+        throw new Error(`Linkage Safety Violation: Diagnostic order ${input.diagnosticOrderId} does not exist.`);
+      }
+      if (order.patient_id !== input.patientId) {
+        throw new Error(
+          `Wrong Patient Violation: Diagnostic order ${input.diagnosticOrderId} belongs to patient ${order.patient_id}, not ${input.patientId}.`
+        );
+      }
+      if (input.careEpisodeId && order.care_episode_id && order.care_episode_id !== input.careEpisodeId) {
+        throw new Error(
+          `Care Episode Linkage Violation: Diagnostic order belongs to care episode ${order.care_episode_id}, not ${input.careEpisodeId}.`
+        );
+      }
+      if (!effectiveCareEpisodeId && order.care_episode_id) {
+        effectiveCareEpisodeId = order.care_episode_id;
+      }
+      if (!effectiveEncounterId && order.encounter_id) {
+        effectiveEncounterId = order.encounter_id;
+      }
+    } else if (input.encounterId) {
+      // 2b. Relational Linkage Guard for Prescription/Encounter documents
+      const encounter = await db.getFirstAsync<{ id: string; patient_id: string }>(
+        'SELECT id, patient_id FROM encounters WHERE id = ?;',
+        input.encounterId
+      );
+      if (!encounter) {
+        throw new Error(`Linkage Safety Violation: Encounter ${input.encounterId} does not exist.`);
+      }
+      if (encounter.patient_id !== input.patientId) {
+        throw new Error(
+          `Wrong Encounter Violation: Encounter ${input.encounterId} belongs to patient ${encounter.patient_id}, not ${input.patientId}.`
+        );
+      }
     }
 
     // 3. Relational Linkage Guard: If prescriptionId provided, must belong to encounter
@@ -149,7 +207,7 @@ export const clinicalDocumentRepository = {
       if (!prescription) {
         throw new Error(`Linkage Safety Violation: Prescription ${input.prescriptionId} does not exist.`);
       }
-      if (prescription.encounter_id !== input.encounterId || prescription.patient_id !== input.patientId) {
+      if (input.encounterId && (prescription.encounter_id !== input.encounterId || prescription.patient_id !== input.patientId)) {
         throw new Error(
           `Prescription Linkage Violation: Prescription ${input.prescriptionId} does not match encounter/patient.`
         );
@@ -164,28 +222,84 @@ export const clinicalDocumentRepository = {
       throw new Error('Integrity Violation: Local storage path cannot be empty.');
     }
 
+    const uploadedRole = input.uploadedRole || 'PATIENT';
+    const verificationStatus = input.verificationStatus || 'NOT_VERIFIED';
+
     // 5. Insert Record into SQLite
-    await db.runAsync(
-      `INSERT INTO clinical_documents (
-        id, patient_id, encounter_id, prescription_id, document_type,
-        local_path, remote_storage_key, mime_type, file_size, checksum,
-        captured_by, facility_id, version, is_deleted, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
-      docId,
-      input.patientId,
-      input.encounterId,
-      input.prescriptionId ?? null,
-      docType,
-      input.localPath,
-      input.remoteStorageKey ?? null,
-      mimeType,
-      fileSize,
-      input.checksum,
-      input.capturedBy,
-      input.facilityId ?? null,
-      now,
-      now
-    );
+    try {
+      await db.runAsync(
+        `INSERT INTO clinical_documents (
+          id, patient_id, encounter_id, prescription_id, diagnostic_order_id, care_episode_id,
+          document_type, local_path, remote_storage_key, mime_type, file_size, checksum,
+          captured_by, uploaded_role, report_date, source_facility_id, source_facility_name,
+          verification_status, attachment_group_id, notes, facility_id, version, is_deleted, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
+        docId,
+        input.patientId,
+        effectiveEncounterId,
+        input.prescriptionId ?? null,
+        input.diagnosticOrderId ?? null,
+        effectiveCareEpisodeId,
+        docType,
+        input.localPath,
+        input.remoteStorageKey ?? null,
+        mimeType,
+        fileSize,
+        input.checksum,
+        input.capturedBy,
+        uploadedRole,
+        input.reportDate ?? null,
+        input.sourceFacilityId ?? null,
+        input.sourceFacilityName ?? null,
+        verificationStatus,
+        input.attachmentGroupId ?? null,
+        input.notes ?? null,
+        input.facilityId ?? null,
+        now,
+        now
+      );
+    } catch (insertErr: any) {
+      if (String(insertErr).includes('NOT NULL constraint failed: clinical_documents.encounter_id')) {
+        logger.warn(
+          'ClinicalDocumentRepository',
+          'Caught encounter_id NOT NULL constraint failure; triggering on-demand table migration and retrying insert...'
+        );
+        await ensureClinicalDocumentsEncounterIdNullable(db);
+        await db.runAsync(
+          `INSERT INTO clinical_documents (
+            id, patient_id, encounter_id, prescription_id, diagnostic_order_id, care_episode_id,
+            document_type, local_path, remote_storage_key, mime_type, file_size, checksum,
+            captured_by, uploaded_role, report_date, source_facility_id, source_facility_name,
+            verification_status, attachment_group_id, notes, facility_id, version, is_deleted, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
+          docId,
+          input.patientId,
+          effectiveEncounterId,
+          input.prescriptionId ?? null,
+          input.diagnosticOrderId ?? null,
+          effectiveCareEpisodeId,
+          docType,
+          input.localPath,
+          input.remoteStorageKey ?? null,
+          mimeType,
+          fileSize,
+          input.checksum,
+          input.capturedBy,
+          uploadedRole,
+          input.reportDate ?? null,
+          input.sourceFacilityId ?? null,
+          input.sourceFacilityName ?? null,
+          verificationStatus,
+          input.attachmentGroupId ?? null,
+          input.notes ?? null,
+          input.facilityId ?? null,
+          now,
+          now
+        );
+      } else {
+        throw insertErr;
+      }
+    }
 
     // 6. Enqueue Outbox Mutation (Priority 45: After Encounter and Prescription)
     await syncQueueRepository.enqueue(
@@ -196,8 +310,10 @@ export const clinicalDocumentRepository = {
         payload: {
           id: docId,
           patient_id: input.patientId,
-          encounter_id: input.encounterId,
+          encounter_id: effectiveEncounterId,
           prescription_id: input.prescriptionId ?? null,
+          diagnostic_order_id: input.diagnosticOrderId ?? null,
+          care_episode_id: effectiveCareEpisodeId,
           document_type: docType,
           local_path: input.localPath,
           remote_storage_key: input.remoteStorageKey ?? null,
@@ -205,6 +321,13 @@ export const clinicalDocumentRepository = {
           file_size: fileSize,
           checksum: input.checksum,
           captured_by: input.capturedBy,
+          uploaded_role: uploadedRole,
+          report_date: input.reportDate ?? null,
+          source_facility_id: input.sourceFacilityId ?? null,
+          source_facility_name: input.sourceFacilityName ?? null,
+          verification_status: verificationStatus,
+          attachment_group_id: input.attachmentGroupId ?? null,
+          notes: input.notes ?? null,
           facility_id: input.facilityId ?? null,
           version: 1,
           created_at: now,
@@ -212,43 +335,55 @@ export const clinicalDocumentRepository = {
         },
         userId: input.capturedBy,
       },
-      txDb
+      db
     );
 
-    // 7. Audit Logging
-    try {
-      await auditEventRepository.logEvent({
-        actorId: input.capturedBy,
-        actorRole: 'doctor',
-        eventType: 'DOCUMENT_SAVED',
-        entityType: 'clinical_documents',
-        entityId: docId,
-        facilityId: input.facilityId,
-        metadata: {
-          patientId: input.patientId,
-          encounterId: input.encounterId,
-          prescriptionId: input.prescriptionId,
-          documentType: docType,
-          mimeType,
-          fileSize,
-          checksum: input.checksum,
-        },
-      });
-    } catch {
-      // Non-blocking audit log catch
-    }
+    // 7. Audit Log
+    const auditEventType = input.diagnosticOrderId
+      ? uploadedRole === 'DOCTOR'
+        ? 'DOCTOR_REPORT_ATTACHED'
+        : uploadedRole === 'ASHA'
+        ? 'ASHA_REPORT_ATTACHED'
+        : 'PATIENT_REPORT_ATTACHED'
+      : 'CLINICAL_DOCUMENT_CAPTURED';
 
-    logger.info('clinicalDocumentRepository', 'Clinical document created and linked successfully', {
-      documentId: docId,
+    await auditEventRepository.logEvent({
+      actorId: input.capturedBy,
+      actorRole: (uploadedRole.toLowerCase() as any) || 'doctor',
+      eventType: auditEventType,
+      entityType: 'clinical_documents',
+      entityId: docId,
+      facilityId: input.facilityId,
+      metadata: {
+        patientId: input.patientId,
+        encounterId: effectiveEncounterId,
+        prescriptionId: input.prescriptionId,
+        diagnosticOrderId: input.diagnosticOrderId,
+        careEpisodeId: effectiveCareEpisodeId,
+        documentType: docType,
+        uploadedRole,
+        reportDate: input.reportDate,
+        verificationStatus,
+        checksum: input.checksum,
+      },
+    });
+
+    logger.info('ClinicalDocumentRepository', 'Clinical document successfully persisted', {
+      id: docId,
       patientId: input.patientId,
-      prescriptionId: input.prescriptionId,
+      documentType: docType,
+      diagnosticOrderId: input.diagnosticOrderId,
+      uploadedRole,
+      verificationStatus,
     });
 
     return {
       id: docId,
       patientId: input.patientId,
-      encounterId: input.encounterId,
+      encounterId: effectiveEncounterId ?? undefined,
       prescriptionId: input.prescriptionId,
+      diagnosticOrderId: input.diagnosticOrderId,
+      careEpisodeId: effectiveCareEpisodeId ?? undefined,
       documentType: docType,
       localPath: input.localPath,
       remoteStorageKey: input.remoteStorageKey,
@@ -256,6 +391,13 @@ export const clinicalDocumentRepository = {
       fileSize,
       checksum: input.checksum,
       capturedBy: input.capturedBy,
+      uploadedRole,
+      reportDate: input.reportDate,
+      sourceFacilityId: input.sourceFacilityId,
+      sourceFacilityName: input.sourceFacilityName,
+      verificationStatus,
+      attachmentGroupId: input.attachmentGroupId,
+      notes: input.notes,
       facilityId: input.facilityId,
       version: 1,
       isDeleted: false,
@@ -308,6 +450,36 @@ export const clinicalDocumentRepository = {
     const rows = await db.getAllAsync<ClinicalDocumentRow>(
       'SELECT * FROM clinical_documents WHERE encounter_id = ? AND is_deleted = 0 ORDER BY created_at DESC;',
       encounterId
+    );
+    return rows.map(mapRowToDocument);
+  },
+
+  /**
+   * Get all active clinical documents attached to a specific diagnostic order.
+   * Strictly filtered by diagnostic_order_id.
+   */
+  async getDocumentsByDiagnosticOrder(diagnosticOrderId: string): Promise<ClinicalDocument[]> {
+    if (!diagnosticOrderId) return [];
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<ClinicalDocumentRow>(
+      'SELECT * FROM clinical_documents WHERE diagnostic_order_id = ? AND is_deleted = 0 ORDER BY created_at ASC;',
+      diagnosticOrderId
+    );
+    return rows.map(mapRowToDocument);
+  },
+
+  /**
+   * Get all active diagnostic report attachments for a Care Episode.
+   * Strictly filtered by care_episode_id and document_type = 'DIAGNOSTIC_REPORT'.
+   */
+  async getDocumentsByCareEpisode(careEpisodeId: string): Promise<ClinicalDocument[]> {
+    if (!careEpisodeId) return [];
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<ClinicalDocumentRow>(
+      `SELECT * FROM clinical_documents 
+       WHERE care_episode_id = ? AND document_type = 'DIAGNOSTIC_REPORT' AND is_deleted = 0 
+       ORDER BY created_at ASC;`,
+      careEpisodeId
     );
     return rows.map(mapRowToDocument);
   },
@@ -376,6 +548,55 @@ export const clinicalDocumentRepository = {
   },
 
   /**
+   * Explicitly verify/review an individual clinical document by an authorized clinician.
+   * Keeps document verification strictly separate from diagnostic order verification.
+   */
+  async verifyDocument(params: {
+    documentId: string;
+    doctorId: string;
+    doctorRole?: string;
+  }): Promise<void> {
+    const authorizedRoles = ['doctor', 'medical_officer', 'clinician'];
+    const normalizedRole = (params.doctorRole || 'doctor').trim().toLowerCase();
+    if (!authorizedRoles.includes(normalizedRole)) {
+      throw new Error(
+        `Authorization Safety Violation: Role "${params.doctorRole}" is not authorized to verify clinical documents.`
+      );
+    }
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+    await db.runAsync(
+      'UPDATE clinical_documents SET verification_status = ?, updated_at = ? WHERE id = ?;',
+      'VERIFIED',
+      now,
+      params.documentId
+    );
+    await syncQueueRepository.enqueue({
+      entityType: 'clinical_documents',
+      entityId: params.documentId,
+      operation: 'update',
+      payload: {
+        id: params.documentId,
+        verification_status: 'VERIFIED',
+        updated_at: now,
+      },
+      userId: params.doctorId,
+    });
+    try {
+      await auditEventRepository.logEvent({
+        actorId: params.doctorId,
+        actorRole: 'doctor',
+        eventType: 'CLINICAL_DOCUMENT_VERIFIED',
+        entityType: 'clinical_documents',
+        entityId: params.documentId,
+        metadata: { verificationStatus: 'VERIFIED' },
+      });
+    } catch {
+      // Non-blocking
+    }
+  },
+
+  /**
    * Get all clinical documents in SQLite.
    */
   async getAll(): Promise<ClinicalDocument[]> {
@@ -419,24 +640,23 @@ export const clinicalDocumentRepository = {
     const db = await getDatabase();
     const docId = String(remoteRow.id || '');
     const patientId = String(remoteRow.patient_id || '');
-    const encounterId = String(remoteRow.encounter_id || '');
+    const encounterId = remoteRow.encounter_id ? String(remoteRow.encounter_id) : null;
     const prescriptionId = remoteRow.prescription_id ? String(remoteRow.prescription_id) : null;
+    const diagnosticOrderId = remoteRow.diagnostic_order_id ? String(remoteRow.diagnostic_order_id) : null;
+    const careEpisodeId = remoteRow.care_episode_id ? String(remoteRow.care_episode_id) : null;
 
-    if (!docId || !patientId || !encounterId) {
+    if (!docId || !patientId || (!encounterId && !diagnosticOrderId)) {
       logger.warn('clinicalDocumentRepository', 'Ignoring remote clinical document: missing mandatory keys', {
         docId,
         patientId,
         encounterId,
+        diagnosticOrderId,
       });
       return;
     }
 
-    // 1. Foreign Key Pre-validation: Parent patient and encounter must exist locally
-    const [localPat, localEnc] = await Promise.all([
-      db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId),
-      db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId),
-    ]);
-
+    // 1. Foreign Key Pre-validation: Parent patient must exist locally
+    const localPat = await db.getFirstAsync<{ id: string }>(`SELECT id FROM patients WHERE id = ?;`, patientId);
     if (!localPat) {
       if (__DEV__) {
         logger.warn(
@@ -447,17 +667,25 @@ export const clinicalDocumentRepository = {
       return;
     }
 
-    if (!localEnc) {
-      if (__DEV__) {
-        logger.warn(
-          'clinicalDocumentRepository',
-          `Deferring clinical document ${docId}: Parent encounter ${encounterId} not yet hydrated.`
-        );
+    // Check encounter if supplied
+    let effectiveEncounterId: string | null = null;
+    if (encounterId) {
+      const localEnc = await db.getFirstAsync<{ id: string }>(`SELECT id FROM encounters WHERE id = ?;`, encounterId);
+      if (localEnc) {
+        effectiveEncounterId = encounterId;
       }
-      return;
     }
 
-    // If prescription_id is provided, verify it exists before linking, otherwise set null to avoid FK constraint error
+    // Check diagnostic order if supplied
+    let effectiveDiagnosticOrderId: string | null = null;
+    if (diagnosticOrderId) {
+      const localOrder = await db.getFirstAsync<{ id: string }>(`SELECT id FROM diagnostic_orders WHERE id = ?;`, diagnosticOrderId);
+      if (localOrder) {
+        effectiveDiagnosticOrderId = diagnosticOrderId;
+      }
+    }
+
+    // If prescription_id is provided, verify it exists before linking
     let effectivePrescriptionId: string | null = null;
     if (prescriptionId) {
       const localRx = await db.getFirstAsync<{ id: string }>(
@@ -466,11 +694,6 @@ export const clinicalDocumentRepository = {
       );
       if (localRx) {
         effectivePrescriptionId = prescriptionId;
-      } else {
-        logger.info(
-          'clinicalDocumentRepository',
-          `Clinical document ${docId}: Prescription ${prescriptionId} not yet present, leaving null until hydrated`
-        );
       }
     }
 
@@ -481,6 +704,13 @@ export const clinicalDocumentRepository = {
     const fileSize = Number(remoteRow.file_size) || 0;
     const checksum = remoteRow.checksum || `chk_${docId}`;
     const capturedBy = remoteRow.captured_by || 'doctor';
+    const uploadedRole = remoteRow.uploaded_role || 'PATIENT';
+    const reportDate = remoteRow.report_date || null;
+    const sourceFacilityId = remoteRow.source_facility_id || null;
+    const sourceFacilityName = remoteRow.source_facility_name || null;
+    const verificationStatus = remoteRow.verification_status || 'NOT_VERIFIED';
+    const attachmentGroupId = remoteRow.attachment_group_id || null;
+    const notes = remoteRow.notes || null;
     const facilityId = remoteRow.facility_id || null;
     const version = Number(remoteRow.version) || 1;
     const isDeleted = remoteRow.is_deleted ? 1 : 0;
@@ -488,46 +718,82 @@ export const clinicalDocumentRepository = {
     const updatedAt = remoteRow.updated_at || new Date().toISOString();
     const syncedAt = remoteRow.synced_at || new Date().toISOString();
 
-    await db.runAsync(
-      `INSERT INTO clinical_documents (
-        id, patient_id, encounter_id, prescription_id, document_type,
-        local_path, remote_storage_key, mime_type, file_size, checksum,
-        captured_by, facility_id, version, is_deleted, created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        patient_id = excluded.patient_id,
-        encounter_id = excluded.encounter_id,
-        prescription_id = excluded.prescription_id,
-        document_type = excluded.document_type,
-        local_path = CASE WHEN excluded.local_path != '' THEN excluded.local_path ELSE clinical_documents.local_path END,
-        remote_storage_key = COALESCE(excluded.remote_storage_key, clinical_documents.remote_storage_key),
-        mime_type = excluded.mime_type,
-        file_size = excluded.file_size,
-        checksum = excluded.checksum,
-        captured_by = excluded.captured_by,
-        facility_id = excluded.facility_id,
-        version = excluded.version,
-        is_deleted = excluded.is_deleted,
-        updated_at = excluded.updated_at,
-        synced_at = excluded.synced_at;`,
-      docId,
-      patientId,
-      encounterId,
-      effectivePrescriptionId,
-      docType,
-      localPath,
-      remoteStorageKey,
-      mimeType,
-      fileSize,
-      checksum,
-      capturedBy,
-      facilityId,
-      version,
-      isDeleted,
-      createdAt,
-      updatedAt,
-      syncedAt
-    );
+    const executeRemoteUpsert = async () => {
+      await db.runAsync(
+        `INSERT INTO clinical_documents (
+          id, patient_id, encounter_id, prescription_id, diagnostic_order_id, care_episode_id,
+          document_type, local_path, remote_storage_key, mime_type, file_size, checksum,
+          captured_by, uploaded_role, report_date, source_facility_id, source_facility_name,
+          verification_status, attachment_group_id, notes, facility_id, version, is_deleted, created_at, updated_at, synced_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          patient_id = excluded.patient_id,
+          encounter_id = excluded.encounter_id,
+          prescription_id = excluded.prescription_id,
+          diagnostic_order_id = excluded.diagnostic_order_id,
+          care_episode_id = excluded.care_episode_id,
+          document_type = excluded.document_type,
+          local_path = CASE WHEN excluded.local_path != '' THEN excluded.local_path ELSE clinical_documents.local_path END,
+          remote_storage_key = COALESCE(excluded.remote_storage_key, clinical_documents.remote_storage_key),
+          mime_type = excluded.mime_type,
+          file_size = excluded.file_size,
+          checksum = excluded.checksum,
+          captured_by = excluded.captured_by,
+          uploaded_role = excluded.uploaded_role,
+          report_date = excluded.report_date,
+          source_facility_id = excluded.source_facility_id,
+          source_facility_name = excluded.source_facility_name,
+          verification_status = excluded.verification_status,
+          attachment_group_id = excluded.attachment_group_id,
+          notes = excluded.notes,
+          facility_id = excluded.facility_id,
+          version = excluded.version,
+          is_deleted = excluded.is_deleted,
+          updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at;`,
+        docId,
+        patientId,
+        effectiveEncounterId,
+        effectivePrescriptionId,
+        effectiveDiagnosticOrderId,
+        careEpisodeId,
+        docType,
+        localPath,
+        remoteStorageKey,
+        mimeType,
+        fileSize,
+        checksum,
+        capturedBy,
+        uploadedRole,
+        reportDate,
+        sourceFacilityId,
+        sourceFacilityName,
+        verificationStatus,
+        attachmentGroupId,
+        notes,
+        facilityId,
+        version,
+        isDeleted,
+        createdAt,
+        updatedAt,
+        syncedAt
+      );
+    };
+
+    try {
+      await executeRemoteUpsert();
+    } catch (upsertErr: any) {
+      if (String(upsertErr).includes('NOT NULL constraint failed: clinical_documents.encounter_id')) {
+        logger.warn(
+          'ClinicalDocumentRepository',
+          'Caught encounter_id NOT NULL constraint failure in applyRemoteUpdate; triggering on-demand table migration and retrying...'
+        );
+        await ensureClinicalDocumentsEncounterIdNullable(db);
+        await executeRemoteUpsert();
+      } else {
+        throw upsertErr;
+      }
+    }
 
     if (!options?.suppressNotify) {
       this.notifySubscribers();

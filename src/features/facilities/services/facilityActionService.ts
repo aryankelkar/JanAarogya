@@ -26,6 +26,42 @@ export interface RouteFacilityActionParams {
   onSelectFacility?: (facilityId: string, facilityName: string, careNeedId?: string) => void;
 }
 
+export const CAPABILITY_DISPLAY_NAMES: Record<string, string> = {
+  GENERAL_MEDICINE: 'General Medicine',
+  GENERAL_WARD_BED: 'General Ward Bed',
+  GENERAL_BED: 'General Ward Bed',
+  OXYGEN_BED: 'Oxygen Supported Bed',
+  ICU_BED: 'Intensive Care Unit (ICU)',
+  MATERNITY_BED: 'Maternity Ward Bed',
+  PEDIATRIC_BED: 'Pediatric Care Bed',
+  LABORATORY: 'Clinical Laboratory',
+  XRAY: 'Digital X-Ray',
+  ULTRASOUND: 'Ultrasound Sonography',
+  ECG: '12-Lead ECG',
+  OXYGEN: 'Medical Oxygen Supply',
+  AMBULANCE: 'Ambulance Service',
+  VENTILATOR: 'Invasive Ventilator',
+  DIALYSIS: 'Hemodialysis Unit',
+  BLOOD_BANK: 'Blood Storage / Bank',
+  EMERGENCY: '24/7 Emergency Care',
+  MATERNITY: 'Maternity & Delivery',
+  OUTPATIENT: 'Outpatient Care (OPD)',
+  SURGERY: 'General Surgery',
+  PEDIATRICS: 'Pediatric Care',
+  GYNECOLOGY: 'Gynecology',
+  OBSTETRICS_GYNECOLOGY: 'Obstetrics & Gynecology',
+  ORTHOPEDICS: 'Orthopedic Care',
+  POINT_OF_CARE: 'Point of Care Testing',
+  GENERAL_INPATIENT: 'Inpatient Ward',
+  MEDICINE: 'General Medicine',
+};
+
+export function formatCapabilityName(code?: string): string {
+  if (!code) return '';
+  const upper = code.toUpperCase().trim();
+  return CAPABILITY_DISPLAY_NAMES[upper] || code.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export const facilityActionService = {
   /**
    * Determine available actions strictly based on current user role and facility state.
@@ -73,51 +109,57 @@ export const facilityActionService = {
 
   /**
    * Authoritative builder for exact Google Maps directions URL.
-   * Enforces verified coordinates and optional verified Google Place ID.
-   * Rejects invalid/out-of-bounds coordinates with safe failure.
+   * Priority:
+   *   1. Verified coordinates destination: https://www.google.com/maps/dir/?api=1&destination=LAT,LONG
+   *   2. Optional verified Google Place ID appended if available
+   *   3. Fallback to verified official facility address query
+   *   4. Never uses user's origin as destination.
    */
-  buildFacilityDirectionsUrl(facility: Facility): { url: string | null; error?: string } {
+  buildFacilityDirectionsUrl(facility: Facility): { url: string | null; error?: string; isCoordinateDestination: boolean } {
     if (!facility || !facility.id) {
-      return { url: null, error: 'Invalid facility record' };
+      return { url: null, error: 'Invalid facility record', isCoordinateDestination: false };
     }
 
-    const { latitude, longitude, googlePlaceId } = facility;
+    const { latitude, longitude, googlePlaceId, address, name, district } = facility;
 
-    if (
-      typeof latitude !== 'number' ||
-      typeof longitude !== 'number' ||
-      isNaN(latitude) ||
-      isNaN(longitude) ||
-      (latitude === 0 && longitude === 0) ||
-      latitude < 15.5 ||
-      latitude > 22.2 ||
-      longitude < 72.5 ||
-      longitude > 81.0
-    ) {
-      return { url: null, error: 'Precise map location is unavailable.' };
+    const hasValidCoords =
+      typeof latitude === 'number' &&
+      typeof longitude === 'number' &&
+      !isNaN(latitude) &&
+      !isNaN(longitude) &&
+      !(latitude === 0 && longitude === 0) &&
+      !(latitude < 15.5 || latitude > 22.5 || longitude < 72.0 || longitude > 81.0);
+
+    if (hasValidCoords) {
+      let url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
+      if (googlePlaceId && typeof googlePlaceId === 'string' && googlePlaceId.trim().length > 0) {
+        url += `&destination_place_id=${encodeURIComponent(googlePlaceId.trim())}`;
+      }
+      return { url, error: undefined, isCoordinateDestination: true };
     }
 
-    const encodedDest = encodeURIComponent(`${latitude},${longitude}`);
-    let url = `https://www.google.com/maps/dir/?api=1&destination=${encodedDest}&travelmode=driving`;
-
-    if (googlePlaceId && typeof googlePlaceId === 'string' && googlePlaceId.trim().length > 0) {
-      url += `&destination_place_id=${encodeURIComponent(googlePlaceId.trim())}`;
+    // Fallback: Official address destination query
+    const fallbackAddress = address || (name && district ? `${name}, ${district}, Maharashtra` : null);
+    if (fallbackAddress) {
+      const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fallbackAddress)}&travelmode=driving`;
+      return { url, error: undefined, isCoordinateDestination: false };
     }
 
-    return { url, error: undefined };
+    return { url: null, error: 'Neither precise coordinates nor verified address are available for this facility.', isCoordinateDestination: false };
   },
 
   /**
-   * Safe directions action using verified coordinates only.
+   * Canonical directions navigation action: openFacilityDirections(facility) (§19, §20).
+   * Opens verified coordinates or address destination in Google Maps with graceful offline fallback.
    */
-  async handleOpenDirections(facility: Facility): Promise<void> {
+  async openFacilityDirections(facility: Facility): Promise<void> {
     const { url, error } = facilityActionService.buildFacilityDirectionsUrl(facility);
 
     if (!url || error) {
       Alert.alert(
         'Directions Unavailable',
-        'Precise map location is unavailable for this facility.\n\nAddress: ' +
-          (facility.address || `${facility.taluka || ''}, ${facility.district}`)
+        'Precise map location is unavailable. You can use the facility address below:\n\n' +
+          (facility.address || `${facility.taluka ? `${facility.taluka}, ` : ''}${facility.district}`)
       );
       return;
     }
@@ -130,8 +172,19 @@ export const facilityActionService = {
         await Linking.openURL(url);
       }
     } catch {
-      Alert.alert('Maps Unavailable', `Facility address: ${facility.address || facility.district}`);
+      Alert.alert(
+        'Maps Unavailable',
+        'Maps could not be opened. You can use the facility address below:\n\n' +
+          (facility.address || `${facility.taluka ? `${facility.taluka}, ` : ''}${facility.district}`)
+      );
     }
+  },
+
+  /**
+   * Backward-compatible alias for openFacilityDirections.
+   */
+  async handleOpenDirections(facility: Facility): Promise<void> {
+    return facilityActionService.openFacilityDirections(facility);
   },
 
   /**

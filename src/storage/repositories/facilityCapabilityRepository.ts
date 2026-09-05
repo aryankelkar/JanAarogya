@@ -7,7 +7,6 @@
 
 import { getDatabase } from '../database';
 import { FacilityCapability, CapabilityType } from '../../types/domain';
-import { logger } from '../../core/logger';
 
 interface FacilityCapabilityRow {
   id: string;
@@ -78,105 +77,11 @@ export const facilityCapabilityRepository = {
 
   /**
    * Seed verified initial capabilities for primary Maharashtra facilities.
+   * Delegates to the centralized, mutex-protected facilityInitializationService.
    */
   async seedInitialCapabilities(): Promise<void> {
-    const db = await getDatabase();
-    const existing = await db.getFirstAsync<{ count: number }>(
-      `SELECT COUNT(*) as count FROM facility_capabilities;`
-    );
-    if (existing && existing.count > 0) return; // Already seeded
-
-    const now = new Date().toISOString();
-    const seedData: Array<{
-      facilityId: string;
-      type: CapabilityType;
-      code: string;
-      available: number;
-    }> = [
-      // Karjat Sub-District Hospital (Secondary)
-      { facilityId: 'fac_karjat_sdh', type: 'SERVICE', code: 'EMERGENCY', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SERVICE', code: 'GENERAL_INPATIENT', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SERVICE', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SERVICE', code: 'MATERNITY', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SPECIALTY', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SPECIALTY', code: 'GENERAL_MEDICINE', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SPECIALTY', code: 'SURGERY', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SPECIALTY', code: 'GYNECOLOGY', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SPECIALTY', code: 'OBSTETRICS_GYNECOLOGY', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'SPECIALTY', code: 'PEDIATRICS', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'BED_TYPE', code: 'GENERAL_BED', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'BED_TYPE', code: 'OXYGEN_BED', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'RESOURCE', code: 'OXYGEN', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'RESOURCE', code: 'AMBULANCE', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'DIAGNOSTIC', code: 'LABORATORY', available: 1 },
-      { facilityId: 'fac_karjat_sdh', type: 'DIAGNOSTIC', code: 'XRAY', available: 1 },
-
-      // Alibag GMC & District Hospital (Secondary/Tertiary)
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SERVICE', code: 'EMERGENCY', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SERVICE', code: 'ICU_CARE', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SERVICE', code: 'GENERAL_INPATIENT', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SERVICE', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SERVICE', code: 'MATERNITY', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SPECIALTY', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SPECIALTY', code: 'GENERAL_MEDICINE', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SPECIALTY', code: 'SURGERY', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'SPECIALTY', code: 'ORTHOPEDICS', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'BED_TYPE', code: 'ICU_BED', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'BED_TYPE', code: 'GENERAL_BED', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'RESOURCE', code: 'VENTILATOR', available: 1 },
-      { facilityId: 'fac_rgd_gmc_alibag', type: 'RESOURCE', code: 'DIALYSIS', available: 1 },
-
-      // Legacy ID alias for Alibag
-      { facilityId: 'fac_alibag_dh', type: 'SERVICE', code: 'EMERGENCY', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SERVICE', code: 'ICU_CARE', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SERVICE', code: 'GENERAL_INPATIENT', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SERVICE', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SERVICE', code: 'MATERNITY', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SPECIALTY', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SPECIALTY', code: 'GENERAL_MEDICINE', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SPECIALTY', code: 'SURGERY', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'SPECIALTY', code: 'ORTHOPEDICS', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'BED_TYPE', code: 'ICU_BED', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'BED_TYPE', code: 'GENERAL_BED', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'RESOURCE', code: 'VENTILATOR', available: 1 },
-      { facilityId: 'fac_alibag_dh', type: 'RESOURCE', code: 'DIALYSIS', available: 1 },
-
-      // Kashele Community Health Centre (CHC)
-      { facilityId: 'fac_kashele_chc', type: 'SERVICE', code: 'EMERGENCY', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'SERVICE', code: 'GENERAL_INPATIENT', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'SERVICE', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'SERVICE', code: 'MATERNITY', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'SPECIALTY', code: 'GENERAL_MEDICINE', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'SPECIALTY', code: 'MEDICINE', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'BED_TYPE', code: 'GENERAL_BED', available: 1 },
-      { facilityId: 'fac_kashele_chc', type: 'DIAGNOSTIC', code: 'LABORATORY', available: 1 },
-
-      // Shivajinagar Subcenter (Primary)
-      { facilityId: 'fac_shivajinagar_sc', type: 'SERVICE', code: 'OUTPATIENT', available: 1 },
-      { facilityId: 'fac_shivajinagar_sc', type: 'SERVICE', code: 'MATERNITY', available: 1 },
-      { facilityId: 'fac_shivajinagar_sc', type: 'DIAGNOSTIC', code: 'POINT_OF_CARE', available: 1 },
-    ];
-
-    for (const item of seedData) {
-      const id = `cap_${item.facilityId}_${item.code.toLowerCase()}`;
-      await db.runAsync(
-        `INSERT OR IGNORE INTO facility_capabilities (
-          id, facility_id, capability_type, capability_code, available,
-          source_url, source_date, verified_at, version, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?);`,
-        id,
-        item.facilityId,
-        item.type,
-        item.code,
-        item.available,
-        'https://arogya.maharashtra.gov.in',
-        '2026-08-01',
-        now,
-        now,
-        now
-      );
-    }
-    logger.info('facilityCapabilityRepository', `Seeded ${seedData.length} baseline capabilities`);
+    const { ensureFacilityCatalogueInitialized } = await import('../../features/facilities/services/facilityInitializationService');
+    await ensureFacilityCatalogueInitialized('facilityCapabilityRepository.seedInitialCapabilities');
   },
 
   /**

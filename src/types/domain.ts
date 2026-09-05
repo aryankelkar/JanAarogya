@@ -249,6 +249,8 @@ export interface VitalValues {
   heartRate?: number;
   spO2?: number;
   temperatureFahrenheit?: number;
+  temperatureCelsius?: number;
+  temperatureUnit?: 'C' | 'F';
   respiratoryRate?: number;
   bloodGlucoseMgDl?: number;
 }
@@ -264,6 +266,8 @@ export interface Vitals {
   heartRate?: number;
   spO2?: number;
   temperatureFahrenheit?: number;
+  temperatureCelsius?: number;
+  temperatureUnit?: 'C' | 'F';
   respiratoryRate?: number;
   bloodGlucoseMgDl?: number;
   values: VitalValues;
@@ -430,6 +434,11 @@ export interface Encounter {
   teleconsultationMode?: TeleconsultationMode;
   performedBy: string;
   actorType?: 'asha' | 'doctor' | 'patient';
+  chiefComplaint?: string;
+  clinicalNotes?: string;
+  clinicalImpression?: string;
+  impressionCertainty?: 'suspected' | 'provisional' | 'confirmed';
+  treatmentPlan?: string;
   version?: number;
   isDeleted?: boolean;
   createdAt: string;
@@ -451,17 +460,33 @@ export interface ConsultationDraft {
   referralId: string;
   patientId: string;
   doctorId: string;
-  assessment: string;
-  diagnosis: string;
-  customDiagnosisInput: string;
+  chiefConcern?: string;
+  examinationNotes?: string;
+  clinicalImpression?: string;
+  impressionCertainty?: 'suspected' | 'provisional' | 'confirmed';
+  clinicalReasoning?: string;
   treatmentPlan: string;
   medications: PrescriptionItem[];
   followUpRequired: boolean;
   followUpInterval: string;
   followUpNotes: string;
+  patientInstructions?: string;
+  ashaFollowUpRequired?: boolean;
+  ashaTaskNotes?: string;
   activeStep: number;
   lastSavedAt: string;
   attachedDocument?: DraftAttachedDocument | null;
+  doctorVitals?: VitalValues;
+  doctorTempUnit?: 'C' | 'F';
+  doctorSymptoms?: Array<{ description: string; severity?: string; durationDays?: number }>;
+  clinicalFocus?: string;
+  consultationMode?: 'in_person' | 'telemedicine';
+  teleconsultAssistance?: 'asha_assisted' | 'patient_independent';
+  teleconsultStatus?: 'NOT_STARTED' | 'CONNECTING' | 'ACTIVE' | 'ENDED' | 'FAILED';
+  // Backward-compatibility aliases
+  assessment?: string;
+  diagnosis?: string;
+  customDiagnosisInput?: string;
 }
 
 export type RiskCategory = 'low' | 'moderate' | 'high' | 'emergency';
@@ -946,6 +971,7 @@ export interface AttachDiagnosticReportInput {
   diagnosticOrderId: string;
   patientId: string;
   careEpisodeId?: string;
+  encounterId?: string;
   uploadedBy: string;
   uploadedRole: 'PATIENT' | 'ASHA' | 'DOCTOR' | 'LAB_STAFF';
   localPath: string;
@@ -967,6 +993,7 @@ export interface VerifyDiagnosticResultInput {
   resultSummary: string;
   resultSource?: string;
   doctorNotes?: string;
+  verifiedDocumentIds?: string[];
 }
 
 // ============================================================================

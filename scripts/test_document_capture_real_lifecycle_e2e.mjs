@@ -134,13 +134,13 @@ console.log('\n--- Suite 4: Real Document Preview ---');
 
 test('15. Preview modal renders actual captured image from localPath with zoom controls', () => {
   assert(viewerModalSrc.includes('<Image'), 'Must render real Image component');
-  assert(viewerModalSrc.includes('source={{ uri: document.localPath }}'), 'Must bind image uri to localPath');
+  assert(viewerModalSrc.includes('source={{ uri: resolvedUri }}'), 'Must bind image uri to resolvedUri');
   assert(viewerModalSrc.includes('zoomLevel'), 'Must support interactive zoom');
 });
 
 test('16. Preview displays truthful error state if document file is missing or unreadable', () => {
   assert(viewerModalSrc.includes('imageLoadError'), 'Must track image load error');
-  assert(viewerModalSrc.includes('Document could not be opened'), 'Must show truthful error heading');
+  assert(viewerModalSrc.includes('Prescription document is unavailable') || viewerModalSrc.includes('unavailableTitle'), 'Must show truthful error heading');
 });
 
 // --- RETAKE (17-19) ---

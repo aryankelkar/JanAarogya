@@ -14,9 +14,14 @@ import {
   DiagnosticOrder,
   DiagnosticOrderStatus,
   DiagnosticResultItem,
+  ClinicalDocument,
+  AttachDiagnosticReportInput,
+  VerifyDiagnosticResultInput,
 } from '../../types/domain';
 import { syncQueueRepository } from './syncQueueRepository';
 import { careEpisodeRepository } from './careEpisodeRepository';
+import { clinicalDocumentRepository } from './clinicalDocumentRepository';
+import { auditEventRepository } from './auditEventRepository';
 import { logger } from '../../core/logger';
 
 export interface FacilityDiagnosticWithTravel extends FacilityDiagnostic {
@@ -210,6 +215,9 @@ export const diagnosticRepository = {
 
   /**
    * Create a new Diagnostic Test Order.
+   * Enforces strict relational validation (patient, test, encounter, care episode),
+   * sync idempotency protection (duplicate taps / retries return existing order),
+   * while allowing legitimate clinical repeat investigations.
    */
   async createOrder(params: {
     patientId: string;
@@ -224,8 +232,120 @@ export const diagnosticRepository = {
     clinicalIndication: string;
     urgency?: 'routine' | 'urgent' | 'emergency';
     scheduledAt?: string;
+    idempotencyKey?: string;
+    isRepeatOrder?: boolean;
   }): Promise<DiagnosticOrder> {
     const db = await getDatabase();
+
+    // 1. Relational Validation: Patient must exist and not be soft-deleted
+    const patientRow = await db.getFirstAsync<{ id: string; is_deleted: number }>(
+      'SELECT id, is_deleted FROM patients WHERE id = ?;',
+      params.patientId
+    );
+    if (!patientRow) {
+      throw new Error(`Relational Safety Violation: Patient "${params.patientId}" does not exist.`);
+    }
+    if (patientRow.is_deleted === 1) {
+      throw new Error(`Relational Safety Violation: Patient "${params.patientId}" is soft-deleted.`);
+    }
+
+    // 2. Relational Validation: Test catalog integrity
+    await this.seedBaseline();
+    const testRow = await db.getFirstAsync<{ id: string }>(
+      'SELECT id FROM diagnostic_tests WHERE id = ?;',
+      params.testId
+    );
+    if (!testRow) {
+      const def = DEFAULT_DIAGNOSTIC_TESTS.find((t) => t.id === params.testId);
+      if (def) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO diagnostic_tests (id, name, code, category, sample_type, standard_turnaround_hours, is_common, description)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+          def.id,
+          def.name,
+          def.code || null,
+          def.category,
+          def.sampleType || null,
+          def.standardTurnaroundHours,
+          def.isCommon ? 1 : 0,
+          def.description || null
+        );
+      } else {
+        throw new Error(`Relational Safety Violation: Diagnostic test "${params.testId}" does not exist in catalog.`);
+      }
+    }
+
+    // 3. Relational Validation: Encounter must exist and belong to patient if supplied
+    if (params.encounterId) {
+      const encRow = await db.getFirstAsync<{ id: string; patient_id: string }>(
+        'SELECT id, patient_id FROM encounters WHERE id = ?;',
+        params.encounterId
+      );
+      if (!encRow) {
+        throw new Error(`Relational Safety Violation: Encounter "${params.encounterId}" does not exist.`);
+      }
+      if (encRow.patient_id !== params.patientId) {
+        throw new Error(
+          `Relational Safety Violation: Encounter "${params.encounterId}" belongs to patient "${encRow.patient_id}", not "${params.patientId}".`
+        );
+      }
+    }
+
+    // 4. Relational Validation: Care Episode must exist and belong to patient if supplied
+    if (params.careEpisodeId) {
+      const cepRow = await db.getFirstAsync<{ id: string; patient_id: string }>(
+        'SELECT id, patient_id FROM care_episodes WHERE id = ?;',
+        params.careEpisodeId
+      );
+      if (!cepRow) {
+        throw new Error(`Relational Safety Violation: Care Episode "${params.careEpisodeId}" does not exist.`);
+      }
+      if (cepRow.patient_id !== params.patientId) {
+        throw new Error(
+          `Relational Safety Violation: Care Episode "${params.careEpisodeId}" belongs to patient "${cepRow.patient_id}", not "${params.patientId}".`
+        );
+      }
+    }
+
+    // 5. Idempotency Guard (Section 31 & 64):
+    // Duplicate submissions (double tap, network retry, same consultation action without isRepeatOrder)
+    // return existing canonical active order.
+    if (!params.isRepeatOrder) {
+      let existingOrderRow: any = null;
+      if (params.encounterId) {
+        existingOrderRow = await db.getFirstAsync<any>(
+          `SELECT id FROM diagnostic_orders
+           WHERE patient_id = ? AND test_id = ? AND encounter_id = ?
+             AND status IN ('ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING')
+           ORDER BY created_at DESC LIMIT 1;`,
+          params.patientId,
+          params.testId,
+          params.encounterId
+        );
+      } else if (params.careEpisodeId) {
+        existingOrderRow = await db.getFirstAsync<any>(
+          `SELECT id FROM diagnostic_orders
+           WHERE patient_id = ? AND test_id = ? AND care_episode_id = ?
+             AND status IN ('ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING')
+           ORDER BY created_at DESC LIMIT 1;`,
+          params.patientId,
+          params.testId,
+          params.careEpisodeId
+        );
+      }
+
+      if (existingOrderRow) {
+        logger.info('DiagnosticRepository', 'Idempotency match: returning existing canonical order for duplicate submission', {
+          orderId: existingOrderRow.id,
+          testId: params.testId,
+          patientId: params.patientId,
+        });
+        const existingOrder = await this.getOrderWithAttachments(existingOrderRow.id);
+        if (existingOrder) return existingOrder;
+      }
+    }
+
+    // 6. Canonical Order Persistence
     const now = new Date().toISOString();
     const id = `diag_ord_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const urgency = params.urgency || 'routine';
@@ -275,7 +395,7 @@ export const diagnosticRepository = {
       updatedAt: now,
     };
 
-    // Stage in Sync Outbox
+    // 7. Stage in Sync Outbox
     await syncQueueRepository.enqueue({
       entityType: 'diagnostic_orders',
       entityId: id,
@@ -302,7 +422,31 @@ export const diagnosticRepository = {
       userId: params.orderedBy,
     });
 
-    // Reactively evaluate care blocker if anchored to an episode
+    // 8. Audit Event Logging (Section 49)
+    try {
+      await auditEventRepository.logEvent({
+        actorId: params.orderedBy,
+        actorRole: 'doctor',
+        eventType: 'DIAGNOSTIC_ORDER_CREATED',
+        entityType: 'diagnostic_orders',
+        entityId: id,
+        facilityId: params.orderingFacilityId,
+        metadata: {
+          orderId: id,
+          patientId: params.patientId,
+          testId: params.testId,
+          testName: params.testName,
+          encounterId: params.encounterId,
+          careEpisodeId: params.careEpisodeId,
+          urgency,
+          isRepeatOrder: Boolean(params.isRepeatOrder),
+        },
+      });
+    } catch {
+      // ignore audit failure
+    }
+
+    // 9. Reactively evaluate care blocker if anchored to an episode
     if (params.careEpisodeId) {
       try {
         await careEpisodeRepository.evaluateCareBlocker(params.careEpisodeId);
@@ -402,6 +546,23 @@ export const diagnosticRepository = {
     await this.updateStatus(orderId, status, actorId, {
       cancellationReason: reason,
     });
+
+    try {
+      await auditEventRepository.logEvent({
+        actorId,
+        actorRole: 'doctor',
+        eventType: 'DIAGNOSTIC_ORDER_CANCELLED',
+        entityType: 'diagnostic_orders',
+        entityId: orderId,
+        metadata: {
+          orderId,
+          reason,
+          status,
+        },
+      });
+    } catch {
+      // ignore audit failure
+    }
   },
 
   /**
@@ -494,10 +655,306 @@ export const diagnosticRepository = {
       userId: params.doctorId,
     });
 
+    try {
+      await auditEventRepository.logEvent({
+        actorId: params.doctorId,
+        actorRole: 'doctor',
+        eventType: 'DOCTOR_REVIEWED_RESULT',
+        entityType: 'diagnostic_orders',
+        entityId: params.orderId,
+        metadata: {
+          orderId: params.orderId,
+          doctorNotes: params.doctorNotes,
+        },
+      });
+    } catch {
+      // ignore audit failure
+    }
+
     logger.info('DiagnosticRepository', 'Diagnostic results reviewed by doctor', {
       orderId: params.orderId,
       doctorId: params.doctorId,
     });
+  },
+
+  /**
+   * Attach an external diagnostic test report to an exact Diagnostic Order.
+   * Enforces exact relational linkage (diagnostic_order_id, patient_id, care_episode_id).
+   * Invariant: Does NOT modify diagnostic order status (never auto-verified).
+   * Stores document with uploadedRole (PATIENT | ASHA | DOCTOR) and verification_status = 'NOT_VERIFIED'.
+   */
+  async attachReport(params: AttachDiagnosticReportInput): Promise<ClinicalDocument> {
+    const db = await getDatabase();
+
+    if (!params.diagnosticOrderId || !params.patientId) {
+      throw new Error('Linkage Safety Violation: diagnosticOrderId and patientId are required to attach a report.');
+    }
+
+    // 1. Relational Linkage Guard: Diagnostic Order must exist and match patient
+    const order = await db.getFirstAsync<{
+      id: string;
+      patient_id: string;
+      care_episode_id: string | null;
+      encounter_id: string | null;
+      test_name: string;
+      status: string;
+    }>(
+      'SELECT id, patient_id, care_episode_id, encounter_id, test_name, status FROM diagnostic_orders WHERE id = ?;',
+      params.diagnosticOrderId
+    );
+
+    if (!order) {
+      throw new Error(`Linkage Safety Violation: Diagnostic order ${params.diagnosticOrderId} does not exist.`);
+    }
+
+    if (order.patient_id !== params.patientId) {
+      throw new Error(
+        `Wrong Patient Violation: Diagnostic order ${params.diagnosticOrderId} belongs to patient ${order.patient_id}, not ${params.patientId}.`
+      );
+    }
+
+    if (params.careEpisodeId && order.care_episode_id && order.care_episode_id !== params.careEpisodeId) {
+      throw new Error(
+        `Care Episode Linkage Violation: Diagnostic order belongs to care episode ${order.care_episode_id}, not ${params.careEpisodeId}.`
+      );
+    }
+
+    const effectiveCareEpisodeId = params.careEpisodeId || order.care_episode_id || undefined;
+
+    // 2. Delegate persistence to clinicalDocumentRepository with strict provenance separation
+    const document = await clinicalDocumentRepository.createDocument({
+      patientId: params.patientId,
+      encounterId: params.encounterId || order.encounter_id || undefined,
+      diagnosticOrderId: params.diagnosticOrderId,
+      careEpisodeId: effectiveCareEpisodeId,
+      documentType: 'DIAGNOSTIC_REPORT',
+      localPath: params.localPath,
+      mimeType: params.mimeType,
+      fileSize: params.fileSize,
+      checksum: params.checksum,
+      capturedBy: params.uploadedBy,
+      uploadedRole: params.uploadedRole,
+      reportDate: params.reportDate,
+      sourceFacilityId: params.sourceFacilityId,
+      sourceFacilityName: params.sourceFacilityName,
+      verificationStatus: 'NOT_VERIFIED', // Non-negotiable invariant
+      attachmentGroupId: params.attachmentGroupId || `grp_${params.diagnosticOrderId}`,
+      notes: params.notes,
+      facilityId: params.sourceFacilityId,
+    });
+
+    logger.info('DiagnosticRepository', 'External report attached to diagnostic order', {
+      orderId: params.diagnosticOrderId,
+      patientId: params.patientId,
+      uploadedRole: params.uploadedRole,
+      documentId: document.id,
+      orderStatusKept: order.status,
+    });
+
+    try {
+      await auditEventRepository.logEvent({
+        actorId: params.uploadedBy,
+        actorRole: (params.uploadedRole === 'PATIENT' ? 'patient' : params.uploadedRole === 'ASHA' ? 'asha' : 'doctor') as any,
+        eventType: 'DIAGNOSTIC_REPORT_ATTACHED',
+        entityType: 'diagnostic_orders',
+        entityId: params.diagnosticOrderId,
+        facilityId: params.sourceFacilityId,
+        metadata: {
+          orderId: params.diagnosticOrderId,
+          documentId: document.id,
+          uploadedRole: params.uploadedRole,
+          patientId: params.patientId,
+          careEpisodeId: effectiveCareEpisodeId,
+        },
+      });
+    } catch {
+      // ignore audit failure
+    }
+
+    return document;
+  },
+
+  /**
+   * Explicitly enter and verify structured results for a Diagnostic Order.
+   * Authorization Guard: Only an authorized Doctor / Medical Officer may verify.
+   * Invariant: Transitions order status to canonical VERIFIED state with doctor confirmation.
+   */
+  async verifyResult(params: VerifyDiagnosticResultInput): Promise<void> {
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+
+    // 1. Authorization Guard: Server-level validation of authenticated clinician role
+    const authorizedRoles = ['doctor', 'medical_officer', 'clinician'];
+    const normalizedRole = (params.doctorRole || '').trim().toLowerCase();
+    if (!authorizedRoles.includes(normalizedRole)) {
+      throw new Error(
+        `Authorization Safety Violation: Role "${params.doctorRole}" is not authorized to verify diagnostic results. Only Doctor / Medical Officer can verify.`
+      );
+    }
+
+    // 2. Verify Diagnostic Order exists
+    const order = await db.getFirstAsync<{
+      id: string;
+      patient_id: string;
+      care_episode_id: string | null;
+      test_name: string;
+      status: string;
+    }>('SELECT id, patient_id, care_episode_id, test_name, status FROM diagnostic_orders WHERE id = ?;', params.orderId);
+
+    if (!order) {
+      throw new Error(`Linkage Safety Violation: Diagnostic order ${params.orderId} does not exist.`);
+    }
+
+    const resultsJson = JSON.stringify(params.results);
+    const status: DiagnosticOrderStatus = 'VERIFIED';
+    const resultSource = params.resultSource || 'EXTERNAL_REPORT';
+
+    // 3. Persist verified state
+    await db.runAsync(
+      `UPDATE diagnostic_orders SET 
+        status = ?, results_json = ?, result_summary = ?, verified_by = ?, verified_at = ?,
+        result_source = ?, doctor_notes = COALESCE(?, doctor_notes),
+        reported_at = COALESCE(reported_at, ?), reported_by = COALESCE(reported_by, ?),
+        updated_at = ?, version = version + 1
+       WHERE id = ?;`,
+      status,
+      resultsJson,
+      params.resultSummary,
+      params.doctorId,
+      now,
+      resultSource,
+      params.doctorNotes || null,
+      now,
+      params.doctorId,
+      now,
+      params.orderId
+    );
+
+    // 4. Decoupled Provenance Invariant:
+    // DO NOT automatically mark every ClinicalDocument linked to a DiagnosticOrder as VERIFIED.
+    // Patient-provided and ASHA-uploaded documents remain supporting evidence with their original verification_status
+    // (e.g. "Patient-provided · Not verified") unless the clinician explicitly targets specific document IDs for verification.
+    if (params.verifiedDocumentIds && params.verifiedDocumentIds.length > 0) {
+      for (const docId of params.verifiedDocumentIds) {
+        await db.runAsync(
+          `UPDATE clinical_documents SET verification_status = 'VERIFIED', updated_at = ? WHERE id = ? AND diagnostic_order_id = ?;`,
+          now,
+          docId,
+          params.orderId
+        );
+        await syncQueueRepository.enqueue({
+          entityType: 'clinical_documents',
+          entityId: docId,
+          operation: 'update',
+          payload: {
+            id: docId,
+            verification_status: 'VERIFIED',
+            updated_at: now,
+          },
+          userId: params.doctorId,
+        });
+      }
+    }
+
+    // 5. Stage in Sync Outbox
+    await syncQueueRepository.enqueue({
+      entityType: 'diagnostic_orders',
+      entityId: params.orderId,
+      operation: 'update',
+      payload: {
+        id: params.orderId,
+        status,
+        results_json: resultsJson,
+        result_summary: params.resultSummary,
+        verified_by: params.doctorId,
+        verified_at: now,
+        result_source: resultSource,
+        doctor_notes: params.doctorNotes,
+        updated_at: now,
+      },
+      userId: params.doctorId,
+    });
+
+    // 6. Audit Trail
+    await auditEventRepository.logEvent({
+      actorId: params.doctorId,
+      actorRole: 'doctor',
+      eventType: 'DIAGNOSTIC_RESULT_VERIFIED',
+      entityType: 'diagnostic_orders',
+      entityId: params.orderId,
+      metadata: {
+        orderId: params.orderId,
+        patientId: order.patient_id,
+        testName: order.test_name,
+        resultSummary: params.resultSummary,
+        resultSource,
+        itemCount: params.results.length,
+      },
+    });
+
+    // 7. Reactively evaluate care blocker if anchored to an episode
+    if (order.care_episode_id) {
+      try {
+        await careEpisodeRepository.evaluateCareBlocker(order.care_episode_id);
+      } catch {
+        // ignore care blocker eval failure
+      }
+    }
+
+    logger.info('DiagnosticRepository', 'Diagnostic result explicitly verified by doctor', {
+      orderId: params.orderId,
+      doctorId: params.doctorId,
+      status,
+    });
+  },
+
+  /**
+   * Get single Diagnostic Order enriched with all supporting document attachments.
+   */
+  async getOrderWithAttachments(orderId: string): Promise<(DiagnosticOrder & { attachments: ClinicalDocument[] }) | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<any>(
+      'SELECT * FROM diagnostic_orders WHERE id = ?;',
+      orderId
+    );
+    if (!row) return null;
+
+    const attachments = await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(orderId);
+    return {
+      id: row.id,
+      patientId: row.patient_id,
+      encounterId: row.encounter_id,
+      careEpisodeId: row.care_episode_id ?? undefined,
+      referralId: row.referral_id,
+      testId: row.test_id,
+      testName: row.test_name,
+      orderedBy: row.ordered_by,
+      orderingFacilityId: row.ordering_facility_id,
+      destinationFacilityId: row.destination_facility_id,
+      status: row.status,
+      clinicalIndication: row.clinical_indication,
+      urgency: row.urgency,
+      scheduledAt: row.scheduled_at,
+      sampleCollectedAt: row.sample_collected_at,
+      sampleCollectedBy: row.sample_collected_by,
+      resultsJson: row.results_json,
+      results: row.results_json ? JSON.parse(row.results_json) : undefined,
+      resultSummary: row.result_summary,
+      reportedAt: row.reported_at,
+      reportedBy: row.reported_by,
+      reviewedBy: row.reviewed_by,
+      reviewedAt: row.reviewed_at,
+      verifiedBy: row.verified_by ?? undefined,
+      verifiedAt: row.verified_at ?? undefined,
+      resultSource: row.result_source ?? undefined,
+      doctorNotes: row.doctor_notes,
+      cancellationReason: row.cancellation_reason ?? undefined,
+      attachments,
+      version: row.version,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      syncedAt: row.synced_at,
+    };
   },
 
   /**
@@ -510,41 +967,51 @@ export const diagnosticRepository = {
       patientId
     );
 
-    return rows.map((r) => ({
-      id: r.id,
-      patientId: r.patient_id,
-      encounterId: r.encounter_id,
-      careEpisodeId: r.care_episode_id ?? undefined,
-      referralId: r.referral_id,
-      testId: r.test_id,
-      testName: r.test_name,
-      orderedBy: r.ordered_by,
-      orderingFacilityId: r.ordering_facility_id,
-      destinationFacilityId: r.destination_facility_id,
-      status: r.status,
-      clinicalIndication: r.clinical_indication,
-      urgency: r.urgency,
-      scheduledAt: r.scheduled_at,
-      sampleCollectedAt: r.sample_collected_at,
-      sampleCollectedBy: r.sample_collected_by,
-      resultsJson: r.results_json,
-      results: r.results_json ? JSON.parse(r.results_json) : undefined,
-      resultSummary: r.result_summary,
-      reportedAt: r.reported_at,
-      reportedBy: r.reported_by,
-      reviewedBy: r.reviewed_by,
-      reviewedAt: r.reviewed_at,
-      doctorNotes: r.doctor_notes,
-      cancellationReason: r.cancellation_reason ?? undefined,
-      version: r.version,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-      syncedAt: r.synced_at,
-    }));
+    const orders: DiagnosticOrder[] = [];
+    for (const r of rows) {
+      const attachments = await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(r.id);
+      orders.push({
+        id: r.id,
+        patientId: r.patient_id,
+        encounterId: r.encounter_id,
+        careEpisodeId: r.care_episode_id ?? undefined,
+        referralId: r.referral_id,
+        testId: r.test_id,
+        testName: r.test_name,
+        orderedBy: r.ordered_by,
+        orderingFacilityId: r.ordering_facility_id,
+        destinationFacilityId: r.destination_facility_id,
+        status: r.status,
+        clinicalIndication: r.clinical_indication,
+        urgency: r.urgency,
+        scheduledAt: r.scheduled_at,
+        sampleCollectedAt: r.sample_collected_at,
+        sampleCollectedBy: r.sample_collected_by,
+        resultsJson: r.results_json,
+        results: r.results_json ? JSON.parse(r.results_json) : undefined,
+        resultSummary: r.result_summary,
+        reportedAt: r.reported_at,
+        reportedBy: r.reported_by,
+        reviewedBy: r.reviewed_by,
+        reviewedAt: r.reviewed_at,
+        verifiedBy: r.verified_by ?? undefined,
+        verifiedAt: r.verified_at ?? undefined,
+        resultSource: r.result_source ?? undefined,
+        doctorNotes: r.doctor_notes,
+        cancellationReason: r.cancellation_reason ?? undefined,
+        attachments,
+        version: r.version,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        syncedAt: r.synced_at,
+      });
+    }
+
+    return orders;
   },
 
   /**
-   * Get all Diagnostic Orders for a specific Care Episode.
+   * Get all Diagnostic Orders for a specific Care Episode, with attachments.
    */
   async getOrdersByCareEpisode(careEpisodeId: string): Promise<DiagnosticOrder[]> {
     const db = await getDatabase();
@@ -553,41 +1020,50 @@ export const diagnosticRepository = {
       careEpisodeId
     );
 
-    return rows.map((r) => ({
-      id: r.id,
-      patientId: r.patient_id,
-      encounterId: r.encounter_id,
-      careEpisodeId: r.care_episode_id ?? undefined,
-      referralId: r.referral_id,
-      testId: r.test_id,
-      testName: r.test_name,
-      orderedBy: r.ordered_by,
-      orderingFacilityId: r.ordering_facility_id,
-      destinationFacilityId: r.destination_facility_id,
-      status: r.status,
-      clinicalIndication: r.clinical_indication,
-      urgency: r.urgency,
-      scheduledAt: r.scheduled_at,
-      sampleCollectedAt: r.sample_collected_at,
-      sampleCollectedBy: r.sample_collected_by,
-      resultsJson: r.results_json,
-      results: r.results_json ? JSON.parse(r.results_json) : undefined,
-      resultSummary: r.result_summary,
-      reportedAt: r.reported_at,
-      reportedBy: r.reported_by,
-      reviewedBy: r.reviewed_by,
-      reviewedAt: r.reviewed_at,
-      doctorNotes: r.doctor_notes,
-      cancellationReason: r.cancellation_reason ?? undefined,
-      version: r.version,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-      syncedAt: r.synced_at,
-    }));
+    const orders: DiagnosticOrder[] = [];
+    for (const r of rows) {
+      const attachments = await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(r.id);
+      orders.push({
+        id: r.id,
+        patientId: r.patient_id,
+        encounterId: r.encounter_id,
+        careEpisodeId: r.care_episode_id ?? undefined,
+        referralId: r.referral_id,
+        testId: r.test_id,
+        testName: r.test_name,
+        orderedBy: r.ordered_by,
+        orderingFacilityId: r.ordering_facility_id,
+        destinationFacilityId: r.destination_facility_id,
+        status: r.status,
+        clinicalIndication: r.clinical_indication,
+        urgency: r.urgency,
+        scheduledAt: r.scheduled_at,
+        sampleCollectedAt: r.sample_collected_at,
+        sampleCollectedBy: r.sample_collected_by,
+        resultsJson: r.results_json,
+        results: r.results_json ? JSON.parse(r.results_json) : undefined,
+        resultSummary: r.result_summary,
+        reportedAt: r.reported_at,
+        reportedBy: r.reported_by,
+        reviewedBy: r.reviewed_by,
+        reviewedAt: r.reviewed_at,
+        verifiedBy: r.verified_by ?? undefined,
+        verifiedAt: r.verified_at ?? undefined,
+        resultSource: r.result_source ?? undefined,
+        doctorNotes: r.doctor_notes,
+        cancellationReason: r.cancellation_reason ?? undefined,
+        attachments,
+        version: r.version,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        syncedAt: r.synced_at,
+      });
+    }
+    return orders;
   },
 
   /**
-   * Get all incoming Diagnostic Orders for a laboratory facility worklist.
+   * Get all incoming Diagnostic Orders for a laboratory facility worklist, enriched with attachments.
    */
   async getOrdersByFacility(facilityId: string): Promise<DiagnosticOrder[]> {
     const db = await getDatabase();
@@ -599,37 +1075,44 @@ export const diagnosticRepository = {
       facilityId
     );
 
-    return rows.map((r) => ({
-      id: r.id,
-      patientId: r.patient_id,
-      encounterId: r.encounter_id,
-      careEpisodeId: r.care_episode_id ?? undefined,
-      referralId: r.referral_id,
-      testId: r.test_id,
-      testName: r.test_name,
-      orderedBy: r.ordered_by,
-      orderingFacilityId: r.ordering_facility_id,
-      destinationFacilityId: r.destination_facility_id,
-      status: r.status,
-      clinicalIndication: r.clinical_indication,
-      urgency: r.urgency,
-      scheduledAt: r.scheduled_at,
-      sampleCollectedAt: r.sample_collected_at,
-      sampleCollectedBy: r.sample_collected_by,
-      resultsJson: r.results_json,
-      results: r.results_json ? JSON.parse(r.results_json) : undefined,
-      resultSummary: r.result_summary,
-      reportedAt: r.reported_at,
-      reportedBy: r.reported_by,
-      reviewedBy: r.reviewed_by,
-      reviewedAt: r.reviewed_at,
-      doctorNotes: r.doctor_notes,
-      cancellationReason: r.cancellation_reason ?? undefined,
-      version: r.version,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-      syncedAt: r.synced_at,
-    }));
+    const orders: DiagnosticOrder[] = [];
+    for (const r of rows) {
+      const attachments = await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(r.id);
+      orders.push({
+        id: r.id,
+        patientId: r.patient_id,
+        encounterId: r.encounter_id,
+        careEpisodeId: r.care_episode_id ?? undefined,
+        referralId: r.referral_id,
+        testId: r.test_id,
+        testName: r.test_name,
+        orderedBy: r.ordered_by,
+        orderingFacilityId: r.ordering_facility_id,
+        destinationFacilityId: r.destination_facility_id,
+        status: r.status,
+        clinicalIndication: r.clinical_indication,
+        urgency: r.urgency,
+        scheduledAt: r.scheduled_at,
+        sampleCollectedAt: r.sample_collected_at,
+        sampleCollectedBy: r.sample_collected_by,
+        resultsJson: r.results_json,
+        results: r.results_json ? JSON.parse(r.results_json) : undefined,
+        resultSummary: r.result_summary,
+        reportedAt: r.reported_at,
+        reportedBy: r.reported_by,
+        reviewedBy: r.reviewed_by,
+        reviewedAt: r.reviewed_at,
+        doctorNotes: r.doctor_notes,
+        cancellationReason: r.cancellation_reason ?? undefined,
+        attachments,
+        version: r.version,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        syncedAt: r.synced_at,
+      });
+    }
+
+    return orders;
   },
 
   /**
@@ -676,17 +1159,23 @@ export const diagnosticRepository = {
         ? JSON.stringify(remoteRecord.results_json)
         : null;
 
+    const careEpisodeId = remoteRecord.care_episode_id || null;
+    const verifiedBy = remoteRecord.verified_by || null;
+    const verifiedAt = remoteRecord.verified_at || null;
+    const resultSource = remoteRecord.result_source || null;
+
     await db.runAsync(
       `INSERT INTO diagnostic_orders (
-        id, patient_id, encounter_id, referral_id, test_id, test_name, ordered_by,
+        id, patient_id, encounter_id, care_episode_id, referral_id, test_id, test_name, ordered_by,
         ordering_facility_id, destination_facility_id, status, clinical_indication, urgency,
         scheduled_at, sample_collected_at, sample_collected_by, results_json, result_summary,
-        reported_at, reported_by, reviewed_by, reviewed_at, doctor_notes, version,
-        created_at, updated_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        reported_at, reported_by, reviewed_by, reviewed_at, verified_by, verified_at, result_source,
+        doctor_notes, version, created_at, updated_at, synced_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         patient_id = excluded.patient_id,
         encounter_id = excluded.encounter_id,
+        care_episode_id = excluded.care_episode_id,
         referral_id = excluded.referral_id,
         test_id = excluded.test_id,
         test_name = excluded.test_name,
@@ -705,6 +1194,9 @@ export const diagnosticRepository = {
         reported_by = excluded.reported_by,
         reviewed_by = excluded.reviewed_by,
         reviewed_at = excluded.reviewed_at,
+        verified_by = excluded.verified_by,
+        verified_at = excluded.verified_at,
+        result_source = excluded.result_source,
         doctor_notes = excluded.doctor_notes,
         version = excluded.version,
         updated_at = excluded.updated_at,
@@ -712,6 +1204,7 @@ export const diagnosticRepository = {
       remoteRecord.id,
       remoteRecord.patient_id,
       encounterId,
+      careEpisodeId,
       referralId,
       remoteRecord.test_id || 'test_generic',
       remoteRecord.test_name || 'Laboratory Test',
@@ -731,6 +1224,9 @@ export const diagnosticRepository = {
       remoteRecord.reported_by || null,
       remoteRecord.reviewed_by || null,
       remoteRecord.reviewed_at || null,
+      verifiedBy,
+      verifiedAt,
+      resultSource,
       remoteRecord.doctor_notes || null,
       remoteRecord.version || 1,
       remoteRecord.created_at || now,

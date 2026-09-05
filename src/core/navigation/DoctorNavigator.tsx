@@ -55,9 +55,44 @@ export type DoctorReferralTrackingStackParamList = {
   FacilityDetail: FacilityDetailScreenParams;
 };
 
+import { DiagnosticOrder } from '../../types/domain';
+import { DoctorTestsAndReportsScreen } from '../../features/diagnostics/screens/DoctorTestsAndReportsScreen';
+import { DiagnosticOrderDetailScreen } from '../../features/diagnostics/screens/DiagnosticOrderDetailScreen';
+
+export type DoctorDiagnosticStackParamList = {
+  DoctorTestsList: undefined;
+  DiagnosticOrderDetail: { order: DiagnosticOrder; patient?: Patient };
+};
+
 const Stack = createNativeStackNavigator<DoctorStackParamList>();
 const TrackingStack = createNativeStackNavigator<DoctorReferralTrackingStackParamList>();
+const DiagnosticStack = createNativeStackNavigator<DoctorDiagnosticStackParamList>();
 const Tab = createBottomTabNavigator<DoctorTabParamList>();
+
+function DoctorDiagnosticStackNavigator() {
+  return (
+    <DiagnosticStack.Navigator screenOptions={{ headerShown: false }}>
+      <DiagnosticStack.Screen name="DoctorTestsList">
+        {(props: any) => (
+          <DoctorTestsAndReportsScreen
+            onSelectOrder={(order, patient) =>
+              props.navigation.navigate('DiagnosticOrderDetail', { order, patient })
+            }
+          />
+        )}
+      </DiagnosticStack.Screen>
+      <DiagnosticStack.Screen name="DiagnosticOrderDetail">
+        {(props: NativeStackScreenProps<DoctorDiagnosticStackParamList, 'DiagnosticOrderDetail'>) => (
+          <DiagnosticOrderDetailScreen
+            order={props.route.params.order}
+            patient={props.route.params.patient}
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </DiagnosticStack.Screen>
+    </DiagnosticStack.Navigator>
+  );
+}
 
 function DoctorConsultStackNavigator() {
   return (
@@ -261,6 +296,12 @@ export const DoctorNavigator = () => {
       onPress: () => navigation.navigate('ReferralTracking'),
     },
     {
+      id: 'DiagnosticTests',
+      label: t('navigation.diagnosticTests', { defaultValue: 'Tests' }),
+      iconName: 'medical',
+      onPress: () => navigation.navigate('DiagnosticTests'),
+    },
+    {
       id: 'Profile',
       label: t('navigation.profile', { defaultValue: 'Profile' }),
       iconName: 'nav-profile',
@@ -350,6 +391,32 @@ export const DoctorNavigator = () => {
               : { display: 'none', height: 0 },
             tabBarIcon: ({ color, focused }) => (
               <AppIcon name="nav-referrals" size="md" color={color} focused={focused} />
+            ),
+          };
+        }}
+      />
+      <Tab.Screen
+        name="DiagnosticTests"
+        component={DoctorDiagnosticStackNavigator}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route) ?? 'DoctorTestsList';
+          const isWorkflow = focusedRoute !== 'DoctorTestsList';
+          return {
+            title: t('navigation.diagnosticTests', { defaultValue: 'Tests' }),
+            tabBarStyle: isWorkflow
+              ? { display: 'none', height: 0 }
+              : isMobile
+              ? {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.borderSubtle,
+                  borderTopWidth: 1.5,
+                  minHeight: 64,
+                  paddingBottom: 10,
+                  paddingTop: 8,
+                }
+              : { display: 'none', height: 0 },
+            tabBarIcon: ({ color, focused }) => (
+              <AppIcon name="medical" size="md" color={color} focused={focused} />
             ),
           };
         }}

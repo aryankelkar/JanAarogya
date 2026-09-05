@@ -24,6 +24,7 @@ import {
   Followup,
   ReferralStatus,
   ReferralStatusEntry,
+  VitalValues,
 } from '../types/domain';
 import { referralStateMachine } from '../features/referral/services/referralStateMachine';
 import { logger } from '../core/logger';
@@ -47,9 +48,20 @@ export interface CompleteConsultationParams {
   doctorId: string;
   facilityId: string;
   mode?: 'in_person' | 'teleconsultation' | 'telemedicine';
-  finalDiagnosis: string;
-  finalTreatmentPlan: string;
+  chiefComplaint?: string;
+  clinicalNotes?: string;
+  clinicalImpression?: string;
+  impressionCertainty?: 'suspected' | 'provisional' | 'confirmed';
+  treatmentPlan?: string;
+  /** Authoritative Doctor-Observed measurements (stored separately with provenance='doctor_entered') */
+  doctorVitals?: VitalValues;
+  /** Authoritative Doctor-Observed symptoms */
+  doctorSymptoms?: Array<{ description: string; severity?: string; durationDays?: number }>;
+  /** Backward-compatibility aliases */
+  finalDiagnosis?: string;
+  finalTreatmentPlan?: string;
   medications?: PrescriptionItem[];
+  prescriptionNotes?: string;
   prescriptionDocument?: {
     localPath: string;
     mimeType?: string;
@@ -59,6 +71,7 @@ export interface CompleteConsultationParams {
   followUpRequired?: boolean;
   followUpInterval?: string;
   followUpNotes?: string;
+  resolvedFollowupId?: string;
   ashaTasks?: DelegatedAshaTaskInput[];
   /** Test-only fault injection point */
   faultInjectionPoint?:
@@ -98,16 +111,32 @@ export const consultationService = {
       doctorId,
       facilityId,
       mode = 'in_person',
+      chiefComplaint,
+      clinicalNotes,
+      clinicalImpression,
+      impressionCertainty = 'provisional',
+      treatmentPlan,
       finalDiagnosis,
       finalTreatmentPlan,
       medications = [],
+      doctorVitals,
+      doctorSymptoms,
+      prescriptionNotes,
       prescriptionDocument,
       followUpRequired = false,
       followUpInterval = '7 days',
       followUpNotes = '',
+      resolvedFollowupId,
       ashaTasks = [],
       faultInjectionPoint,
     } = params;
+
+    // Resolve canonical fields with backward-compatible fallback
+    const resolvedImpression = clinicalImpression || finalDiagnosis || '';
+    const resolvedTreatmentPlan = treatmentPlan || finalTreatmentPlan || '';
+    const resolvedCertainty = impressionCertainty || 'provisional';
+    const resolvedChiefComplaint = chiefComplaint || '';
+    const resolvedClinicalNotes = clinicalNotes || '';
 
     const db = await getDatabase();
     const now = new Date().toISOString();
@@ -171,6 +200,15 @@ export const consultationService = {
       const currentStatus = referralRow.status as ReferralStatus;
       const nextStatus: ReferralStatus = followUpRequired ? 'Follow-up' : 'Completed';
 
+      // Idempotency guard: If referral is already in final state, prevent duplicate submission
+      if (currentStatus === 'Completed' || (currentStatus === 'Follow-up' && !followUpRequired)) {
+        logger.warn('consultationService', `Idempotency guard: Referral ${referralId} is already in status "${currentStatus}". Preventing duplicate submission.`);
+        return {
+          success: true,
+          careEpisodeId: resolvedEpisodeId || referralRow.care_episode_id || undefined,
+        };
+      }
+
       if (!referralStateMachine.canTransition(currentStatus, nextStatus)) {
         return {
           success: false,
@@ -194,7 +232,7 @@ export const consultationService = {
           facilityId,
           createdBy: doctorId,
           createdByRole: 'doctor',
-          primaryCareNeed: finalDiagnosis || 'Direct Doctor Consultation',
+          primaryCareNeed: resolvedImpression || 'Direct Doctor Consultation',
           severity: followUpRequired ? 'MODERATE' : 'ROUTINE',
         });
         resolvedEpisodeId = newEp.id;
@@ -224,8 +262,10 @@ export const consultationService = {
         // A. Insert Consultation Encounter Record
         await txDb.runAsync(
           `INSERT INTO encounters (
-            id, patient_id, care_episode_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?);`,
+            id, patient_id, care_episode_id, facility_id, type, status, performed_by, actor_type,
+            chief_complaint, clinical_notes, clinical_impression, impression_certainty, treatment_plan,
+            version, is_deleted, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
           encounterId,
           patientId,
           resolvedEpisodeId,
@@ -234,7 +274,11 @@ export const consultationService = {
           'completed',
           doctorId,
           'doctor',
-          1,
+          resolvedChiefComplaint || null,
+          resolvedClinicalNotes || null,
+          resolvedImpression || null,
+          resolvedCertainty,
+          resolvedTreatmentPlan || null,
           now,
           now
         );
@@ -270,13 +314,103 @@ export const consultationService = {
         resultEncounter = {
           id: encounterId,
           patientId,
+          careEpisodeId: resolvedEpisodeId || undefined,
+          facilityId,
           type: 'consultation',
           status: 'completed',
           performedBy: doctorId,
           actorType: 'doctor',
+          chiefComplaint: resolvedChiefComplaint || undefined,
+          clinicalNotes: resolvedClinicalNotes || undefined,
+          clinicalImpression: resolvedImpression || undefined,
+          impressionCertainty: resolvedCertainty,
+          treatmentPlan: resolvedTreatmentPlan || undefined,
           createdAt: now,
           updatedAt: now,
         };
+
+        // A.1. Insert Doctor Recheck Vitals if recorded (with provenance = 'doctor_entered')
+        if (doctorVitals && Object.keys(doctorVitals).some((k) => (doctorVitals as any)[k] !== undefined && (doctorVitals as any)[k] !== '')) {
+          const vitalsId = `vit_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+          await txDb.runAsync(
+            `INSERT INTO vitals (
+              id, patient_id, encounter_id, recorded_by, provenance,
+              systolic_bp, diastolic_bp, heart_rate, sp_o2, temperature_f,
+              respiratory_rate, blood_glucose_mg_dl, values_json, version, recorded_at
+            ) VALUES (?, ?, ?, ?, 'doctor_entered', ?, ?, ?, ?, ?, ?, ?, ?, 1, ?);`,
+            vitalsId,
+            patientId,
+            encounterId,
+            doctorId,
+            doctorVitals.systolicBp ?? null,
+            doctorVitals.diastolicBp ?? null,
+            doctorVitals.heartRate ?? null,
+            doctorVitals.spO2 ?? null,
+            doctorVitals.temperatureFahrenheit ?? null,
+            doctorVitals.respiratoryRate ?? null,
+            doctorVitals.bloodGlucoseMgDl ?? null,
+            JSON.stringify(doctorVitals),
+            now
+          );
+
+          await syncQueueRepository.enqueue(
+            {
+              entityType: 'vitals',
+              entityId: vitalsId,
+              operation: 'insert',
+              payload: {
+                id: vitalsId,
+                patient_id: patientId,
+                encounter_id: encounterId,
+                recorded_by: doctorId,
+                provenance: 'doctor_entered',
+                ...doctorVitals,
+                recorded_at: now,
+              },
+              userId: doctorId,
+            },
+            txDb
+          );
+        }
+
+        // A.2. Insert Doctor Symptoms if recorded (with provenance = 'doctor_entered')
+        if (doctorSymptoms && doctorSymptoms.length > 0) {
+          for (const sym of doctorSymptoms) {
+            const symId = `sym_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+            await txDb.runAsync(
+              `INSERT INTO symptoms (
+                id, patient_id, encounter_id, description, severity, duration_days, provenance, recorded_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'doctor_entered', ?);`,
+              symId,
+              patientId,
+              encounterId,
+              sym.description,
+              sym.severity || 'moderate',
+              sym.durationDays ?? null,
+              now
+            );
+
+            await syncQueueRepository.enqueue(
+              {
+                entityType: 'symptoms',
+                entityId: symId,
+                operation: 'insert',
+                payload: {
+                  id: symId,
+                  patient_id: patientId,
+                  encounter_id: encounterId,
+                  description: sym.description,
+                  severity: sym.severity || 'moderate',
+                  duration_days: sym.durationDays ?? null,
+                  provenance: 'doctor_entered',
+                  recorded_at: now,
+                },
+                userId: doctorId,
+              },
+              txDb
+            );
+          }
+        }
 
         // B. Insert Prescription if medications authored
         if (medications.length > 0) {
@@ -285,9 +419,7 @@ export const consultationService = {
           }
 
           const itemsJson = JSON.stringify(medications);
-          const prescriptionNotes = `Diagnosis: ${finalDiagnosis}. Treatment: ${finalTreatmentPlan}. ${
-            followUpRequired ? `Follow-up: ${followUpInterval}` : 'No follow-up required'
-          }. ${followUpNotes}`.trim();
+          const rxNotes = prescriptionNotes || 'Take medications as prescribed.';
 
           await txDb.runAsync(
             `INSERT INTO prescriptions (
@@ -300,7 +432,7 @@ export const consultationService = {
             doctorId,
             facilityId,
             itemsJson,
-            prescriptionNotes,
+            rxNotes,
             now
           );
 
@@ -317,7 +449,7 @@ export const consultationService = {
                 doctor_id: doctorId,
                 facility_id: facilityId,
                 items: itemsJson,
-                notes: prescriptionNotes,
+                notes: rxNotes,
                 created_at: now,
               },
               userId: doctorId,
@@ -331,7 +463,7 @@ export const consultationService = {
             patientId,
             doctorId,
             items: medications,
-            notes: prescriptionNotes,
+            notes: rxNotes,
             createdAt: now,
           };
         }
@@ -412,50 +544,25 @@ export const consultationService = {
           };
         }
 
-        // C.0. Settle prior due/overdue follow-ups
-        const priorPendingFollowups = referralId
-          ? await txDb.getAllAsync<{ id: string }>(
-              `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
-              referralId,
-              now
-            )
-          : await txDb.getAllAsync<{ id: string }>(
-              `SELECT id FROM followups WHERE (care_episode_id = ? OR patient_id = ?) AND status = 'pending' AND due_date <= ?;`,
-              resolvedEpisodeId,
-              patientId,
-              now
-            );
-
-        if (priorPendingFollowups.length > 0) {
-          if (referralId) {
+        // C.0. Settle specifically satisfied follow-up ONLY if explicitly linked or referral matches
+        if (referralId) {
+          const referralFollowups = await txDb.getAllAsync<{ id: string }>(
+            `SELECT id FROM followups WHERE referral_id = ? AND status = 'pending';`,
+            referralId
+          );
+          for (const rf of referralFollowups) {
             await txDb.runAsync(
-              `UPDATE followups
-               SET status = 'completed', updated_at = ?
-               WHERE referral_id = ? AND status = 'pending' AND due_date <= ?;`,
+              `UPDATE followups SET status = 'completed', updated_at = ? WHERE id = ?;`,
               now,
-              referralId,
-              now
+              rf.id
             );
-          } else {
-            await txDb.runAsync(
-              `UPDATE followups
-               SET status = 'completed', updated_at = ?
-               WHERE (care_episode_id = ? OR patient_id = ?) AND status = 'pending' AND due_date <= ?;`,
-              now,
-              resolvedEpisodeId,
-              patientId,
-              now
-            );
-          }
-
-          for (const pf of priorPendingFollowups) {
             await syncQueueRepository.enqueue(
               {
                 entityType: 'followups',
-                entityId: pf.id,
+                entityId: rf.id,
                 operation: 'update',
                 payload: {
-                  id: pf.id,
+                  id: rf.id,
                   status: 'completed',
                   updated_at: now,
                 },
@@ -464,6 +571,26 @@ export const consultationService = {
               txDb
             );
           }
+        } else if (resolvedFollowupId) {
+          await txDb.runAsync(
+            `UPDATE followups SET status = 'completed', updated_at = ? WHERE id = ? AND status = 'pending';`,
+            now,
+            resolvedFollowupId
+          );
+          await syncQueueRepository.enqueue(
+            {
+              entityType: 'followups',
+              entityId: resolvedFollowupId,
+              operation: 'update',
+              payload: {
+                id: resolvedFollowupId,
+                status: 'completed',
+                updated_at: now,
+              },
+              userId: doctorId,
+            },
+            txDb
+          );
         }
 
         const assignedAshaWorkerId =
@@ -582,7 +709,7 @@ export const consultationService = {
             existingHistory = [];
           }
 
-          const transitionNotes = `Consultation completed. Diagnosis: ${finalDiagnosis}. Treatment: ${finalTreatmentPlan}. ${
+          const transitionNotes = `Consultation completed. Clinical Impression: ${resolvedImpression}. Management Plan: ${resolvedTreatmentPlan}. ${
             followUpRequired ? `Follow-up: ${followUpInterval}` : 'No follow-up required'
           }`;
 
@@ -723,7 +850,14 @@ export const consultationService = {
           doctorId,
           encounterId,
           facilityId,
-          JSON.stringify({ referralId, careEpisodeId: resolvedEpisodeId, diagnosis: finalDiagnosis, followUpRequired }),
+          JSON.stringify({
+            referralId,
+            careEpisodeId: resolvedEpisodeId,
+            clinicalImpression: resolvedImpression,
+            impressionCertainty: resolvedCertainty,
+            treatmentPlan: resolvedTreatmentPlan,
+            followUpRequired,
+          }),
           now
         );
 

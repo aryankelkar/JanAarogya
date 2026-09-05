@@ -14,7 +14,7 @@
  * Aligned with Architectural Refinements #1 through #28.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -25,15 +25,12 @@ import {
   TextInput,
   ScrollView,
   Platform,
-  StatusBar,
   Alert,
 } from 'react-native';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '../../../components/layout/AppShell';
 import { AppHeader } from '../../../components/layout/AppHeader';
-import { ScreenContainer } from '../../../components/layout/ScreenContainer';
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { facilityRepository } from '../../../storage/repositories/facilityRepository';
@@ -42,6 +39,7 @@ import { facilityCapacityRepository } from '../../../storage/repositories/facili
 import { careNeedRepository } from '../../../storage/repositories/careNeedRepository';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
 import { facilityMatchingService } from '../services/facilityMatchingService';
+import { ensureFacilityCatalogueInitialized } from '../services/facilityInitializationService';
 import { locationService } from '../../../services/locationService';
 import { FRESHNESS_POLICY } from '../services/capacityFreshness';
 import { voiceService } from '../../../services/voiceService';
@@ -103,7 +101,6 @@ function getFriendlyBedType(bedType?: string): string {
 export const FacilityMatchScreen: React.FC = () => {
   const route = useRoute<RouteProp<{ params: FacilityMatchScreenParams }, 'params'>>();
   const navigation = useNavigation<any>();
-  const insets = useSafeAreaInsets();
 
   const currentRole = useSessionStore((state) => state.currentRole) || 'patient';
   const isOnline = useSessionStore((state) => state.isOnline);
@@ -119,6 +116,8 @@ export const FacilityMatchScreen: React.FC = () => {
   } = route.params || {};
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
   const [locating, setLocating] = useState(false);
   const [careNeed, setCareNeed] = useState<CareNeed | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -127,6 +126,7 @@ export const FacilityMatchScreen: React.FC = () => {
   // Search, filter, and sort state
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'ALL' | 'RECOMMENDED'>('ALL');
   const [sortBy, setSortBy] = useState<'recommended' | 'nearest' | 'recently_reported'>('recommended');
   const [filterType, setFilterType] = useState<'ALL' | 'HOSPITAL' | 'CHC_SDH' | 'PHC'>('ALL');
   const { t } = useTranslation();
@@ -139,47 +139,75 @@ export const FacilityMatchScreen: React.FC = () => {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Virtualized filtering & sorting against local SQLite / offline cached candidates
-  const filteredCandidates = useMemo(() => {
-    let result = candidates;
+  // Canonical Hospital and Health Centre Type Sets (§11)
+  const HOSPITAL_TYPES = useMemo(() => new Set([
+    'government_medical_college', 'medical_college_hospital', 'district_hospital',
+    'sub_district_hospital', 'rural_hospital', 'women_hospital', 'general_hospital',
+    'civil_hospital', 'super_specialty_hospital', 'regional_referral_hospital',
+    'cancer_hospital', 'mental_hospital', 'tb_hospital', 'dental_college_hospital',
+    'ayush_hospital',
+  ]), []);
 
-    // Filter by facility type
+  const CHC_SDH_TYPES = useMemo(() => new Set([
+    'chc', 'uchc', 'sub_district_hospital', 'rural_hospital', 'trauma_centre',
+  ]), []);
+
+  const PHC_TYPES = useMemo(() => new Set([
+    'phc', 'aam_phc', 'uphc', 'sub_centre', 'aam_sc', 'primary_health_unit',
+    'health_wellness_centre', 'mobile_medical_unit',
+  ]), []);
+
+  // 1. Search filter across official fields (§15)
+  const searchedCandidates = useMemo(() => {
+    const q = debouncedQuery.trim().toLowerCase();
+    if (!q) return candidates;
+    return candidates.filter((item) => {
+      const f = item.facility;
+      const name = (f.name || '').toLowerCase();
+      const offName = (f.officialName || '').toLowerCase();
+      const normName = (f.normalizedName || '').toLowerCase();
+      const dist = (f.district || '').toLowerCase();
+      const taluka = (f.taluka || f.block || '').toLowerCase();
+      const locality = (f.locality || f.village || f.address || '').toLowerCase();
+      const type = (f.type || '').toLowerCase();
+      return (
+        name.includes(q) ||
+        offName.includes(q) ||
+        normName.includes(q) ||
+        dist.includes(q) ||
+        taluka.includes(q) ||
+        locality.includes(q) ||
+        type.includes(q)
+      );
+    });
+  }, [candidates, debouncedQuery]);
+
+  // 2. Truthful Separate Metric Counts (§5, §7, §48)
+  const allCount = searchedCandidates.length;
+  const recommendedCandidates = useMemo(
+    () => searchedCandidates.filter((c) => c.recommended),
+    [searchedCandidates]
+  );
+  const recommendedCount = recommendedCandidates.length;
+
+  // 3. Active Pool Selection (All vs Recommended Tab)
+  const activePool = viewMode === 'RECOMMENDED' ? recommendedCandidates : searchedCandidates;
+
+  // 4. Facility-Type Filter & Deterministic Sorting Pipeline (§6, §35)
+  const filteredCandidates = useMemo(() => {
+    let result = activePool;
+
     if (filterType !== 'ALL') {
       result = result.filter((item) => {
-        const type = (item.facility.type || '').toUpperCase();
-        if (filterType === 'HOSPITAL') {
-          return type.includes('HOSPITAL');
-        }
-        if (filterType === 'CHC_SDH') {
-          return type.includes('CHC') || type.includes('SDH') || type.includes('SUB_DISTRICT') || type.includes('COMMUNITY');
-        }
-        if (filterType === 'PHC') {
-          return type.includes('PHC') || type.includes('PRIMARY');
-        }
+        const type = (item.facility.type || '').toLowerCase();
+        if (filterType === 'HOSPITAL') return HOSPITAL_TYPES.has(type) || type.includes('hospital');
+        if (filterType === 'CHC_SDH') return CHC_SDH_TYPES.has(type);
+        if (filterType === 'PHC') return PHC_TYPES.has(type);
         return true;
       });
     }
 
-    // Filter by debounced search query across name, district, taluka, locality, and type
-    const q = debouncedQuery.trim().toLowerCase();
-    if (q) {
-      result = result.filter((item) => {
-        const name = (item.facility.name || '').toLowerCase();
-        const dist = (item.facility.district || '').toLowerCase();
-        const taluka = (item.facility.taluka || '').toLowerCase();
-        const locality = (item.facility.locality || item.facility.address || '').toLowerCase();
-        const type = (item.facility.type || '').toLowerCase();
-        return (
-          name.includes(q) ||
-          dist.includes(q) ||
-          taluka.includes(q) ||
-          locality.includes(q) ||
-          type.includes(q)
-        );
-      });
-    }
-
-    // Sort
+    // Deterministic Sorting (§35)
     if (sortBy === 'nearest') {
       return [...result].sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
     } else if (sortBy === 'recently_reported') {
@@ -193,9 +221,22 @@ export const FacilityMatchScreen: React.FC = () => {
       });
     }
 
-    // Default 'recommended': preserves deterministic matching recommendation order
+    // Default sorting
+    if (viewMode === 'ALL') {
+      // For ALL: Distance (if known) -> facility name
+      return [...result].sort((a, b) => {
+        if (typeof a.distanceKm === 'number' && typeof b.distanceKm === 'number') {
+          return a.distanceKm - b.distanceKm;
+        }
+        if (typeof a.distanceKm === 'number') return -1;
+        if (typeof b.distanceKm === 'number') return 1;
+        return a.facility.name.localeCompare(b.facility.name);
+      });
+    }
+
+    // For RECOMMENDED: preserves multi-tier clinical match rank
     return result;
-  }, [candidates, debouncedQuery, sortBy, filterType]);
+  }, [activePool, filterType, sortBy, viewMode, HOSPITAL_TYPES, CHC_SDH_TYPES, PHC_TYPES]);
 
   // User location state
   const [userLocation, setUserLocation] = useState<UserLocation>(() => {
@@ -222,26 +263,29 @@ export const FacilityMatchScreen: React.FC = () => {
     );
   });
 
-  // Calculate safe status bar inset for physical Android devices
-  const topInset = Platform.OS === 'android' ? Math.max(insets.top, (StatusBar as any).currentHeight || 24) : insets.top;
-
   const loadData = useCallback(
     async (locationToUse?: UserLocation) => {
+      const currentRequestId = ++requestIdRef.current;
       try {
         setLoading(true);
+        setLoadError(null);
 
-        // Ensure baseline capability & capacity seeds exist
-        await facilityCapabilityRepository.seedInitialCapabilities();
-        await facilityCapacityRepository.seedInitialCapacity();
+        // Ensure catalogue is initialized using the single-flight mutex service
+        await ensureFacilityCatalogueInitialized('FacilityMatchScreen.loadData');
+
+        // Discard superseded async requests
+        if (currentRequestId !== requestIdRef.current) return;
 
         // Load Patient if patientId provided
         if (patientId) {
           const p = await patientRepository.getById(patientId);
-          if (p) setPatient(p);
+          if (p && currentRequestId === requestIdRef.current) setPatient(p);
         }
 
         // Load or synthesize routine browse Care Need
         const fetchedCn = careNeedId ? await careNeedRepository.getCareNeedById(careNeedId) : null;
+        if (currentRequestId !== requestIdRef.current) return;
+
         const cn: CareNeed = fetchedCn || {
           id: 'cn_general_browse',
           patientId: patientId || 'pat_browse',
@@ -263,12 +307,14 @@ export const FacilityMatchScreen: React.FC = () => {
         };
         setCareNeed(cn);
 
-        // Load master facilities, capabilities, and capacity reports
+        // Load master facilities, capabilities, and capacity reports (PURE READS ONLY)
         const [facList, capList, capacityList] = await Promise.all([
           facilityRepository.getAll(),
           facilityCapabilityRepository.getAllCapabilities(),
           facilityCapacityRepository.getAllCapacities(),
         ]);
+
+        if (currentRequestId !== requestIdRef.current) return;
 
         const activeLocation = locationToUse || userLocation;
 
@@ -286,11 +332,18 @@ export const FacilityMatchScreen: React.FC = () => {
           }
         );
 
-        setCandidates(matched);
+        if (currentRequestId === requestIdRef.current) {
+          setCandidates(matched);
+        }
       } catch (err) {
         logger.error('FacilityMatchScreen', 'Error matching facilities', { error: String(err) });
+        if (currentRequestId === requestIdRef.current) {
+          setLoadError(err instanceof Error ? err.message : String(err));
+        }
       } finally {
-        setLoading(false);
+        if (currentRequestId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
     [careNeedId, patientId, userLocation, currentRole, originTaluka, originDistrict]
@@ -298,10 +351,15 @@ export const FacilityMatchScreen: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    let debounceTimer: any = null;
     const unsubscribe = facilityRepository.onFacilityChanged(() => {
-      loadData();
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        loadData();
+      }, 200);
     });
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe();
       voiceService.stop();
     };
@@ -318,13 +376,13 @@ export const FacilityMatchScreen: React.FC = () => {
       } else {
         Alert.alert(
           'Location Access',
-          "We couldn't access your precise device GPS. Using your saved community location (Karjat, Raigad)."
+          'Location access is off. You can search by facility, village, or district.'
         );
       }
     } catch {
       Alert.alert(
         'Location Access',
-        "We couldn't access your device GPS. Using your saved community location."
+        'Location access is off. You can search by facility, village, or district.'
       );
     } finally {
       setLocating(false);
@@ -348,11 +406,16 @@ export const FacilityMatchScreen: React.FC = () => {
     const isRecommended = item.recommended;
     const isStale = item.freshness === 'STALE';
     const hasReportedCapacity =
-      item.reportedAvailable !== undefined && item.reportedAvailable !== null;
+      item.reportedAvailable !== undefined && item.reportedAvailable !== null && item.reportedAvailable > 0;
 
     const formattedDistance = locationService.formatDistance(
       item.distanceKm,
       item.distanceConfidence
+    );
+
+    // Deduplicate distance mentions from clinical capability tags
+    const clinicalReasons = item.positiveReasons.filter(
+      (r) => !r.toLowerCase().includes('away') && !r.toLowerCase().includes('nearby')
     );
 
     return (
@@ -362,88 +425,89 @@ export const FacilityMatchScreen: React.FC = () => {
           isRecommended ? styles.cardRecommended : styles.cardSecondary,
         ]}
       >
-        {/* RECOMMENDED badge */}
-        {isRecommended && (
-          <View style={styles.recommendedBadge}>
-            <AppIcon name="check" size="xs" color="#FFFFFF" />
-            <Text style={styles.recommendedBadgeText}>RECOMMENDED</Text>
+        {/* Top Badges Row: Recommended Badge on left, Distance on right */}
+        <View style={styles.cardTopRow}>
+          {isRecommended ? (
+            <View style={styles.recommendedBadge}>
+              <AppIcon name="check" size="xs" color={colors.primaryDark} />
+              <Text style={styles.recommendedBadgeText}>RECOMMENDED</Text>
+            </View>
+          ) : (
+            <View style={styles.typeBadge}>
+              <Text style={styles.typeBadgeText}>
+                {item.facility.type.replace(/_/g, ' ')}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.distanceBadge}>
+            <AppIcon name="location" size="xs" color={colors.textSecondary} />
+            <Text style={styles.distanceBadgeText}>{formattedDistance}</Text>
           </View>
-        )}
+        </View>
 
         {/* Card Header: Facility Name & Type */}
         <View style={styles.cardHeader}>
-          <View style={styles.headerLeft}>
-            <Text style={[styles.facilityName, isRecommended && styles.facilityNameRecommended]}>
-              {item.facility.name}
-            </Text>
-            <Text style={styles.facilityTypeAndDistrict}>
-              {item.facility.type.replace(/_/g, ' ')} · {item.facility.district}
-            </Text>
-          </View>
+          <Text style={[styles.facilityName, isRecommended && styles.facilityNameRecommended]}>
+            {item.facility.name}
+          </Text>
+          <Text style={styles.facilityTypeAndDistrict}>
+            {item.facility.type.replace(/_/g, ' ')} · {item.facility.district}
+          </Text>
         </View>
 
-        {/* Distance Display (Truthful - Never 0 km away) */}
-        <View style={styles.distanceRow}>
-          <AppIcon name="location" size="xs" color={colors.primaryDark} />
-          <Text style={styles.distanceLabel}>{formattedDistance}</Text>
-        </View>
-
-        {/* OPERATIONAL AVAILABILITY CONTAINER */}
-        <View style={[styles.capacitySection, isStale && styles.capacitySectionStale]}>
-          <Text style={styles.capacitySectionHeader}>AVAILABILITY</Text>
-
-          {hasReportedCapacity ? (
-            <View style={styles.capacityDataRow}>
-              <Text style={styles.capacityCountText}>
-                {item.reportedAvailable} beds reported
-              </Text>
-              <Text style={[styles.capacityFreshnessText, isStale && styles.capacityFreshnessStale]}>
-                {isStale
-                  ? `⚠ Updated ${item.freshnessLabel ? item.freshnessLabel.replace(/^Updated\s+/i, '') : 'some hours ago'}`
-                  : `Updated ${item.freshnessLabel ? item.freshnessLabel.replace(/^Updated\s+/i, '') : 'recently'}`}
+        {/* Operational Availability Container (§32, §33) */}
+        {hasReportedCapacity ? (
+          <View style={[styles.availabilityLine, isStale && styles.availabilityLineStale]}>
+            <View style={styles.availabilityHeaderRow}>
+              <View style={[styles.statusDot, isStale ? styles.statusDotStale : styles.statusDotFresh]} />
+              <Text style={styles.availabilityText}>
+                {item.reportedAvailable} beds reported · {item.freshnessLabel ? item.freshnessLabel.replace(/^Updated\s+/i, '') : 'recently'}
               </Text>
             </View>
-          ) : (
-            <View style={styles.unknownCapacityBox}>
-              <Text style={styles.unknownCapacityText}>
-                No recent capacity report.
+            {isStale && (
+              <Text style={styles.availabilityStaleNotice}>
+                Availability may have changed. Please confirm before travelling.
               </Text>
-              <Text style={styles.unknownCapacitySubText}>
-                Please confirm before travel.
+            )}
+          </View>
+        ) : (
+          <View style={styles.noReportLine}>
+            <View style={styles.availabilityHeaderRow}>
+              <View style={[styles.statusDot, styles.statusDotUnknown]} />
+              <Text style={styles.noReportText}>
+                No recent capacity report · Confirm before travelling
               </Text>
             </View>
-          )}
-
-          {isStale && hasReportedCapacity && (
-            <Text style={styles.staleWarningText}>
-              Availability may have changed.
-            </Text>
-          )}
-        </View>
-
-        {/* Clinical Capabilities Summary */}
-        <View style={styles.capabilitiesRow}>
-          <View style={styles.capabilityItem}>
-            <Text style={styles.checkIcon}>✓</Text>
-            <Text style={styles.capabilityText}>
-              {getFriendlyService(careNeed?.requiredService, careNeed?.requiredSpecialty)}
-            </Text>
           </View>
-          <View style={styles.capabilityItem}>
-            <Text style={styles.checkIcon}>✓</Text>
-            <Text style={styles.capabilityText}>
-              {getFriendlyBedType(careNeed?.requiredBedType)}
-            </Text>
-          </View>
-        </View>
+        )}
 
-        {/* EXACTLY ONE PRIMARY ACTION: View facility */}
+        {/* Clinical Capabilities Summary (Max 3 + "+ N more" per §34) */}
+        {clinicalReasons.length > 0 && (
+          <View style={styles.capabilitiesSummaryRow}>
+            {clinicalReasons.slice(0, 3).map((reason, idx) => (
+              <View key={idx} style={styles.compactCapabilityTag}>
+                <Text style={styles.checkIcon}>✓</Text>
+                <Text style={styles.compactCapabilityTagText} numberOfLines={1}>
+                  {reason}
+                </Text>
+              </View>
+            ))}
+            {clinicalReasons.length > 3 && (
+              <Text style={styles.moreCapabilitiesText}>
+                +{clinicalReasons.length - 3} more
+              </Text>
+            )}
+          </View>
+        )}
+
+        {/* EXACTLY ONE PRIMARY ACTION: View facility (48dp touch target) */}
         <View style={styles.actionContainer}>
           <AppButton
             title="View facility"
             onPress={() => handleViewDetails(item)}
             variant={isRecommended ? 'primary' : 'outline'}
-            size="sm"
+            size="md"
             style={styles.singleActionButton}
           />
         </View>
@@ -455,20 +519,31 @@ export const FacilityMatchScreen: React.FC = () => {
     ? `${patient.demographics?.firstName || ''} ${patient.demographics?.lastName || ''}`.trim()
     : patientName;
 
-  return (
-    <AppShell showSyncStatus={false} statusBarStyle="dark" style={styles.container}>
-      <View style={{ paddingTop: topInset }}>
-        <AppHeader
-          title="Where should I go?"
-          subtitle={patientDisplayName ? `Care need for ${patientDisplayName}` : 'Find healthcare facilities'}
-          onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
-        />
-      </View>
+  const renderListHeader = () => (
+    <View style={styles.listHeaderWrapper}>
+      {/* COMPACT CARE NEED & LOCATION HIERARCHY (§14) */}
+      <View style={styles.hierarchyCard}>
+        <View style={styles.hierarchyHeaderRow}>
+          <Text style={styles.careNeedIntro}>FOR YOUR CARE NEED</Text>
+          <TouchableOpacity
+            style={styles.useLocationBtn}
+            onPress={handleUseMyLocation}
+            disabled={locating}
+            accessibilityRole="button"
+            accessibilityLabel="Use device location"
+          >
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <>
+                <AppIcon name="location" size="xs" color={colors.primaryDark} />
+                <Text style={styles.useLocationBtnText}>Use GPS</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
 
-      <ScreenContainer scrollable={false} style={styles.screenContent}>
-        {/* COMPACT CARE NEED & LOCATION HIERARCHY */}
-        <View style={styles.hierarchyCard}>
-          <Text style={styles.careNeedIntro}>Based on your care need:</Text>
+        <View style={styles.chipsAndLocationRow}>
           <View style={styles.chipRow}>
             <View style={styles.careNeedChip}>
               <Text style={styles.chipText}>
@@ -482,200 +557,289 @@ export const FacilityMatchScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Location control */}
-          <View style={styles.locationControlRow}>
-            <View style={styles.currentLocationInfo}>
-              <AppIcon name="location" size="xs" color={colors.textSecondary} />
-              <Text style={styles.currentLocationText} numberOfLines={1}>
-                {userLocation.label || 'Karjat, Raigad'}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.useLocationBtn}
-              onPress={handleUseMyLocation}
-              disabled={locating}
-              accessibilityRole="button"
-              accessibilityLabel="Use device location"
-            >
-              {locating ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : (
-                <>
-                  <AppIcon name="location" size="xs" color={colors.primary} />
-                  <Text style={styles.useLocationBtnText}>Use my location</Text>
-                </>
-              )}
-            </TouchableOpacity>
+          <View style={styles.currentLocationInfo}>
+            <AppIcon name="location" size="xs" color={colors.textMuted} />
+            <Text style={styles.currentLocationText} numberOfLines={1}>
+              {userLocation.label || 'Karjat, Raigad'}
+            </Text>
           </View>
         </View>
+      </View>
 
-        {/* SEARCH & FILTER TOOLBAR */}
-        <View style={styles.searchToolbar}>
-          <View style={styles.searchBar}>
-            <AppIcon name="search" size="xs" color={colors.textSecondary} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t('facilities.searchPlaceholder', { defaultValue: 'Search hospitals, PHCs or facilities' })}
-              placeholderTextColor={colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              accessibilityLabel="Search hospitals and healthcare facilities"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setSearchQuery('')}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityLabel="Clear search text"
-              >
-                <AppIcon name="close" size="xs" color={colors.textSecondary} />
-              </TouchableOpacity>
-            )}
-          </View>
+      {/* SEARCH BAR */}
+      <View style={styles.searchToolbar}>
+        <View style={styles.searchBar}>
+          <AppIcon name="search" size="xs" color={colors.textSecondary} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={t('facilities.searchPlaceholder', { defaultValue: 'Search hospitals, PHCs or facilities' })}
+            placeholderTextColor={colors.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search hospitals and healthcare facilities"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Clear search text"
+            >
+              <AppIcon name="close" size="xs" color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
 
-          {/* Quick Filter & Sort Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsScroll}
+      {/* UNIFIED FILTER & SCOPE SURFACE (De-congested, unified control card) */}
+      <View style={styles.filterSurface}>
+        {/* PRIMARY VIEW MODE TABS: All vs Recommended (§5, §7, §8, §12) */}
+        <View style={styles.primaryTabsContainer}>
+          <TouchableOpacity
+            style={[styles.primaryTab, viewMode === 'ALL' && styles.primaryTabActive]}
+            onPress={() => setViewMode('ALL')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'ALL' }}
+            accessibilityLabel={`All facilities, ${allCount} in current scope`}
           >
-            <TouchableOpacity
-              style={[styles.filterChip, filterType === 'ALL' && styles.filterChipActive]}
-              onPress={() => setFilterType('ALL')}
-            >
-              <Text style={[styles.filterChipText, filterType === 'ALL' && styles.filterChipTextActive]}>
-                {t('facilities.filterAll', { defaultValue: 'All' })}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.filterChip, filterType === 'HOSPITAL' && styles.filterChipActive]}
-              onPress={() => setFilterType('HOSPITAL')}
-            >
-              <Text style={[styles.filterChipText, filterType === 'HOSPITAL' && styles.filterChipTextActive]}>
-                {t('facilities.filterHospitals', { defaultValue: 'Hospitals' })}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.filterChip, filterType === 'CHC_SDH' && styles.filterChipActive]}
-              onPress={() => setFilterType('CHC_SDH')}
-            >
-              <Text style={[styles.filterChipText, filterType === 'CHC_SDH' && styles.filterChipTextActive]}>
-                {t('facilities.filterChcSdh', { defaultValue: 'CHC / SDH' })}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.filterChip, filterType === 'PHC' && styles.filterChipActive]}
-              onPress={() => setFilterType('PHC')}
-            >
-              <Text style={[styles.filterChipText, filterType === 'PHC' && styles.filterChipTextActive]}>
-                {t('facilities.filterPhc', { defaultValue: 'PHC' })}
-              </Text>
-            </TouchableOpacity>
-
-            <View style={styles.chipDivider} />
-
-            <TouchableOpacity
-              style={[styles.sortChip, sortBy === 'recommended' && styles.sortChipActive]}
-              onPress={() => setSortBy('recommended')}
-            >
-              <Text style={[styles.sortChipText, sortBy === 'recommended' && styles.sortChipTextActive]}>
-                {t('facilities.sortRecommended', { defaultValue: 'Recommended' })}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.sortChip, sortBy === 'nearest' && styles.sortChipActive]}
-              onPress={() => setSortBy('nearest')}
-            >
-              <Text style={[styles.sortChipText, sortBy === 'nearest' && styles.sortChipTextActive]}>
-                {t('facilities.sortNearest', { defaultValue: 'Nearest' })}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.sortChip, sortBy === 'recently_reported' && styles.sortChipActive]}
-              onPress={() => setSortBy('recently_reported')}
-            >
-              <Text style={[styles.sortChipText, sortBy === 'recently_reported' && styles.sortChipTextActive]}>
-                {t('facilities.sortRecentlyReported', { defaultValue: 'Recent' })}
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-
-        {/* UNCOLLIDED SECTION HEADING (STACKED DESIGN) */}
-        <View style={styles.sectionHeadingContainer}>
-          <View style={styles.sectionHeadingTitleRow}>
-            <Text style={styles.sectionHeadingText}>
-              {debouncedQuery.trim()
-                ? t('facilities.searchResults', { defaultValue: 'SEARCH RESULTS' })
-                : t('facilities.recommendedFacilities', { defaultValue: 'RECOMMENDED FACILITIES' })}
+            <Text style={[styles.primaryTabText, viewMode === 'ALL' && styles.primaryTabTextActive]}>
+              All
             </Text>
-            <View style={styles.countBadge}>
-              <Text style={styles.countBadgeText}>
-                {filteredCandidates.length === 1
-                  ? t('facilities.facilitiesFoundSingle', { defaultValue: '1 facility' })
-                  : t('facilities.facilitiesFound', { count: filteredCandidates.length, defaultValue: `${filteredCandidates.length} facilities` })}
+            <View style={[styles.tabBadge, viewMode === 'ALL' && styles.tabBadgeActive]}>
+              <Text style={[styles.tabBadgeText, viewMode === 'ALL' && styles.tabBadgeTextActive]}>
+                {allCount}
               </Text>
             </View>
-          </View>
-          <Text style={styles.syncHintText}>
-            {!isOnline
-              ? 'Offline · Cached catalogue'
-              : t('facilities.availabilityNotice', { defaultValue: 'Reported by facilities; recency may vary' })}
-          </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.primaryTab, viewMode === 'RECOMMENDED' && styles.primaryTabActive]}
+            onPress={() => setViewMode('RECOMMENDED')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: viewMode === 'RECOMMENDED' }}
+            accessibilityLabel={`Recommended facilities, ${recommendedCount} match your care need`}
+          >
+            <Text style={[styles.primaryTabText, viewMode === 'RECOMMENDED' && styles.primaryTabTextActive]}>
+              Recommended
+            </Text>
+            <View style={[styles.tabBadge, viewMode === 'RECOMMENDED' && styles.tabBadgeActive]}>
+              <Text style={[styles.tabBadgeText, viewMode === 'RECOMMENDED' && styles.tabBadgeTextActive]}>
+                {recommendedCount}
+              </Text>
+            </View>
+          </TouchableOpacity>
         </View>
 
-        {loading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Evaluating facility capabilities & capacity...</Text>
-          </View>
-        ) : filteredCandidates.length === 0 ? (
-          <View style={styles.centered}>
-            <Text style={styles.emptyTitle}>
-              {debouncedQuery.trim()
-                ? `No facilities matching "${debouncedQuery}"`
-                : 'No matching facilities found'}
+        {/* FACILITY TYPE FILTER CHIPS (§11, §12 — Min 48dp touch targets, unclipped) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          nestedScrollEnabled={true}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.typeChipsScroll}
+        >
+          <TouchableOpacity
+            style={[styles.typeChip, filterType === 'ALL' && styles.typeChipActive]}
+            onPress={() => setFilterType('ALL')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter all types"
+          >
+            <Text style={[styles.typeChipText, filterType === 'ALL' && styles.typeChipTextActive]}>
+              All Types
             </Text>
-            <Text style={styles.emptySubtitle}>
-              {debouncedQuery.trim()
-                ? 'Try clearing your search or filters.'
-                : 'Try broadening your search area or adjusting the required care level.'}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.typeChip, filterType === 'HOSPITAL' && styles.typeChipActive]}
+            onPress={() => setFilterType('HOSPITAL')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter hospitals"
+          >
+            <Text style={[styles.typeChipText, filterType === 'HOSPITAL' && styles.typeChipTextActive]}>
+              Hospitals
             </Text>
-            {(debouncedQuery.trim() || filterType !== 'ALL' || sortBy !== 'recommended') && (
-              <TouchableOpacity
-                style={styles.clearSearchBtn}
-                onPress={() => {
-                  setSearchQuery('');
-                  setFilterType('ALL');
-                  setSortBy('recommended');
-                }}
-              >
-                <Text style={styles.clearSearchBtnText}>Reset filters & search</Text>
-              </TouchableOpacity>
-            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.typeChip, filterType === 'CHC_SDH' && styles.typeChipActive]}
+            onPress={() => setFilterType('CHC_SDH')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter CHC and SDH"
+          >
+            <Text style={[styles.typeChipText, filterType === 'CHC_SDH' && styles.typeChipTextActive]}>
+              CHC / SDH
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.typeChip, filterType === 'PHC' && styles.typeChipActive]}
+            onPress={() => setFilterType('PHC')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter PHC"
+          >
+            <Text style={[styles.typeChipText, filterType === 'PHC' && styles.typeChipTextActive]}>
+              PHC
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.chipDivider} />
+
+          <TouchableOpacity
+            style={[styles.sortChip, sortBy === 'nearest' && styles.sortChipActive]}
+            onPress={() => {
+              if (sortBy === 'nearest') {
+                setSortBy('recommended');
+              } else {
+                setSortBy('nearest');
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Sort by nearest"
+          >
+            <Text style={[styles.sortChipText, sortBy === 'nearest' && styles.sortChipTextActive]}>
+              Nearest
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.sortChip, sortBy === 'recently_reported' && styles.sortChipActive]}
+            onPress={() => {
+              if (sortBy === 'recently_reported') {
+                setSortBy('recommended');
+              } else {
+                setSortBy('recently_reported');
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Sort by recently reported"
+          >
+            <Text style={[styles.sortChipText, sortBy === 'recently_reported' && styles.sortChipTextActive]}>
+              Recent Report
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+
+      {/* SEMANTIC SECTION HEADING & TRUTHFUL COUNT (§5, §59) */}
+      <View style={styles.sectionHeadingContainer}>
+        <View style={styles.sectionHeadingTitleRow}>
+          <Text style={styles.sectionHeadingText}>
+            {debouncedQuery.trim()
+              ? t('facilities.searchResults', { defaultValue: 'SEARCH RESULTS' })
+              : viewMode === 'RECOMMENDED'
+              ? t('facilities.recommendedFacilities', { defaultValue: 'RECOMMENDED FOR YOUR CARE NEED' })
+              : filterType === 'HOSPITAL'
+              ? t('facilities.filterHospitals', { defaultValue: 'HOSPITALS' })
+              : filterType === 'CHC_SDH'
+              ? t('facilities.filterChcSdh', { defaultValue: 'COMMUNITY & SUB-DISTRICT HOSPITALS' })
+              : filterType === 'PHC'
+              ? t('facilities.filterPhc', { defaultValue: 'PRIMARY HEALTH CENTRES' })
+              : t('facilities.facilities', { defaultValue: 'FACILITIES' })}
+          </Text>
+          <View style={styles.countBadge}>
+            <Text style={styles.countBadgeText}>
+              {filteredCandidates.length === 1
+                ? t('facilities.facilitiesFoundSingle', { defaultValue: '1 facility' })
+                : t('facilities.facilitiesFound', { count: filteredCandidates.length, defaultValue: `${filteredCandidates.length} facilities` })}
+            </Text>
           </View>
-        ) : (
-          <FlatList
-            data={filteredCandidates}
-            keyExtractor={(item) => item.facility.id}
-            renderItem={renderCandidateCard}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-            initialNumToRender={8}
-            maxToRenderPerBatch={10}
-            windowSize={5}
-            removeClippedSubviews={Platform.OS === 'android'}
-            ListFooterComponent={
+        </View>
+        <Text style={styles.syncHintText}>
+          {!isOnline
+            ? t('facilities.showingSavedOffline', { defaultValue: 'Showing saved facility information.' })
+            : t('facilities.availabilityNotice', { defaultValue: 'Availability is reported by facilities and may vary in recency.' })}
+        </Text>
+      </View>
+    </View>
+  );
+
+  const renderListEmpty = () => {
+    if (loading) {
+      return (
+        <View style={styles.emptyContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={styles.loadingText}>Evaluating facility capabilities & capacity...</Text>
+        </View>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Text style={[styles.emptyTitle, { color: colors.error || '#D32F2F' }]}>
+            Unable to load facility directory
+          </Text>
+          <Text style={styles.emptySubtitle}>{loadError}</Text>
+          <TouchableOpacity
+            style={[styles.clearSearchBtn, { marginTop: 16 }]}
+            onPress={() => loadData()}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading facilities"
+          >
+            <Text style={styles.clearSearchBtnText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.emptyContainer}>
+        <Text style={styles.emptyTitle}>
+          {debouncedQuery.trim()
+            ? `No facilities matching "${debouncedQuery}"`
+            : 'No matching facilities found'}
+        </Text>
+        <Text style={styles.emptySubtitle}>
+          {debouncedQuery.trim()
+            ? 'Try clearing your search or filters.'
+            : 'Try broadening your search area or adjusting the required care level.'}
+        </Text>
+        {(debouncedQuery.trim() || filterType !== 'ALL' || sortBy !== 'recommended') && (
+          <TouchableOpacity
+            style={styles.clearSearchBtn}
+            onPress={() => {
+              setSearchQuery('');
+              setFilterType('ALL');
+              setSortBy('recommended');
+            }}
+          >
+            <Text style={styles.clearSearchBtnText}>Reset filters & search</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <AppShell showSyncStatus={false} statusBarStyle="dark" style={styles.container}>
+      {/* Top Header without duplicate safe-area inset (§12, §13) */}
+      <AppHeader
+        title="Where should I go?"
+        subtitle={patientDisplayName ? `Care need for ${patientDisplayName}` : 'Find healthcare facilities'}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+      />
+
+      <View style={styles.screenContent}>
+        <FlatList
+          data={loading || loadError ? [] : filteredCandidates}
+          keyExtractor={(item) => item.facility.id}
+          renderItem={renderCandidateCard}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={8}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          ListHeaderComponent={renderListHeader}
+          ListEmptyComponent={renderListEmpty}
+          ListFooterComponent={
+            !loading && !loadError && filteredCandidates.length > 0 ? (
               <View style={styles.disclaimerContainer}>
                 <Text style={styles.disclaimerText}>{FRESHNESS_POLICY.DISCLAIMER}</Text>
               </View>
-            }
-          />
-        )}
-      </ScreenContainer>
+            ) : null
+          }
+        />
+      </View>
     </AppShell>
   );
 };
@@ -687,95 +851,113 @@ const styles = StyleSheet.create({
   },
   screenContent: {
     flex: 1,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: spacing.xxl,
+  },
+  listHeaderWrapper: {
+    marginBottom: 4,
   },
   hierarchyCard: {
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: layout.borderRadiusMd,
-    marginBottom: spacing.sm,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    marginBottom: 8,
     borderWidth: 1,
-    borderColor: colors.borderLight,
-    ...layout.cardShadow,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  hierarchyHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
   },
   careNeedIntro: {
     ...typography.captionBold,
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginBottom: spacing.xs,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 11,
+    color: colors.textMuted,
+    letterSpacing: 0.6,
+  },
+  chipsAndLocationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
+    gap: 6,
+    flexShrink: 1,
   },
   careNeedChip: {
-    backgroundColor: colors.surfaceSubtle,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
+    backgroundColor: '#F0FDFA',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: layout.borderRadiusPill,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: '#CCFBF1',
   },
   chipText: {
     ...typography.captionBold,
-    fontSize: 12,
+    fontSize: 11,
     color: colors.primaryDark,
-  },
-  locationControlRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
   },
   currentLocationInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    flex: 1,
-    marginRight: spacing.sm,
   },
   currentLocationText: {
     ...typography.caption,
-    fontSize: 12,
+    fontSize: 11,
     color: colors.textSecondary,
-    flex: 1,
+    maxWidth: 140,
   },
   useLocationBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.primaryLight,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
+    backgroundColor: '#F0FDFA',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: layout.borderRadiusPill,
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
   },
   useLocationBtnText: {
     ...typography.captionBold,
     fontSize: 11,
     color: colors.primaryDark,
   },
-  // Search & Filter Toolbar
+  // Search Toolbar
   searchToolbar: {
-    marginBottom: spacing.xs,
-    gap: 6,
+    marginBottom: 8,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusMd,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: Platform.OS === 'ios' ? 8 : 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
     borderWidth: 1,
-    borderColor: colors.borderLight,
+    borderColor: '#E2E8F0',
     gap: 8,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   searchInput: {
     flex: 1,
@@ -784,49 +966,119 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     padding: 0,
   },
-  chipsScroll: {
+  // Unified Filter Surface
+  filterSurface: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  primaryTabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 8,
+  },
+  primaryTab: {
+    flex: 1,
+    minHeight: 36,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 8,
+  },
+  primaryTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  primaryTabText: {
+    ...typography.captionBold,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  primaryTabTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  tabBadge: {
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
+  },
+  tabBadgeActive: {
+    backgroundColor: '#CCFBF1',
+  },
+  tabBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  tabBadgeTextActive: {
+    color: colors.primaryDark,
+  },
+  // Type filter scroll & chips
+  typeChipsScroll: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 2,
   },
-  filterChip: {
-    backgroundColor: colors.surfaceSubtle,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  typeChip: {
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 12,
+    minHeight: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderRadius: layout.borderRadiusPill,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: '#E2E8F0',
   },
-  filterChipActive: {
-    backgroundColor: colors.primaryLight,
+  typeChipActive: {
+    backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
-  filterChipText: {
+  typeChipText: {
     ...typography.captionBold,
     fontSize: 11,
     color: colors.textSecondary,
   },
-  filterChipTextActive: {
-    color: colors.primaryDark,
+  typeChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   chipDivider: {
     width: 1,
     height: 18,
-    backgroundColor: colors.borderLight,
-    marginHorizontal: 4,
+    backgroundColor: '#E2E8F0',
+    marginHorizontal: 3,
   },
   sortChip: {
-    backgroundColor: colors.surface,
+    backgroundColor: '#F8FAFC',
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    minHeight: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderRadius: layout.borderRadiusPill,
     borderWidth: 1,
-    borderColor: colors.borderLight,
+    borderColor: '#E2E8F0',
   },
   sortChipActive: {
-    backgroundColor: '#E8F5E9',
-    borderColor: '#2E7D32',
+    backgroundColor: '#ECFDF5',
+    borderColor: '#10B981',
   },
   sortChipText: {
     ...typography.captionBold,
@@ -834,34 +1086,35 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   sortChipTextActive: {
-    color: '#1B5E20',
+    color: '#047857',
+    fontWeight: '700',
   },
 
-  // Stacked uncollided section heading
+  // Semantic section heading
   sectionHeadingContainer: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.xs,
+    marginTop: 2,
+    marginBottom: 8,
     paddingHorizontal: 2,
-    gap: 2,
   },
   sectionHeadingTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 2,
   },
   sectionHeadingText: {
     ...typography.captionBold,
-    fontSize: 12,
-    color: colors.textPrimary,
+    fontSize: 11,
+    color: colors.textSecondary,
     letterSpacing: 0.6,
   },
   countBadge: {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: layout.borderRadiusPill,
     borderWidth: 1,
-    borderColor: colors.borderLight,
+    borderColor: '#E2E8F0',
   },
   countBadgeText: {
     ...typography.captionBold,
@@ -870,9 +1123,16 @@ const styles = StyleSheet.create({
   },
   syncHintText: {
     ...typography.caption,
-    fontSize: 11,
-    color: colors.textSecondary,
-    lineHeight: 15,
+    fontSize: 10,
+    color: colors.textMuted,
+    lineHeight: 14,
+  },
+  emptyContainer: {
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
   clearSearchBtn: {
     marginTop: spacing.md,
@@ -886,49 +1146,82 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.primaryDark,
   },
-  listContent: {
-    paddingBottom: spacing.xxl,
-  },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusMd,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
     borderWidth: 1,
-    position: 'relative',
-    ...layout.cardShadow,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardRecommended: {
-    borderColor: colors.primary,
-    borderWidth: 2,
+    borderColor: '#99F6E4',
+    borderLeftWidth: 4,
+    borderLeftColor: colors.primary,
     backgroundColor: '#FFFFFF',
   },
   cardSecondary: {
-    borderColor: colors.borderLight,
+    borderColor: '#E2E8F0',
     borderWidth: 1,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
   },
   recommendedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.primary,
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.sm,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: layout.borderRadiusPill,
-    marginBottom: spacing.xs,
+    borderRadius: 6,
   },
   recommendedBadgeText: {
     ...typography.captionBold,
     fontSize: 10,
-    color: '#FFFFFF',
+    color: colors.primaryDark,
     letterSpacing: 0.5,
+  },
+  typeBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  typeBadgeText: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+  },
+  distanceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  distanceBadgeText: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textPrimary,
   },
   cardHeader: {
     marginBottom: 4,
-  },
-  headerLeft: {
-    flex: 1,
   },
   facilityName: {
     ...typography.cardHeading,
@@ -945,104 +1238,109 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 1,
   },
-  distanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginVertical: spacing.xs,
-  },
-  distanceLabel: {
-    ...typography.captionBold,
-    fontSize: 12,
-    color: colors.textPrimary,
-  },
-  capacitySection: {
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: layout.borderRadiusSm,
-    padding: spacing.sm,
-    marginVertical: spacing.xs,
+  availabilityLine: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginVertical: 6,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: '#E2E8F0',
   },
-  capacitySectionStale: {
+  availabilityLineStale: {
     backgroundColor: colors.warningBg,
     borderColor: colors.warningBorder,
   },
-  capacitySectionHeader: {
-    ...typography.captionBold,
-    fontSize: 10,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  capacityDataRow: {
+  availabilityHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
-  capacityCountText: {
-    ...typography.bodyBold,
-    fontSize: 13,
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusDotFresh: {
+    backgroundColor: colors.success,
+  },
+  statusDotStale: {
+    backgroundColor: colors.warning,
+  },
+  statusDotUnknown: {
+    backgroundColor: colors.textDisabled,
+  },
+  availabilityText: {
+    ...typography.captionBold,
+    fontSize: 11,
     color: colors.textPrimary,
   },
-  capacityFreshnessText: {
+  availabilityStaleNotice: {
     ...typography.caption,
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  capacityFreshnessStale: {
-    color: colors.warningText,
-    fontWeight: '600',
-  },
-  staleWarningText: {
-    ...typography.caption,
-    fontSize: 11,
+    fontSize: 10,
     color: colors.warningText,
     marginTop: 2,
+    marginLeft: 12,
   },
-  unknownCapacityBox: {
-    gap: 1,
+  noReportLine: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginVertical: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  unknownCapacityText: {
-    ...typography.bodyMedium,
-    fontSize: 12,
-    color: colors.textPrimary,
-    fontWeight: '600',
-  },
-  unknownCapacitySubText: {
+  noReportText: {
     ...typography.caption,
     fontSize: 11,
     color: colors.textSecondary,
   },
-  capabilitiesRow: {
+  capabilitiesSummaryRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginVertical: spacing.xs,
+    alignItems: 'center',
+    gap: 6,
+    marginVertical: 4,
   },
-  capabilityItem: {
+  compactCapabilityTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   checkIcon: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: colors.successText,
   },
-  capabilityText: {
+  compactCapabilityTagText: {
     ...typography.caption,
-    fontSize: 12,
+    fontSize: 11,
     color: colors.textPrimary,
+    maxWidth: 160,
+  },
+  moreCapabilitiesText: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.primaryDark,
+    marginLeft: 2,
   },
   actionContainer: {
-    marginTop: spacing.xs,
-    paddingTop: spacing.xs,
+    marginTop: 6,
+    paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    borderTopColor: '#F1F5F9',
   },
   singleActionButton: {
     width: '100%',
+    minHeight: 42,
+    borderRadius: 10,
   },
   centered: {
     flex: 1,

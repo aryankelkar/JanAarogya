@@ -439,9 +439,11 @@ export const VisitAssessmentResultScreen: React.FC<VisitAssessmentResultScreenPr
             <View style={styles.findingTile}>
               <Text style={styles.findingLabel}>Body Temperature</Text>
               <Text style={styles.findingValue}>
-                {persistedVitals?.temperatureFahrenheit
-                  ? `${persistedVitals.temperatureFahrenheit}°F`
-                  : t('assessmentResult.notRecorded', { defaultValue: 'Not recorded' })}
+                {persistedVitals?.temperatureCelsius
+                  ? `${persistedVitals.temperatureCelsius}°C`
+                  : persistedVitals?.temperatureFahrenheit
+                    ? `${(((persistedVitals.temperatureFahrenheit - 32) * 5) / 9).toFixed(1)}°C (${persistedVitals.temperatureFahrenheit}°F)`
+                    : t('assessmentResult.notRecorded', { defaultValue: 'Not recorded' })}
               </Text>
             </View>
 

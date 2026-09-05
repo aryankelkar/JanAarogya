@@ -64,6 +64,8 @@ export async function getVitalsByPatient(patientId: string): Promise<Vitals[]> {
       heartRate: r.heart_rate ?? values.heartRate,
       spO2: r.sp_o2 ?? values.spO2 ?? (values as any).sp_o2 ?? (values as any).oxygenSaturation ?? undefined,
       temperatureFahrenheit: r.temperature_f ?? values.temperatureFahrenheit,
+      temperatureCelsius: values.temperatureCelsius ?? (r.temperature_f != null ? parseFloat((((r.temperature_f - 32) * 5) / 9).toFixed(1)) : undefined),
+      temperatureUnit: values.temperatureUnit ?? 'C',
       respiratoryRate: r.respiratory_rate ?? values.respiratoryRate,
       bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? values.bloodGlucoseMgDl,
       values,

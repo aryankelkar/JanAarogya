@@ -36,7 +36,7 @@ import { facilityCapabilityRepository } from '../../../storage/repositories/faci
 import { facilityCapacityRepository } from '../../../storage/repositories/facilityCapacityRepository';
 import { careNeedRepository } from '../../../storage/repositories/careNeedRepository';
 import { locationService } from '../../../services/locationService';
-import { facilityActionService } from '../services/facilityActionService';
+import { facilityActionService, formatCapabilityName } from '../services/facilityActionService';
 import { formatRecencyLabel } from '../services/capacityFreshness';
 import { useSessionStore } from '../../../core/sessionStore';
 import {
@@ -302,7 +302,7 @@ export const FacilityDetailScreen: React.FC = () => {
             {hasReportedCapacity && reportedAvailable !== null ? (
               <View style={[styles.availabilityBox, isStale && styles.availabilityBoxStale]}>
                 <Text style={styles.availabilityNumber}>
-                  {reportedAvailable} {t('facilities.generalWardBedsReported', { count: reportedAvailable, defaultValue: 'general-ward beds reported available' })}
+                  {t('facilities.generalWardBedsReported', { count: reportedAvailable, defaultValue: `${reportedAvailable} general-ward beds reported available` })}
                 </Text>
                 <Text style={[styles.recencyLabel, isStale && styles.recencyLabelStale]}>
                   {isStale
@@ -362,9 +362,11 @@ export const FacilityDetailScreen: React.FC = () => {
                 <View style={styles.mismatchItemRow}>
                   <Text style={styles.mismatchCross}>✕</Text>
                   <Text style={styles.mismatchText}>
-                    {t('facilities.mismatchReason', {
-                      defaultValue: 'This facility does not have the required specialized care capability.',
-                    })}
+                    {candidate?.warnings && candidate.warnings.length > 0
+                      ? (candidate.warnings.find((w) => w.includes('not available') || w.includes('not registered')) || candidate.warnings[0])
+                      : t('facilities.mismatchReason', {
+                          defaultValue: 'General ward bed care is not available at this facility.',
+                        })}
                   </Text>
                 </View>
               )}
@@ -403,10 +405,12 @@ export const FacilityDetailScreen: React.FC = () => {
                   <Text style={styles.infoKeySub}>{t('facilities.administrativeBaseline', { defaultValue: 'Administrative baseline' })}</Text>
                 </View>
                 <Text style={styles.infoVal}>
-                  {t('facilities.totalSanctionedBeds', {
-                    count: fac.bedCapacity || 50,
-                    defaultValue: `${fac.bedCapacity || 50} total sanctioned beds`,
-                  })}
+                  {fac.bedCapacity && fac.bedCapacity > 0
+                    ? t('facilities.totalSanctionedBeds', {
+                        count: fac.bedCapacity,
+                        defaultValue: `${fac.bedCapacity} total sanctioned beds`,
+                      })
+                    : t('facilities.subCentreBaseline', { defaultValue: 'Primary / Sub-Centre baseline' })}
                 </Text>
               </View>
             </View>
@@ -417,10 +421,10 @@ export const FacilityDetailScreen: React.FC = () => {
                   {t('facilities.clinicalCapabilities', { defaultValue: 'Key Clinical Capabilities' })}
                 </Text>
                 <View style={styles.capabilitiesPillWrap}>
-                  {capabilities.slice(0, 6).map((c) => (
+                  {capabilities.slice(0, 8).map((c) => (
                     <View key={c.id || c.capabilityCode} style={styles.capabilityPill}>
                       <Text style={styles.capabilityPillText}>
-                        {c.capabilityCode.replace(/_/g, ' ')}
+                        {formatCapabilityName(c.capabilityCode)}
                       </Text>
                     </View>
                   ))}
@@ -460,9 +464,9 @@ export const FacilityDetailScreen: React.FC = () => {
                     color={hasVerifiedCoords ? colors.success : colors.warningText}
                   />
                   <Text style={styles.mapProvenanceText}>
-                    {hasVerifiedCoords
+                    {hasVerifiedCoords && fac.coordinateConfidence === 'HIGH'
                       ? t('facilities.locationVerified', { defaultValue: 'Location verified from official facility record' })
-                      : t('facilities.locationApproximate', { defaultValue: 'Approximate location · Verification pending' })}
+                      : t('facilities.addressOfficialRecord', { defaultValue: 'Address from official facility record' })}
                   </Text>
                 </View>
               </View>

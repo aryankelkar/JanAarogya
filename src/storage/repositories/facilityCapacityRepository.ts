@@ -13,7 +13,6 @@ import {
   CapacityStatus,
   ReceivingStatus,
 } from '../../types/domain';
-import { logger } from '../../core/logger';
 
 interface FacilityCapacityRow {
   id: string;
@@ -240,56 +239,12 @@ export const facilityCapacityRepository = {
   },
 
   /**
-   * Seed verified initial baseline capacity for demo/primary facilities.
+   * Seed verified initial baseline capacity for all catalogue facilities.
+   * Delegates to the centralized, mutex-protected facilityInitializationService.
    */
   async seedInitialCapacity(): Promise<void> {
-    const db = await getDatabase();
-    const existing = await db.getFirstAsync<{ count: number }>(
-      `SELECT COUNT(*) as count FROM facility_capacity;`
-    );
-    if (existing && existing.count > 0) return;
-
-    // Seed Karjat SDH: General Bed reported 18 minutes ago (FRESH)
-    const freshTimestamp = new Date(Date.now() - 18 * 60 * 1000).toISOString();
-    await this.recordCapacityUpdate({
-      facilityId: 'fac_karjat_sdh',
-      capacityType: 'GENERAL_BED',
-      total: 50,
-      occupied: 42,
-      reserved: 0,
-      blocked: 0,
-      reportedBy: 'DOC-MH-PUN-001',
-      receivingStatus: 'ACCEPTING',
-      source: 'facility_staff',
-    });
-
-    // Update reported_at manually to 18 min ago for accurate freshness demo
-    await db.runAsync(
-      `UPDATE facility_capacity SET reported_at = ? WHERE id = ?;`,
-      freshTimestamp,
-      'cap_fac_karjat_sdh_general_bed'
-    );
-
-    // Seed Alibag DH: ICU Bed (AGING - 1 hr 45 min ago)
-    const agingTimestamp = new Date(Date.now() - 105 * 60 * 1000).toISOString();
-    await this.recordCapacityUpdate({
-      facilityId: 'fac_alibag_dh',
-      capacityType: 'ICU_BED',
-      total: 10,
-      occupied: 7,
-      reserved: 1,
-      blocked: 0,
-      reportedBy: 'DOC-ALIBAG-002',
-      receivingStatus: 'ACCEPTING',
-      source: 'facility_staff',
-    });
-    await db.runAsync(
-      `UPDATE facility_capacity SET reported_at = ? WHERE id = ?;`,
-      agingTimestamp,
-      'cap_fac_alibag_dh_icu_bed'
-    );
-
-    logger.info('facilityCapacityRepository', 'Seeded baseline facility capacity with freshness timestamps');
+    const { ensureFacilityCatalogueInitialized } = await import('../../features/facilities/services/facilityInitializationService');
+    await ensureFacilityCatalogueInitialized('facilityCapacityRepository.seedInitialCapacity');
   },
 
   /**

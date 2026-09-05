@@ -6,8 +6,6 @@
 
 import { getDatabase } from '../database';
 import { Facility, FacilityType, FacilityOwnership, FacilityStatus, FacilitySourceRecord } from '../../types/domain';
-import { MAHARASHTRA_VERIFIED_FACILITY_DATA } from '../../core/maharashtraFacilityData';
-import { runFacilityImportPipeline } from '../../core/facilityImportPipeline';
 import { logger } from '../../core/logger';
 
 export interface FacilitySearchOptions {
@@ -174,19 +172,10 @@ export const facilityRepository = {
    */
   async getAll(): Promise<Facility[]> {
     const db = await getDatabase();
-    let rows = await db.getAllAsync<FacilityRow>(
+    const rows = await db.getAllAsync<FacilityRow>(
       'SELECT * FROM facilities ORDER BY district ASC, type ASC, name ASC;'
     );
-
-    // If local table is empty or contains old baseline test data (< 105), auto-seed with verified master dataset
-    if (!rows || rows.length < 105) {
-      await facilityRepository.seedDefaultFacilities();
-      rows = await db.getAllAsync<FacilityRow>(
-        'SELECT * FROM facilities ORDER BY district ASC, type ASC, name ASC;'
-      );
-    }
-
-    return rows.map(mapRowToFacility);
+    return (rows || []).map(mapRowToFacility);
   },
 
   /**
@@ -194,13 +183,6 @@ export const facilityRepository = {
    */
   async searchFacilities(options: FacilitySearchOptions = {}): Promise<Facility[]> {
     const db = await getDatabase();
-    
-    // Auto-seed if local database has incomplete facility count
-    const countCheck = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
-    if (!countCheck || countCheck.count < 105) {
-      await facilityRepository.seedDefaultFacilities();
-    }
-
     const clauses: string[] = [];
     const params: any[] = [];
 
@@ -270,14 +252,9 @@ export const facilityRepository = {
 
     const querySql = `SELECT * FROM facilities ${whereSql} ORDER BY district ASC, type ASC, name ASC ${limitSql} ${offsetSql};`;
 
-    let rows = await db.getAllAsync<FacilityRow>(querySql, ...params);
+    const rows = await db.getAllAsync<FacilityRow>(querySql, ...params);
 
-    if ((!rows || rows.length === 0) && clauses.length === 0) {
-      await facilityRepository.seedDefaultFacilities();
-      rows = await db.getAllAsync<FacilityRow>(querySql, ...params);
-    }
-
-    return rows.map(mapRowToFacility);
+    return (rows || []).map(mapRowToFacility);
   },
 
   /**
@@ -311,12 +288,6 @@ export const facilityRepository = {
     options: Omit<FacilitySearchOptions, 'limit'> = {}
   ): Promise<FacilityProximityResult[]> {
     const db = await getDatabase();
-
-    // Auto-seed if local database has incomplete facility count
-    const countCheck = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
-    if (!countCheck || countCheck.count < 105) {
-      await facilityRepository.seedDefaultFacilities();
-    }
 
     // Compute bounding box coordinates (1 deg lat ~ 111km, 1 deg lon ~ 111km * cos(lat))
     const latDelta = (radiusKm * 1.15) / 111.0;
@@ -503,7 +474,7 @@ export const facilityRepository = {
    * Ingest and upsert a validated facility record into local SQLite reference table.
    * Preserves stable ID, child relationships, capacity reports, and referral integrity.
    */
-  async upsert(fac: Facility): Promise<void> {
+  async upsert(fac: Facility, skipNotification: boolean = false): Promise<void> {
     const db = await getDatabase();
     await db.runAsync(
       `INSERT INTO facilities (
@@ -641,8 +612,10 @@ export const facilityRepository = {
       fac.lastSeenAt || new Date().toISOString()
     );
 
-    // Broadcast change event to matching screens
-    facilityRepository.emitFacilityChange(fac.id);
+    // Broadcast change event to matching screens if not part of bulk ingestion
+    if (!skipNotification) {
+      facilityRepository.emitFacilityChange(fac.id);
+    }
   },
 
   /**
@@ -819,19 +792,11 @@ export const facilityRepository = {
 
   /**
    * Execute the controlled pipeline and seed the master Maharashtra facility registry into SQLite.
+   * Delegates to the centralized, mutex-protected facilityInitializationService.
    */
   async seedDefaultFacilities(): Promise<void> {
-    logger.info('FacilityRepository', 'Starting controlled facility import pipeline for Maharashtra');
-
-    const result = runFacilityImportPipeline(MAHARASHTRA_VERIFIED_FACILITY_DATA);
-
-    logger.info('FacilityRepository', `Pipeline approved ${result.validFacilities.length} facilities for SQLite ingestion`);
-
-    for (const fac of result.validFacilities) {
-      await facilityRepository.upsert(fac);
-    }
-
-    logger.info('FacilityRepository', 'Statewide facility reference dataset successfully ingested and indexed');
+    const { ensureFacilityCatalogueInitialized } = await import('../../features/facilities/services/facilityInitializationService');
+    await ensureFacilityCatalogueInitialized('facilityRepository.seedDefaultFacilities');
   },
 
   /**

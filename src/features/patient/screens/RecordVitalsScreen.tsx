@@ -649,6 +649,8 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
         spO2: spO2 ? parseInt(spO2, 10) : undefined,
         temperatureFahrenheit: normalizedTempFahrenheit,
+        temperatureCelsius: tempUnit === 'C' && temperature ? parseFloat(temperature) : (normalizedTempFahrenheit !== undefined ? parseFloat((((normalizedTempFahrenheit - 32) * 5) / 9).toFixed(1)) : undefined),
+        temperatureUnit: tempUnit,
         respiratoryRate: respiratoryRate ? parseInt(respiratoryRate, 10) : undefined,
         bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
       };
@@ -751,6 +753,8 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
         spO2: spO2 ? parseInt(spO2, 10) : undefined,
         temperatureFahrenheit: normalizedTempFahrenheit,
+        temperatureCelsius: tempUnit === 'C' && temperature ? parseFloat(temperature) : (normalizedTempFahrenheit !== undefined ? parseFloat((((normalizedTempFahrenheit - 32) * 5) / 9).toFixed(1)) : undefined),
+        temperatureUnit: tempUnit,
         bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
         respiratoryRate: respiratoryRate ? parseInt(respiratoryRate, 10) : undefined,
       };

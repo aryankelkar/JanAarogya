@@ -32,7 +32,12 @@ import {
   CareEpisodeTimelineRecord,
 } from '../../../storage/repositories/careEpisodeRepository';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
-import { Patient } from '../../../types/domain';
+import { diagnosticRepository } from '../../../storage/repositories/diagnosticRepository';
+import { Patient, DiagnosticOrder, ClinicalDocument } from '../../../types/domain';
+import { useSessionStore } from '../../../core/sessionStore';
+import { DiagnosticReportAttachmentModal } from '../../diagnostics/components/DiagnosticReportAttachmentModal';
+import { DiagnosticReportViewerModal } from '../../diagnostics/components/DiagnosticReportViewerModal';
+import { DoctorResultVerificationModal } from '../../diagnostics/components/DoctorResultVerificationModal';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
@@ -55,9 +60,27 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
 }) => {
   const { t } = useTranslation();
 
+  const currentUserId = useSessionStore((state) => state.userId);
+  const sessionRole = useSessionStore((state) => state.currentRole);
+  const effectiveActorRole: 'patient' | 'asha' | 'doctor' =
+    role === 'patient' ? 'patient' : role === 'doctor' || sessionRole === 'doctor' ? 'doctor' : 'asha';
+
   const [isLoading, setIsLoading] = useState(true);
   const [record, setRecord] = useState<CareEpisodeTimelineRecord | null>(null);
   const [derivedPatient, setDerivedPatient] = useState<Patient | null>(initialNavPatient || null);
+  const [detailedOrders, setDetailedOrders] = useState<DiagnosticOrder[]>([]);
+
+  // Modal states for report attachments, viewing, and verification
+  const [selectedOrderForAttach, setSelectedOrderForAttach] = useState<DiagnosticOrder | null>(null);
+  const [isAttachModalVisible, setIsAttachModalVisible] = useState(false);
+
+  const [selectedDocForView, setSelectedDocForView] = useState<ClinicalDocument | null>(null);
+  const [selectedOrderForView, setSelectedOrderForView] = useState<DiagnosticOrder | null>(null);
+  const [isViewerModalVisible, setIsViewerModalVisible] = useState(false);
+
+  const [selectedDocForVerify, setSelectedDocForVerify] = useState<ClinicalDocument | null>(null);
+  const [selectedOrderForVerify, setSelectedOrderForVerify] = useState<DiagnosticOrder | null>(null);
+  const [isVerifyModalVisible, setIsVerifyModalVisible] = useState(false);
 
   const isPatientRole = role === 'patient';
 
@@ -71,6 +94,10 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
         effectivePatientId
       );
       setRecord(result);
+
+      // Load enriched diagnostic orders with attachments for this care episode
+      const orders = await diagnosticRepository.getOrdersByCareEpisode(careEpisodeId);
+      setDetailedOrders(orders);
 
       // Invariant: Derive patient from persisted episode data, never trust stale navigation context
       const episodePatientId = result?.episode?.patientId || effectivePatientId;
@@ -396,9 +423,11 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                 <View style={styles.vitalCell}>
                   <Text style={styles.vitalLabel}>Temperature</Text>
                   <Text style={styles.vitalValue}>
-                    {primaryVitals.temperatureFahrenheit
-                      ? `${primaryVitals.temperatureFahrenheit}°F`
-                      : t('careEpisodeTimeline.notRecorded', { defaultValue: 'Not recorded' })}
+                    {primaryVitals.temperatureCelsius
+                      ? `${primaryVitals.temperatureCelsius}°C`
+                      : primaryVitals.temperatureFahrenheit
+                        ? `${(((primaryVitals.temperatureFahrenheit - 32) * 5) / 9).toFixed(1)}°C (${primaryVitals.temperatureFahrenheit}°F)`
+                        : t('careEpisodeTimeline.notRecorded', { defaultValue: 'Not recorded' })}
                   </Text>
                 </View>
 
@@ -679,7 +708,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
           )}
 
           {/* 11. DIAGNOSTICS & LAB INVESTIGATIONS */}
-          {record.diagnostics.length > 0 && (
+          {((record.diagnostics && record.diagnostics.length > 0) || detailedOrders.length > 0) && (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionTitleGroup}>
@@ -689,27 +718,184 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                   </Text>
                 </View>
                 <AudioGuidanceButton
-                  textToSpeak={`Lab tests ordered: ${record.diagnostics
+                  textToSpeak={`Lab tests: ${(detailedOrders.length > 0 ? detailedOrders : record.diagnostics)
                     .map((d) => `${d.testName}, status ${d.status}`)
                     .join('. ')}`}
                   compact
                 />
               </View>
 
-              {record.diagnostics.map((diag) => (
-                <View key={diag.id} style={styles.diagCard}>
-                  <View style={styles.subCardHeader}>
-                    <Text style={styles.diagName}>{diag.testName}</Text>
-                    <StatusBadge label={diag.status} variant="info" size="sm" />
+              {(detailedOrders.length > 0 ? detailedOrders : record.diagnostics).map((diag) => {
+                const detailedOrder = detailedOrders.find((o) => o.id === diag.id) || (diag as any);
+                const attachments: ClinicalDocument[] = (detailedOrder as any).attachments || [];
+                const isDoctor = role === 'doctor' || sessionRole === 'doctor';
+                const isVerified = diag.status === 'VERIFIED';
+
+                const statusLabel =
+                  role === 'patient'
+                    ? diag.status === 'REVIEWED'
+                      ? 'Result reviewed by doctor'
+                      : isVerified
+                      ? 'Doctor Verified'
+                      : diag.status === 'RESULT_AVAILABLE'
+                      ? 'Result available'
+                      : 'Test pending'
+                    : role === 'asha'
+                    ? diag.status === 'REVIEWED'
+                      ? 'Doctor reviewed result'
+                      : isVerified
+                      ? 'Result verified · Review pending'
+                      : diag.status === 'RESULT_AVAILABLE'
+                      ? 'Result available · Doctor review pending'
+                      : 'Ordered · Awaiting completion'
+                    : isVerified
+                    ? 'Doctor Verified'
+                    : diag.status.replace(/_/g, ' ');
+
+                return (
+                  <View key={diag.id} style={styles.diagCard}>
+                    <View style={styles.subCardHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.diagName}>{diag.testName}</Text>
+                        <Text style={styles.timestampText}>
+                          Ordered on {new Date(diag.createdAt).toLocaleDateString()}
+                        </Text>
+                      </View>
+                      <StatusBadge
+                        label={statusLabel}
+                        variant={diag.status === 'REVIEWED' || isVerified ? 'success' : diag.status === 'RESULT_AVAILABLE' ? 'warning' : 'info'}
+                        size="sm"
+                      />
+                    </View>
+
+                    {diag.resultSummary && (
+                      <View style={styles.diagResultBox}>
+                        <Text style={styles.diagResultLabel}>
+                          {t('diagnostics.verifiedResult', { defaultValue: 'Result:' })}
+                        </Text>
+                        <Text style={styles.diagResultText}>{diag.resultSummary}</Text>
+                      </View>
+                    )}
+
+                    {detailedOrder.clinicalIndication ? (
+                      <Text style={styles.diagIndication}>
+                        Indication: {detailedOrder.clinicalIndication}
+                      </Text>
+                    ) : null}
+
+                    {/* Supporting Reports Section */}
+                    <View style={styles.attachmentsSection}>
+                      <Text style={styles.attachmentsHeader}>
+                        {t('diagnostics.supportingReports', { defaultValue: 'SUPPORTING MEDICAL REPORTS' })}{' '}
+                        ({attachments.length})
+                      </Text>
+
+                      {attachments.length === 0 ? (
+                        <Text style={styles.noAttachmentsText}>
+                          {t('diagnostics.noReportsAttached', {
+                            defaultValue: 'No external reports attached yet.',
+                          })}
+                        </Text>
+                      ) : (
+                        attachments.map((doc) => {
+                          const isDocVerified = doc.verificationStatus === 'VERIFIED';
+                          const provenanceLabel = isDocVerified
+                            ? 'Doctor verified'
+                            : doc.uploadedRole === 'PATIENT'
+                            ? 'Patient-provided · Not verified'
+                            : doc.uploadedRole === 'ASHA'
+                            ? 'ASHA-uploaded · Not verified'
+                            : 'Doctor-attached · Not verified';
+
+                          const isTextReport = doc.mimeType === 'text/plain';
+
+                          return (
+                            <View key={doc.id} style={styles.attachmentItemRow}>
+                              <View style={styles.attachmentIconBox}>
+                                <AppIcon
+                                  name={isTextReport ? 'document' : 'camera'}
+                                  size="sm"
+                                  color={colors.primaryDark}
+                                />
+                              </View>
+                              <View style={styles.attachmentInfoCol}>
+                                <View style={styles.attachmentTitleRow}>
+                                  <Text style={styles.attachmentTitleText} numberOfLines={1}>
+                                    {isTextReport
+                                      ? 'Patient Manual Entry'
+                                      : doc.localPath.split('/').pop() || 'Medical Report'}
+                                  </Text>
+                                  <StatusBadge
+                                    label={provenanceLabel}
+                                    variant={isDocVerified ? 'success' : 'neutral'}
+                                    size="sm"
+                                  />
+                                </View>
+                                <Text style={styles.attachmentMetaText}>
+                                  {doc.reportDate ? `Report Date: ${doc.reportDate} · ` : ''}
+                                  {doc.sourceFacilityName ? `${doc.sourceFacilityName} · ` : ''}
+                                  Uploaded on {new Date(doc.createdAt).toLocaleDateString()}
+                                </Text>
+                              </View>
+                              <TouchableOpacity
+                                style={styles.viewDocButton}
+                                onPress={() => {
+                                  setSelectedDocForView(doc);
+                                  setSelectedOrderForView(detailedOrder);
+                                  setIsViewerModalVisible(true);
+                                }}
+                                accessibilityRole="button"
+                              >
+                                <Text style={styles.viewDocButtonText}>
+                                  {isVerified ? 'View Original' : 'View'}
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          );
+                        })
+                      )}
+                    </View>
+
+                    {/* Action Bar for this Diagnostic Order */}
+                    <View style={styles.diagActionRow}>
+                      {diag.status !== 'CANCELLED' && (
+                        <TouchableOpacity
+                          style={styles.diagAddReportBtn}
+                          onPress={() => {
+                            setSelectedOrderForAttach(detailedOrder);
+                            setIsAttachModalVisible(true);
+                          }}
+                          accessibilityRole="button"
+                        >
+                          <AppIcon name="add" size="xs" color={colors.primaryDark} />
+                          <Text style={styles.diagAddReportBtnText}>
+                            {attachments.length > 0
+                              ? t('diagnostics.addAnotherReport', { defaultValue: 'Add Another Report' })
+                              : t('diagnostics.addReport', { defaultValue: 'Add Report' })}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {isDoctor && !isVerified && (
+                        <TouchableOpacity
+                          style={styles.diagVerifyBtn}
+                          onPress={() => {
+                            setSelectedOrderForVerify(detailedOrder);
+                            setSelectedDocForVerify(attachments.length > 0 ? attachments[0] : null);
+                            setIsVerifyModalVisible(true);
+                          }}
+                          accessibilityRole="button"
+                        >
+                          <AppIcon name="check" size="xs" color={colors.surface} />
+                          <Text style={styles.diagVerifyBtnText}>
+                            {t('diagnostics.enterVerifyResult', { defaultValue: 'Enter / Verify Result' })}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
-                  {diag.resultSummary && (
-                    <Text style={styles.diagResult}>Result: {diag.resultSummary}</Text>
-                  )}
-                  <Text style={styles.timestampText}>
-                    Ordered on {new Date(diag.createdAt).toLocaleDateString()}
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
 
@@ -815,6 +1001,95 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
           </View>
         </View>
       </ScreenContainer>
+
+      {/* Supporting Report Modals */}
+      {selectedOrderForAttach && (
+        <DiagnosticReportAttachmentModal
+          visible={isAttachModalVisible}
+          diagnosticOrder={selectedOrderForAttach}
+          patient={
+            derivedPatient ||
+            (({
+              id: selectedOrderForAttach.patientId,
+              fullName: 'Patient',
+              age: 0,
+              gender: 'other',
+              phone: '',
+            } as unknown) as Patient)
+          }
+          careEpisodeId={careEpisodeId}
+          encounterId={selectedOrderForAttach.encounterId}
+          actorId={currentUserId || 'user_local'}
+          actorRole={effectiveActorRole}
+          onClose={() => {
+            setIsAttachModalVisible(false);
+            setSelectedOrderForAttach(null);
+          }}
+          onReportAttached={async () => {
+            setIsAttachModalVisible(false);
+            setSelectedOrderForAttach(null);
+            await loadEpisodeData();
+          }}
+        />
+      )}
+
+      {selectedOrderForView && selectedDocForView && (
+        <DiagnosticReportViewerModal
+          visible={isViewerModalVisible}
+          document={selectedDocForView}
+          diagnosticOrder={selectedOrderForView}
+          patient={derivedPatient}
+          userRole={role}
+          doctorId={currentUserId || 'doc_local'}
+          onClose={() => {
+            setIsViewerModalVisible(false);
+            setSelectedDocForView(null);
+            setSelectedOrderForView(null);
+          }}
+          onDocumentVerified={async () => {
+            await loadEpisodeData();
+          }}
+          onOpenVerification={(order, doc) => {
+            setIsViewerModalVisible(false);
+            setSelectedDocForView(null);
+            setSelectedOrderForView(null);
+            setSelectedOrderForVerify(order);
+            setSelectedDocForVerify(doc);
+            setIsVerifyModalVisible(true);
+          }}
+        />
+      )}
+
+      {selectedOrderForVerify && (
+        <DoctorResultVerificationModal
+          visible={isVerifyModalVisible}
+          diagnosticOrder={selectedOrderForVerify}
+          patient={
+            derivedPatient ||
+            (({
+              id: selectedOrderForVerify.patientId,
+              fullName: 'Patient',
+              age: 0,
+              gender: 'other',
+              phone: '',
+            } as unknown) as Patient)
+          }
+          supportingDoc={selectedDocForVerify}
+          doctorId={currentUserId || 'doc_local'}
+          doctorRole={sessionRole || 'doctor'}
+          onClose={() => {
+            setIsVerifyModalVisible(false);
+            setSelectedOrderForVerify(null);
+            setSelectedDocForVerify(null);
+          }}
+          onVerified={async () => {
+            setIsVerifyModalVisible(false);
+            setSelectedOrderForVerify(null);
+            setSelectedDocForVerify(null);
+            await loadEpisodeData();
+          }}
+        />
+      )}
     </AppShell>
   );
 };
@@ -1135,5 +1410,140 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.textPrimary,
     lineHeight: 18,
+  },
+  diagResultBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.successBg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginTop: 4,
+    gap: spacing.xs,
+  },
+  diagResultLabel: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.successText,
+  },
+  diagResultText: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.successText,
+  },
+  diagIndication: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    marginTop: 4,
+  },
+  attachmentsSection: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+  },
+  attachmentsHeader: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  noAttachmentsText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    marginVertical: 4,
+  },
+  attachmentItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    padding: spacing.xs,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    marginVertical: 3,
+  },
+  attachmentIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 6,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.xs,
+  },
+  attachmentInfoCol: {
+    flex: 1,
+  },
+  attachmentTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flexWrap: 'wrap',
+  },
+  attachmentTitleText: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    maxWidth: 160,
+  },
+  attachmentMetaText: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
+  viewDocButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: colors.primarySubtle,
+    borderRadius: 4,
+    marginLeft: spacing.xs,
+  },
+  viewDocButtonText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  diagActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+  },
+  diagAddReportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: colors.primarySubtle,
+    borderRadius: 6,
+  },
+  diagAddReportBtnText: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  diagVerifyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.primary,
+    borderRadius: 6,
+  },
+  diagVerifyBtnText: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.surface,
   },
 });

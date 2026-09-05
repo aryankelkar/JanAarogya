@@ -693,9 +693,11 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
                   <View style={styles.vitalTile}>
                     <Text style={styles.vitalLabel}>Temperature</Text>
                     <Text style={styles.vitalValue}>
-                      {sourceVitals?.temperatureFahrenheit
-                        ? `${sourceVitals.temperatureFahrenheit}°F`
-                        : 'Not recorded'}
+                      {sourceVitals?.temperatureCelsius
+                        ? `${sourceVitals.temperatureCelsius}°C`
+                        : sourceVitals?.temperatureFahrenheit
+                          ? `${(((sourceVitals.temperatureFahrenheit - 32) * 5) / 9).toFixed(1)}°C (${sourceVitals.temperatureFahrenheit}°F)`
+                          : 'Not recorded'}
                     </Text>
                   </View>
                   <View style={styles.vitalTile}>

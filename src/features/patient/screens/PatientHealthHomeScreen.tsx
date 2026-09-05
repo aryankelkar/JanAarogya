@@ -324,7 +324,12 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
           if (v.systolicBp && v.diastolicBp) parts.push(`BP ${v.systolicBp}/${v.diastolicBp}`);
           if (v.heartRate) parts.push(`Pulse ${v.heartRate}`);
           if (v.spO2) parts.push(`SpO2 ${v.spO2}%`);
-          if (v.temperatureFahrenheit) parts.push(`Temp ${v.temperatureFahrenheit}°F`);
+          if (v.temperatureCelsius) {
+            parts.push(`Temp ${v.temperatureCelsius}°C`);
+          } else if (v.temperatureFahrenheit) {
+            const cVal = (((v.temperatureFahrenheit - 32) * 5) / 9).toFixed(1);
+            parts.push(`Temp ${cVal}°C (${v.temperatureFahrenheit}°F)`);
+          }
           if (v.bloodGlucoseMgDl) parts.push(`Sugar ${v.bloodGlucoseMgDl}`);
           vSummary = parts.join(' • ');
         }
@@ -391,14 +396,23 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
         }
       }
 
-      // 4. Diagnostics
+      // 4. Diagnostics (Patient-facing plain language - Section 43)
       for (const diag of record.diagnostics) {
+        let displayStatus = 'Ordered by your doctor · Test pending';
+        if (diag.status === 'REVIEWED') {
+          displayStatus = 'Result reviewed by your doctor';
+        } else if (diag.status === 'VERIFIED') {
+          displayStatus = 'Result verified by doctor';
+        } else if (diag.status === 'RESULT_AVAILABLE') {
+          displayStatus = 'Result available';
+        }
+
         items.push({
           id: diag.id,
           type: 'consultation',
           title: `Lab Test: ${diag.testName}`,
-          subtitle: diag.resultSummary ? `Result: ${diag.resultSummary}` : `Status: ${diag.status}`,
-          isComplete: diag.status === 'RESULT_AVAILABLE' || diag.status === 'REVIEWED',
+          subtitle: diag.resultSummary ? `Result: ${diag.resultSummary}` : displayStatus,
+          isComplete: diag.status === 'RESULT_AVAILABLE' || diag.status === 'REVIEWED' || diag.status === 'VERIFIED',
           isActionable: false,
         });
       }
