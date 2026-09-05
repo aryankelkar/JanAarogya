@@ -118,6 +118,8 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'risk_assessments', 'tier', 'TEXT');
   await ensureColumnExists(db, 'risk_assessments', 'triggered_rules', 'TEXT');
   await ensureColumnExists(db, 'risk_assessments', 'explanation', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'recommended_action', 'TEXT');
+  await ensureColumnExists(db, 'risk_assessments', 'next_action_json', 'TEXT');
   await ensureColumnExists(db, 'risk_assessments', 'provenance', "TEXT DEFAULT 'rule_engine'");
   await ensureColumnExists(db, 'risk_assessments', 'created_at', 'TEXT');
   await ensureColumnExists(db, 'risk_assessments', 'synced_at', 'TEXT');
@@ -164,6 +166,7 @@ async function ensureAllTableColumnsExist(
   await ensureColumnExists(db, 'followups', 'assigned_asha_id', 'TEXT');
   await ensureColumnExists(db, 'followups', 'care_episode_id', 'TEXT');
   await ensureColumnExists(db, 'followups', 'version', 'INTEGER DEFAULT 1');
+  await ensureColumnExists(db, 'followups', 'is_deleted', 'INTEGER DEFAULT 0');
 
   // Care Gaps table columns
   await ensureColumnExists(db, 'care_gaps', 'facility_id', 'TEXT');
@@ -344,6 +347,24 @@ async function ensureAllTableColumnsExist(
   // Audit Events columns
   await ensureColumnExists(db, 'audit_events', 'details', 'TEXT');
   await ensureColumnExists(db, 'audit_events', 'metadata_json', "TEXT DEFAULT '{}'");
+
+  // Clinical Documents & Report Attachments columns
+  await ensureColumnExists(db, 'clinical_documents', 'diagnostic_order_id', 'TEXT');
+  await ensureColumnExists(db, 'clinical_documents', 'care_episode_id', 'TEXT');
+  await ensureColumnExists(db, 'clinical_documents', 'uploaded_role', "TEXT DEFAULT 'PATIENT'");
+  await ensureColumnExists(db, 'clinical_documents', 'report_date', 'TEXT');
+  await ensureColumnExists(db, 'clinical_documents', 'source_facility_id', 'TEXT');
+  await ensureColumnExists(db, 'clinical_documents', 'source_facility_name', 'TEXT');
+  await ensureColumnExists(db, 'clinical_documents', 'verification_status', "TEXT DEFAULT 'NOT_VERIFIED'");
+  await ensureColumnExists(db, 'clinical_documents', 'attachment_group_id', 'TEXT');
+  await ensureColumnExists(db, 'clinical_documents', 'notes', 'TEXT');
+
+  // Diagnostic Orders columns
+  await ensureColumnExists(db, 'diagnostic_orders', 'care_episode_id', 'TEXT');
+  await ensureColumnExists(db, 'diagnostic_orders', 'cancellation_reason', 'TEXT');
+  await ensureColumnExists(db, 'diagnostic_orders', 'verified_by', 'TEXT');
+  await ensureColumnExists(db, 'diagnostic_orders', 'verified_at', 'TEXT');
+  await ensureColumnExists(db, 'diagnostic_orders', 'result_source', 'TEXT');
 }
 
 const MIGRATIONS: Migration[] = [

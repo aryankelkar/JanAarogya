@@ -378,17 +378,6 @@ export const authService = {
           }
         }
 
-        // If failed and initial account was provisioned with Password@123, try fallback
-        if (error && password !== 'Password@123') {
-          const defaultRes = await supabase.auth.signInWithPassword({
-            email: emailToAuth,
-            password: 'Password@123',
-          });
-          if (defaultRes.data?.user && defaultRes.data?.session) {
-            data = defaultRes.data;
-            error = null;
-          }
-        }
       } catch (networkErr) {
         logger.warn('AuthService', 'Network error reaching Supabase Auth', { error: String(networkErr) });
       }

@@ -280,7 +280,25 @@ export const diagnosticRepository = {
       entityType: 'diagnostic_orders',
       entityId: id,
       operation: 'insert',
-      payload: orderRecord as unknown as Record<string, unknown>,
+      payload: {
+        id,
+        patient_id: params.patientId,
+        encounter_id: params.encounterId || null,
+        care_episode_id: params.careEpisodeId || null,
+        referral_id: params.referralId || null,
+        test_id: params.testId,
+        test_name: params.testName,
+        ordered_by: params.orderedBy,
+        ordering_facility_id: params.orderingFacilityId,
+        destination_facility_id: params.destinationFacilityId,
+        status,
+        clinical_indication: params.clinicalIndication,
+        urgency,
+        scheduled_at: params.scheduledAt || null,
+        version: 1,
+        created_at: now,
+        updated_at: now,
+      },
       userId: params.orderedBy,
     });
 
@@ -344,7 +362,15 @@ export const diagnosticRepository = {
       entityType: 'diagnostic_orders',
       entityId: orderId,
       operation: 'update',
-      payload: { id: orderId, status, updated_at: now, ...metadata },
+      payload: {
+        id: orderId,
+        status,
+        sample_collected_at: metadata?.sampleCollectedAt,
+        sample_collected_by: metadata?.sampleCollectedBy || actorId,
+        scheduled_at: metadata?.scheduledAt,
+        cancellation_reason: metadata?.cancellationReason,
+        updated_at: now,
+      },
       userId: actorId,
     });
 

@@ -4,3 +4,4 @@
  */
 
 export * from './riskEngine';
+export * from './nextActionResolver';

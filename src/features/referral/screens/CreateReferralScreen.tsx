@@ -43,6 +43,9 @@ interface CreateReferralScreenProps {
   initialFacilityId?: string;
   initialFacilityName?: string;
   careNeedId?: string;
+  encounterId?: string;
+  careEpisodeId?: string;
+  visitFocus?: string;
   onCreated: () => void;
   onCancel: () => void;
 }
@@ -63,6 +66,9 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
   initialFacilityId,
   initialFacilityName,
   careNeedId: _careNeedId,
+  encounterId,
+  careEpisodeId,
+  visitFocus,
   onCreated,
   onCancel,
 }) => {
@@ -226,6 +232,9 @@ export const CreateReferralScreen: React.FC<CreateReferralScreenProps> = ({
 
       const referral = await referralRepository.create({
         patientId: displayedPatientId,
+        careEpisodeId: careEpisodeId,
+        encounterId: encounterId,
+        visitFocus: visitFocus,
         createdBy: currentUserId,
         role: currentRole as any,
         fromFacility: displayedFromFacility,

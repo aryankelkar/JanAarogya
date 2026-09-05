@@ -19,15 +19,26 @@ import { FacilityMatchScreen } from '../../features/facilities/screens/FacilityM
 import { FacilityDetailScreen } from '../../features/facilities/screens/FacilityDetailScreen';
 import { UnlinkedPatientScreen } from '../../features/patient/components/UnlinkedPatientScreen';
 import { FamilyMemberSelector } from '../../features/patient/components/FamilyMemberSelector';
+import { CareEpisodeDetailsScreen } from '../../features/patient/screens/CareEpisodeDetailsScreen';
 import { accountPatientRepository, patientRepository } from '../../storage';
 import { useSessionStore } from '../../core/sessionStore';
 import { Patient } from '../../types/domain';
 import { AppIcon } from '../../components/icons/AppIcon';
 import { colors, typography } from '../theme';
 
+export type PatientHealthStackParamList = {
+  HealthHome: undefined;
+  CareEpisodeDetails: {
+    careEpisodeId: string;
+    patient?: Patient;
+    role?: 'patient' | 'asha' | 'doctor' | 'chemist';
+  };
+};
+
+const HealthStack = createNativeStackNavigator<PatientHealthStackParamList>();
 const Tab = createBottomTabNavigator<PatientTabParamList>();
 
-function PatientCareJourneyTab() {
+function PatientCareJourneyTab({ navigation }: any) {
   const userId = useSessionStore((state) => state.userId);
   const activePatientId = useSessionStore((state) => state.activePatientId);
   const setActivePatientId = useSessionStore((state) => state.setActivePatientId);
@@ -96,8 +107,35 @@ function PatientCareJourneyTab() {
         activePatient={activePatient}
         onSelectPatient={handleSelectPatient}
       />
-      <PatientHealthHomeScreen patient={activePatient} />
+      <PatientHealthHomeScreen
+        patient={activePatient}
+        onOpenFullDetails={(careEpisodeId) =>
+          navigation.navigate('CareEpisodeDetails', {
+            careEpisodeId,
+            patient: activePatient,
+            role: 'patient',
+          })
+        }
+      />
     </View>
+  );
+}
+
+function PatientCareJourneyStackNavigator() {
+  return (
+    <HealthStack.Navigator screenOptions={{ headerShown: false }}>
+      <HealthStack.Screen name="HealthHome" component={PatientCareJourneyTab} />
+      <HealthStack.Screen name="CareEpisodeDetails">
+        {(props: any) => (
+          <CareEpisodeDetailsScreen
+            careEpisodeId={props.route.params.careEpisodeId}
+            patient={props.route.params.patient}
+            role="patient"
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </HealthStack.Screen>
+    </HealthStack.Navigator>
   );
 }
 
@@ -182,13 +220,31 @@ export const PatientNavigator = () => {
     >
       <Tab.Screen
         name="CareJourney"
-        component={PatientCareJourneyTab}
-        options={{
-          title: t('navigation.health', { defaultValue: 'Health' }),
-          tabBarLabel: t('navigation.health', { defaultValue: 'Health' }),
-          tabBarIcon: ({ color, focused }) => (
-            <AppIcon name="nav-care" size="md" color={color} focused={focused} />
-          ),
+        component={PatientCareJourneyStackNavigator}
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route);
+          const isWorkflow = routeName === 'CareEpisodeDetails';
+          return {
+            title: t('navigation.health', { defaultValue: 'Health' }),
+            tabBarLabel: t('navigation.health', { defaultValue: 'Health' }),
+            tabBarStyle: isWorkflow
+              ? { display: 'none' }
+              : isMobile
+              ? {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.borderSubtle,
+                  height: 60,
+                  paddingBottom: 8,
+                  paddingTop: 6,
+                }
+              : {
+                  display: 'none',
+                  height: 0,
+                },
+            tabBarIcon: ({ color, focused }) => (
+              <AppIcon name="nav-care" size="md" color={color} focused={focused} />
+            ),
+          };
         }}
       />
       <Tab.Screen

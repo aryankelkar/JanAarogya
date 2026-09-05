@@ -13,27 +13,53 @@ import { PatientListScreen } from '../../features/patient/screens/PatientListScr
 import { RegisterPatientScreen } from '../../features/patient/screens/RegisterPatientScreen';
 import { CareJourneyScreen } from '../../features/patient/screens/CareJourneyScreen';
 import { RecordVitalsScreen } from '../../features/patient/screens/RecordVitalsScreen';
+import { VisitAssessmentResultScreen } from '../../features/patient/screens/VisitAssessmentResultScreen';
 import { CreateReferralScreen } from '../../features/referral/screens/CreateReferralScreen';
+import { CareEpisodeDetailsScreen } from '../../features/patient/screens/CareEpisodeDetailsScreen';
 import { CareGapsWorklistScreen } from '../../features/careGaps/screens/CareGapsWorklistScreen';
 import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
 import { FacilityMatchScreen, FacilityMatchScreenParams } from '../../features/facilities/screens/FacilityMatchScreen';
 import { FacilityDetailScreen, FacilityDetailScreenParams } from '../../features/facilities/screens/FacilityDetailScreen';
+import { AshaDailyWorklistScreen } from '../../features/asha/screens/AshaDailyWorklistScreen';
 import { AppIcon } from '../../components/icons/AppIcon';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { colors, typography } from '../theme';
 import { useResponsive } from '../responsive';
 import { DesktopNavbar, NavItem } from '../../components/layout/DesktopNavbar';
 
+import { CheckingReason } from '../../features/patient/config/visitFocusConfig';
+
 export type AshaPatientStackParamList = {
   PatientRegistry: undefined;
   CareJourneyDetail: { patient: Patient };
-  RecordVitalsDetail: { patient: Patient };
+  CareEpisodeDetails: {
+    careEpisodeId: string;
+    patient?: Patient;
+    role?: 'patient' | 'asha' | 'doctor' | 'chemist';
+  };
+  RecordVitalsDetail: {
+    patient: Patient;
+    initialFocus?: CheckingReason;
+    targetTaskId?: string;
+    targetFollowupId?: string;
+  };
+  VisitAssessmentResult: {
+    encounterId: string;
+    patient: Patient;
+    careEpisodeId?: string;
+    visitFocus?: CheckingReason;
+    createdCareNeedId?: string;
+  };
   CreateReferralDetail: {
     patient: Patient;
     initialFacilityId?: string;
     initialFacilityName?: string;
     careNeedId?: string;
+    encounterId?: string;
+    careEpisodeId?: string;
+    visitFocus?: string;
   };
+  DailyWorklist: undefined;
   FacilityMatch: FacilityMatchScreenParams;
   FacilityDetail: FacilityDetailScreenParams;
 };
@@ -51,6 +77,7 @@ function AshaPatientStackNavigator({ navigation }: any) {
               props.navigation.navigate('CareJourneyDetail', { patient })
             }
             onNavigateToRegister={() => navigation.navigate('RegisterPatient')}
+            onNavigateToWorklist={() => props.navigation.navigate('DailyWorklist')}
           />
         )}
       </Stack.Screen>
@@ -65,6 +92,24 @@ function AshaPatientStackNavigator({ navigation }: any) {
             onNavigateToCreateReferral={(patient) =>
               props.navigation.navigate('CreateReferralDetail', { patient })
             }
+            onOpenFullDetails={(careEpisodeId) =>
+              props.navigation.navigate('CareEpisodeDetails', {
+                careEpisodeId,
+                patient: props.route.params.patient,
+                role: 'asha',
+              })
+            }
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="CareEpisodeDetails">
+        {(props: NativeStackScreenProps<AshaPatientStackParamList, 'CareEpisodeDetails'>) => (
+          <CareEpisodeDetailsScreen
+            careEpisodeId={props.route.params.careEpisodeId}
+            patient={props.route.params.patient}
+            role="asha"
             onBack={() => props.navigation.goBack()}
           />
         )}
@@ -74,10 +119,50 @@ function AshaPatientStackNavigator({ navigation }: any) {
         {(props: NativeStackScreenProps<AshaPatientStackParamList, 'RecordVitalsDetail'>) => (
           <RecordVitalsScreen
             patient={props.route.params.patient}
+            initialFocus={props.route.params.initialFocus}
+            targetTaskId={props.route.params.targetTaskId}
+            targetFollowupId={props.route.params.targetFollowupId}
             onSaved={() => props.navigation.goBack()}
+            onNavigateToResult={(encounterId, careEpisodeId, createdCareNeedId, visitFocus) =>
+              props.navigation.replace('VisitAssessmentResult', {
+                encounterId,
+                patient: props.route.params.patient,
+                careEpisodeId,
+                visitFocus,
+                createdCareNeedId,
+              })
+            }
             onCancel={() => props.navigation.goBack()}
-            onNavigateToCreateReferral={(patient, careNeedId) =>
-              props.navigation.navigate('CreateReferralDetail', { patient, careNeedId })
+            onNavigateToCreateReferral={(patient, careNeedId, encounterId, careEpisodeId, visitFocus) =>
+              props.navigation.navigate('CreateReferralDetail', {
+                patient,
+                careNeedId,
+                encounterId,
+                careEpisodeId,
+                visitFocus,
+              })
+            }
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="VisitAssessmentResult">
+        {(props: NativeStackScreenProps<AshaPatientStackParamList, 'VisitAssessmentResult'>) => (
+          <VisitAssessmentResultScreen
+            patient={props.route.params.patient}
+            encounterId={props.route.params.encounterId}
+            careEpisodeId={props.route.params.careEpisodeId}
+            visitFocus={props.route.params.visitFocus}
+            createdCareNeedId={props.route.params.createdCareNeedId}
+            onDone={() => props.navigation.goBack()}
+            onNavigateToCreateReferral={(patient, careNeedId, encounterId, careEpisodeId, visitFocus) =>
+              props.navigation.navigate('CreateReferralDetail', {
+                patient,
+                careNeedId,
+                encounterId,
+                careEpisodeId,
+                visitFocus,
+              })
             }
           />
         )}
@@ -90,8 +175,25 @@ function AshaPatientStackNavigator({ navigation }: any) {
             initialFacilityId={props.route.params.initialFacilityId}
             initialFacilityName={props.route.params.initialFacilityName}
             careNeedId={props.route.params.careNeedId}
+            encounterId={props.route.params.encounterId}
+            careEpisodeId={props.route.params.careEpisodeId}
+            visitFocus={props.route.params.visitFocus}
             onCreated={() => props.navigation.goBack()}
             onCancel={() => props.navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="DailyWorklist">
+        {(props: any) => (
+          <AshaDailyWorklistScreen
+            onNavigateToRecordVisit={(patient, initialFocus, targetTaskId) =>
+              props.navigation.navigate('RecordVitalsDetail', { patient, initialFocus: initialFocus as any, targetTaskId })
+            }
+            onNavigateToPatientDetails={(patient) =>
+              props.navigation.navigate('CareJourneyDetail', { patient })
+            }
+            onBack={() => props.navigation.goBack()}
           />
         )}
       </Stack.Screen>
@@ -172,7 +274,11 @@ export const AshaNavigator = () => {
         component={AshaPatientStackNavigator}
         options={({ route }) => {
           const focusedRoute = getFocusedRouteNameFromRoute(route) ?? 'PatientRegistry';
-          const isWorkflow = focusedRoute === 'RecordVitalsDetail' || focusedRoute === 'CreateReferralDetail';
+          const isWorkflow =
+            focusedRoute === 'RecordVitalsDetail' ||
+            focusedRoute === 'CreateReferralDetail' ||
+            focusedRoute === 'VisitAssessmentResult' ||
+            focusedRoute === 'CareEpisodeDetails';
           return {
             title: t('navigation.patientsTab', { defaultValue: 'Patients' }),
             tabBarStyle: (isMobile && !isWorkflow)

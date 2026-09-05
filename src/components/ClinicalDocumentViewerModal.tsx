@@ -136,13 +136,11 @@ export const ClinicalDocumentViewerModal: React.FC<ClinicalDocumentViewerModalPr
     };
   }, [visible, document, t]);
 
-  if (!visible) return null;
-
   const effectiveDate = date || document?.createdAt || prescription?.createdAt || new Date().toISOString();
   const formattedDate = formatPatientDate(effectiveDate);
   const effectiveFacility = facilityName || prescription?.facilityId || 'Primary Health Centre';
 
-  // Construct structured TTS narration from authoritative clinical data
+  // Construct structured TTS narration from authoritative clinical data (unconditional hook)
   const ttsText = useMemo(() => {
     const parts: string[] = [];
     parts.push(
@@ -194,6 +192,8 @@ export const ClinicalDocumentViewerModal: React.FC<ClinicalDocumentViewerModalPr
     referralFacility,
     referralReason,
   ]);
+
+  if (!visible) return null;
 
   const handleZoomIn = () => setZoomLevel((z) => Math.min(z + 0.25, 2.5));
   const handleZoomOut = () => setZoomLevel((z) => Math.max(z - 0.25, 0.75));

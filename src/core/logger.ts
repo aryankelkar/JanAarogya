@@ -55,7 +55,8 @@ function output(level: LogLevel, tag: string, message: string, context?: LogCont
   const sanitizedContext = context ? sanitize(context) : undefined;
   const prefix = `[${timestamp}] [${level.toUpperCase()}] [${tag}]`;
 
-  if (__DEV__) {
+  const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+  if (isDev) {
     // In development mode, route through standard console methods with sanitized context
     if (level === 'error') {
       console.error(prefix, message, sanitizedContext ?? '');

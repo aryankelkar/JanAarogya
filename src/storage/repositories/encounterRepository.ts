@@ -81,6 +81,8 @@ export const encounterRepository = {
       tier: 'low' | 'medium' | 'high' | 'emergency';
       triggeredRules: string[];
       explanation: string;
+      recommendedAction?: string;
+      nextAction?: any;
     };
   }): Promise<{
     encounter: Encounter;
@@ -368,16 +370,19 @@ export const encounterRepository = {
       if (data.triageAssessment) {
         const riskId = `risk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const rulesJson = JSON.stringify(data.triageAssessment.triggeredRules || []);
+        const nextActionJson = data.triageAssessment.nextAction ? JSON.stringify(data.triageAssessment.nextAction) : null;
 
         await db.runAsync(
-          `INSERT INTO risk_assessments (id, encounter_id, patient_id, tier, triggered_rules, explanation, provenance, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'rule_engine', ?);`,
+          `INSERT INTO risk_assessments (id, encounter_id, patient_id, tier, triggered_rules, explanation, recommended_action, next_action_json, provenance, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'rule_engine', ?);`,
           riskId,
           encounterId,
           data.patientId,
           data.triageAssessment.tier,
           rulesJson,
           data.triageAssessment.explanation,
+          data.triageAssessment.recommendedAction ?? null,
+          nextActionJson,
           now
         );
 
@@ -393,6 +398,8 @@ export const encounterRepository = {
               tier: data.triageAssessment.tier,
               triggered_rules: data.triageAssessment.triggeredRules,
               explanation: data.triageAssessment.explanation,
+              recommended_action: data.triageAssessment.recommendedAction ?? null,
+              next_action_json: nextActionJson,
               created_at: now,
             },
             userId: data.performedBy,
@@ -407,6 +414,8 @@ export const encounterRepository = {
           tier: data.triageAssessment.tier,
           triggeredRules: data.triageAssessment.triggeredRules,
           explanation: data.triageAssessment.explanation,
+          recommendedAction: data.triageAssessment.recommendedAction,
+          nextAction: data.triageAssessment.nextAction,
           createdAt: now,
         };
       }
@@ -516,6 +525,83 @@ export const encounterRepository = {
       provenance: r.provenance || 'asha_entered',
       recordedAt: r.recorded_at,
     }));
+  },
+
+  /**
+   * Retrieve vitals recorded during a specific encounter.
+   */
+  async getVitalsByEncounter(encounterId: string): Promise<Vitals[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<any>(
+      `SELECT * FROM vitals WHERE encounter_id = ? ORDER BY recorded_at ASC;`,
+      encounterId
+    );
+    return rows.map((r) => {
+      let parsedValues: any = {};
+      try {
+        parsedValues = JSON.parse(r.values_json || '{}');
+      } catch {}
+      return {
+        id: r.id,
+        patientId: r.patient_id,
+        encounterId: r.encounter_id,
+        recordedBy: r.recorded_by,
+        provenance: r.provenance || 'asha_entered',
+        systolicBp: r.systolic_bp ?? parsedValues.systolicBp,
+        diastolicBp: r.diastolic_bp ?? parsedValues.diastolicBp,
+        heartRate: r.heart_rate ?? parsedValues.heartRate,
+        spO2: r.sp_o2 ?? parsedValues.spO2,
+        temperatureFahrenheit: r.temperature_f ?? parsedValues.temperatureFahrenheit,
+        respiratoryRate: r.respiratory_rate ?? parsedValues.respiratoryRate,
+        bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
+        values: {
+          ...parsedValues,
+          systolicBp: r.systolic_bp ?? parsedValues.systolicBp,
+          diastolicBp: r.diastolic_bp ?? parsedValues.diastolicBp,
+          heartRate: r.heart_rate ?? parsedValues.heartRate,
+          spO2: r.sp_o2 ?? parsedValues.spO2,
+          temperatureFahrenheit: r.temperature_f ?? parsedValues.temperatureFahrenheit,
+          respiratoryRate: r.respiratory_rate ?? parsedValues.respiratoryRate,
+          bloodGlucoseMgDl: r.blood_glucose_mg_dl ?? parsedValues.bloodGlucoseMgDl,
+        },
+        version: r.version,
+        recordedAt: r.recorded_at,
+      };
+    });
+  },
+
+  /**
+   * Retrieve the risk assessment recorded for a specific encounter.
+   */
+  async getRiskAssessmentByEncounter(encounterId: string): Promise<any | null> {
+    const db = await getDatabase();
+    const r = await db.getFirstAsync<any>(
+      `SELECT * FROM risk_assessments WHERE encounter_id = ? ORDER BY created_at DESC;`,
+      encounterId
+    );
+    if (!r) return null;
+    let rules: string[] = [];
+    try {
+      rules = JSON.parse(r.triggered_rules || '[]');
+    } catch {}
+    let nextAction: any = undefined;
+    if (r.next_action_json) {
+      try {
+        nextAction = JSON.parse(r.next_action_json);
+      } catch {}
+    }
+    return {
+      id: r.id,
+      encounterId: r.encounter_id,
+      patientId: r.patient_id,
+      tier: r.tier,
+      triggeredRules: rules,
+      explanation: r.explanation,
+      recommendedAction: r.recommended_action || undefined,
+      nextAction,
+      provenance: r.provenance || 'rule_engine',
+      createdAt: r.created_at,
+    };
   },
 
   /**

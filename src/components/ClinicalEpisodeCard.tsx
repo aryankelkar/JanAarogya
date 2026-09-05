@@ -46,6 +46,7 @@ export interface ClinicalEpisode {
 export interface ClinicalEpisodeCardProps {
   episode: ClinicalEpisode;
   initialExpanded?: boolean;
+  onOpenFullDetails?: (episodeId: string) => void;
   onViewItem?: (item: EpisodeItem) => void;
   onViewPrescriptionDocument?: (doc: ClinicalDocument, episode: ClinicalEpisode) => void;
   onViewPrescriptionSummary?: (prescriptionId: string, episode: ClinicalEpisode) => void;
@@ -54,6 +55,7 @@ export interface ClinicalEpisodeCardProps {
 export const ClinicalEpisodeCard: React.FC<ClinicalEpisodeCardProps> = ({
   episode,
   initialExpanded = false,
+  onOpenFullDetails,
   onViewItem,
   onViewPrescriptionDocument,
   onViewPrescriptionSummary,
@@ -259,6 +261,20 @@ export const ClinicalEpisodeCard: React.FC<ClinicalEpisodeCardProps> = ({
               );
             })}
           </View>
+
+          {onOpenFullDetails && (
+            <TouchableOpacity
+              style={styles.openFullButton}
+              onPress={() => onOpenFullDetails(episode.id)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={t('careEpisodeTimeline.openFullCare', { defaultValue: 'Open Full Care Details' })}
+            >
+              <Text style={styles.openFullButtonText}>
+                {t('careEpisodeTimeline.openFullCare', { defaultValue: 'OPEN FULL CARE DETAILS →' })}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
     </View>
@@ -486,5 +502,21 @@ const styles = StyleSheet.create({
   itemTitleMuted: {
     color: colors.textSecondary,
     fontWeight: '500',
+  },
+  openFullButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+  },
+  openFullButtonText: {
+    ...typography.captionBold,
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 });

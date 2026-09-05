@@ -38,11 +38,13 @@ import { logger } from '../../../core/logger';
 interface PatientListScreenProps {
   onSelectPatient: (patient: Patient) => void;
   onNavigateToRegister: () => void;
+  onNavigateToWorklist?: () => void;
 }
 
 export const PatientListScreen: React.FC<PatientListScreenProps> = ({
   onSelectPatient,
   onNavigateToRegister,
+  onNavigateToWorklist,
 }) => {
   const { t } = useTranslation();
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -301,10 +303,19 @@ export const PatientListScreen: React.FC<PatientListScreenProps> = ({
             {doctorTasks.length > 0 && (
               <View style={styles.doctorTasksSection}>
                 <View style={styles.doctorTasksHeaderRow}>
-                  <AppIcon name="hospital" size="xs" color={colors.primaryDark} />
-                  <Text style={styles.doctorTasksSectionLabel}>
-                    DOCTOR DELEGATED TASKS ({doctorTasks.length})
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <AppIcon name="hospital" size="xs" color={colors.primaryDark} />
+                    <Text style={styles.doctorTasksSectionLabel}>
+                      DOCTOR DELEGATED TASKS ({doctorTasks.length})
+                    </Text>
+                  </View>
+                  {onNavigateToWorklist && (
+                    <TouchableOpacity onPress={onNavigateToWorklist} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primaryDark }}>
+                        View All →
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
                 {doctorTasks.slice(0, 3).map((task) => {
                   const taskPatient = patients.find((p) => p.id === task.patientId);

@@ -691,7 +691,7 @@ export const adminService = {
 
       // 2. Follow-Up Compliance
       const fuRows = await db.getAllAsync<{ id: string; status: string; due_date: string }>(
-        'SELECT id, status, due_date FROM followups WHERE is_deleted = 0;'
+        "SELECT id, status, due_date FROM followups WHERE status != 'cancelled';"
       );
       const totalFollowupsCount = fuRows.length;
       const nowMs = Date.now();

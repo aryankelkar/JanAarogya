@@ -15,8 +15,8 @@ import { LoadingSkeleton, ErrorState } from '../../../components/layout/StateVie
 import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { AppIcon } from '../../../components/icons/AppIcon';
-import { Referral, Patient, Vitals, PrescriptionSummary } from '../../../types/domain';
-import { encounterRepository, referralRepository, followupRepository, patientRepository } from '../../../storage';
+import { Referral, Patient, Vitals, PrescriptionSummary, Encounter, SymptomRecord } from '../../../types/domain';
+import { encounterRepository, referralRepository, followupRepository, patientRepository, careEpisodeRepository } from '../../../storage';
 import { ClinicalDocumentViewerModal } from '../../../components/ClinicalDocumentViewerModal';
 import { PrescriptionDetailsScreen } from '../../patient/screens/PrescriptionDetailsScreen';
 import { prescriptionSummaryService } from '../../../services/prescriptionSummaryService';
@@ -53,7 +53,7 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
   const [isLoading, setIsLoading] = useState(!initialReferral || !initialPatient);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [careMode, setCareMode] = useState<'in_person' | 'telemedicine'>('in_person');
-  const [latestVitals, setLatestVitals] = useState<Vitals | null>(null);
+  const [_latestVitals, setLatestVitals] = useState<Vitals | null>(null);
   const [followupDetails, setFollowupDetails] = useState<any | null>(null);
   const [showTechnicalAudit, setShowTechnicalAudit] = useState(false);
   const [isExecutingAction, setIsExecutingAction] = useState(false);
@@ -62,6 +62,17 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
   const [latestRxSummary, setLatestRxSummary] = useState<PrescriptionSummary | null>(null);
   const [isDocViewerVisible, setIsDocViewerVisible] = useState<boolean>(false);
   const [isStructuredRxVisible, setIsStructuredRxVisible] = useState<boolean>(false);
+
+  // Exact ASHA Field Assessment Handoff State
+  const [_sourceEncounter, setSourceEncounter] = useState<Encounter | null>(null);
+  const [sourceVitals, setSourceVitals] = useState<Vitals | null>(null);
+  const [sourceRepeatVitals, setSourceRepeatVitals] = useState<Vitals | null>(null);
+  const [sourceSymptoms, setSourceSymptoms] = useState<SymptomRecord[]>([]);
+  const [sourceRiskAssessment, setSourceRiskAssessment] = useState<any | null>(null);
+  const [isSourceEncounterUnavailable, setIsSourceEncounterUnavailable] = useState(false);
+  const [previousRecordedBpText, setPreviousRecordedBpText] = useState<string | null>(null);
+  const [accessBarriers, setAccessBarriers] = useState<string[]>([]);
+  const [visitFocusLabel, setVisitFocusLabel] = useState<string>('General Check');
 
   useEffect(() => {
     async function loadData() {
@@ -79,6 +90,59 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
         }
 
         if (ref) {
+          // Resolve exact source encounter linkage - STRICT: NO FALLBACK GUESSING
+          if (ref.encounterId) {
+            try {
+              const enc = await encounterRepository.getById(ref.encounterId);
+              if (enc) {
+                setSourceEncounter(enc);
+                const encVitals = await encounterRepository.getVitalsByEncounter(ref.encounterId);
+                if (encVitals.length > 0) {
+                  setSourceVitals(encVitals[0]);
+                  if (encVitals.length > 1) {
+                    setSourceRepeatVitals(encVitals[1]);
+                  }
+                }
+                const encSymptoms = await encounterRepository.getSymptomsByEncounter(ref.encounterId);
+                setSourceSymptoms(encSymptoms);
+                const encRisk = await encounterRepository.getRiskAssessmentByEncounter(ref.encounterId);
+                setSourceRiskAssessment(encRisk);
+                setIsSourceEncounterUnavailable(false);
+              } else {
+                setSourceEncounter(null);
+                setIsSourceEncounterUnavailable(true);
+              }
+            } catch (encErr) {
+              logger.warn('DoctorReferralDetailScreen', 'Failed to load source encounter', {
+                encounterId: ref.encounterId,
+                error: String(encErr),
+              });
+              setSourceEncounter(null);
+              setIsSourceEncounterUnavailable(true);
+            }
+          } else {
+            setSourceEncounter(null);
+            setIsSourceEncounterUnavailable(true);
+          }
+
+          // Resolve visit focus from metadata or referral
+          const metaFocus = (ref as any).visitFocus || (ref.statusHistory?.[0]?.metadata?.visitFocus as string | undefined);
+          if (metaFocus) {
+            setVisitFocusLabel(metaFocus);
+          }
+
+          // Resolve access barriers from care episode
+          if (ref.careEpisodeId) {
+            try {
+              const ep = await careEpisodeRepository.getEpisodeById(ref.careEpisodeId);
+              if (ep && ep.accessBarriers && ep.accessBarriers.length > 0) {
+                setAccessBarriers(ep.accessBarriers.map((b: any) => typeof b === 'string' ? b : b.type));
+              }
+            } catch (epErr) {
+              logger.warn('DoctorReferralDetailScreen', 'Failed to load care episode barriers', { error: String(epErr) });
+            }
+          }
+
           let pat = initialPatient;
           if (!pat) {
             const foundPat = await patientRepository.getById(ref.patientId);
@@ -89,6 +153,17 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
           }
 
           if (pat) {
+            // Find past recorded measurements for truthful comparison (excluding the referral's own encounter)
+            try {
+              const allVitals = await encounterRepository.getVitalsByPatient(pat.id);
+              const prior = allVitals.filter((v) => v.encounterId !== ref?.encounterId && v.systolicBp && v.diastolicBp);
+              if (prior.length > 0) {
+                const p = prior[0];
+                const dateFormatted = new Date(p.recordedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                setPreviousRecordedBpText(`Previous recorded BP: ${p.systolicBp}/${p.diastolicBp} mmHg (${dateFormatted})`);
+              }
+            } catch {}
+
             const vitalsList = await encounterRepository.getVitalsByPatient(pat.id);
             if (vitalsList.length > 0) {
               setLatestVitals(vitalsList[0]);
@@ -542,46 +617,170 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
             )}
           </View>
 
-          {/* 2. CLINICAL INDICATION & PHYSIOLOGICAL VITALS */}
+          {/* 2. STRUCTURED ASHA CLINICAL HANDOFF CARD */}
           <View style={styles.card}>
-            <Text style={styles.sectionLabel}>CLINICAL INDICATION</Text>
-            <Text style={styles.reasonText}>{currentReferral.reason}</Text>
+            <View style={styles.handoffHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionLabel}>ASHA CLINICAL HANDOFF</Text>
+                <View style={styles.provenanceRow}>
+                  <AppIcon name="shield" size="xs" color={colors.primary} />
+                  <Text style={styles.provenanceText}>ASHA Observation · Recorded by Frontline ASHA Worker</Text>
+                </View>
+              </View>
+              <StatusBadge
+                label={visitFocusLabel.toUpperCase()}
+                variant="info"
+                size="sm"
+              />
+            </View>
 
             <View style={styles.divider} />
-            <Text style={styles.sectionLabel}>LATEST PHYSIOLOGICAL VITALS</Text>
-            {latestVitals ? (
-              <View style={styles.vitalsGrid}>
-                <View style={styles.vitalTile}>
-                  <Text style={styles.vitalLabel}>Blood Pressure</Text>
-                  <Text style={styles.vitalValue}>
-                    {latestVitals.systolicBp && latestVitals.diastolicBp
-                      ? `${latestVitals.systolicBp}/${latestVitals.diastolicBp} mmHg`
-                      : 'Not recorded'}
+
+            {/* If source encounter is missing or unindexed: truthful unavailable state */}
+            {isSourceEncounterUnavailable ? (
+              <View style={styles.unavailableBox}>
+                <AppIcon name="help" size="sm" color={colors.warning} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.unavailableTitle}>
+                    ASHA field assessment details unavailable for this referral
                   </Text>
-                </View>
-                <View style={styles.vitalTile}>
-                  <Text style={styles.vitalLabel}>Heart Rate</Text>
-                  <Text style={styles.vitalValue}>
-                    {latestVitals.heartRate ? `${latestVitals.heartRate} bpm` : 'Not recorded'}
-                  </Text>
-                </View>
-                <View style={styles.vitalTile}>
-                  <Text style={styles.vitalLabel}>Oxygen SpO₂</Text>
-                  <Text style={styles.vitalValue}>
-                    {latestVitals.spO2 !== undefined && latestVitals.spO2 !== null
-                      ? `${latestVitals.spO2}%`
-                      : 'Not recorded'}
-                  </Text>
-                </View>
-                <View style={styles.vitalTile}>
-                  <Text style={styles.vitalLabel}>Temperature</Text>
-                  <Text style={styles.vitalValue}>
-                    {latestVitals.temperatureFahrenheit ? `${latestVitals.temperatureFahrenheit}°F` : 'Not recorded'}
+                  <Text style={styles.unavailableSub}>
+                    Source field encounter record is not present or unindexed on this device. Direct patient examination and facility intake can proceed below.
                   </Text>
                 </View>
               </View>
             ) : (
-              <Text style={styles.unrecordedVitalsText}>No vitals recorded for this patient yet.</Text>
+              <View style={styles.handoffBody}>
+                {/* Clinical Indication */}
+                <View style={{ marginBottom: spacing.sm }}>
+                  <Text style={styles.handoffFieldLabel}>REFERRAL REASON & PRIORITY</Text>
+                  <Text style={styles.reasonText}>{currentReferral.reason}</Text>
+                  <Text style={styles.urgencySubText}>
+                    Clinical Priority: {(currentReferral.urgency || 'routine').toUpperCase()}
+                  </Text>
+                </View>
+
+                {/* Physiological Measurements (strictly "Not recorded" for unmeasured) */}
+                <Text style={styles.handoffFieldLabel}>FIELD PHYSIOLOGICAL MEASUREMENTS</Text>
+                <View style={styles.vitalsGrid}>
+                  <View style={styles.vitalTile}>
+                    <Text style={styles.vitalLabel}>Blood Pressure</Text>
+                    <Text style={styles.vitalValue}>
+                      {sourceVitals?.systolicBp && sourceVitals?.diastolicBp
+                        ? `${sourceVitals.systolicBp}/${sourceVitals.diastolicBp} mmHg`
+                        : 'Not recorded'}
+                    </Text>
+                    {sourceRepeatVitals?.systolicBp && sourceRepeatVitals?.diastolicBp ? (
+                      <Text style={styles.repeatVitalSub}>
+                        Repeat: {sourceRepeatVitals.systolicBp}/${sourceRepeatVitals.diastolicBp} mmHg
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.vitalTile}>
+                    <Text style={styles.vitalLabel}>Heart Rate / Pulse</Text>
+                    <Text style={styles.vitalValue}>
+                      {sourceVitals?.heartRate ? `${sourceVitals.heartRate} bpm` : 'Not recorded'}
+                    </Text>
+                  </View>
+                  <View style={styles.vitalTile}>
+                    <Text style={styles.vitalLabel}>Oxygen SpO₂</Text>
+                    <Text style={styles.vitalValue}>
+                      {sourceVitals?.spO2 !== undefined && sourceVitals?.spO2 !== null
+                        ? `${sourceVitals.spO2}%`
+                        : 'Not recorded'}
+                    </Text>
+                  </View>
+                  <View style={styles.vitalTile}>
+                    <Text style={styles.vitalLabel}>Temperature</Text>
+                    <Text style={styles.vitalValue}>
+                      {sourceVitals?.temperatureFahrenheit
+                        ? `${sourceVitals.temperatureFahrenheit}°F`
+                        : 'Not recorded'}
+                    </Text>
+                  </View>
+                  <View style={styles.vitalTile}>
+                    <Text style={styles.vitalLabel}>Blood Sugar</Text>
+                    <Text style={styles.vitalValue}>
+                      {sourceVitals?.bloodGlucoseMgDl
+                        ? `${sourceVitals.bloodGlucoseMgDl} mg/dL`
+                        : 'Not recorded'}
+                    </Text>
+                  </View>
+                  <View style={styles.vitalTile}>
+                    <Text style={styles.vitalLabel}>Respiratory Rate</Text>
+                    <Text style={styles.vitalValue}>
+                      {sourceVitals?.respiratoryRate
+                        ? `${sourceVitals.respiratoryRate} /min`
+                        : 'Not recorded'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Truthful Previous Recorded BP (if actually available) */}
+                {previousRecordedBpText ? (
+                  <View style={styles.previousRecordedBox}>
+                    <AppIcon name="vitals" size="xs" color={colors.primaryDark} />
+                    <Text style={styles.previousRecordedText}>{previousRecordedBpText}</Text>
+                  </View>
+                ) : null}
+
+                {/* Field Symptoms */}
+                <View style={{ marginTop: spacing.sm }}>
+                  <Text style={styles.handoffFieldLabel}>FIELD REPORTED SYMPTOMS</Text>
+                  {sourceSymptoms.length > 0 ? (
+                    <View style={styles.symptomsListWrap}>
+                      {sourceSymptoms.map((s, idx) => (
+                        <View key={s.id || idx} style={styles.symptomRowItem}>
+                          <View style={styles.symptomBullet} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.symptomDescText}>{s.description}</Text>
+                            <View style={styles.symptomMetaRow}>
+                              <StatusBadge
+                                label={s.severity.toUpperCase()}
+                                variant={s.severity === 'severe' ? 'error' : s.severity === 'moderate' ? 'warning' : 'info'}
+                                size="sm"
+                              />
+                              {s.durationDays ? (
+                                <Text style={styles.symptomDurationText}>Duration: {s.durationDays} days</Text>
+                              ) : null}
+                            </View>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.noSymptomsText}>No acute symptoms reported during field visit.</Text>
+                  )}
+                </View>
+
+                {/* Access Considerations */}
+                {accessBarriers.length > 0 && (
+                  <View style={{ marginTop: spacing.sm }}>
+                    <Text style={styles.handoffFieldLabel}>PATIENT ACCESS CONSIDERATIONS</Text>
+                    <View style={styles.barriersChipsRow}>
+                      {accessBarriers.map((barrier) => (
+                        <View key={barrier} style={styles.barrierBadge}>
+                          <AppIcon name="location" size="xs" color={colors.warningText} />
+                          <Text style={styles.barrierBadgeText}>
+                            {barrier.replace(/_/g, ' ')}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {/* Decision Support Advisory */}
+                {sourceRiskAssessment && (
+                  <View style={styles.decisionSupportBox}>
+                    <Text style={styles.decisionSupportPre}>FRONTLINE PROTOCOL GUIDANCE (ADVISORY)</Text>
+                    <Text style={styles.decisionSupportText}>{sourceRiskAssessment.explanation}</Text>
+                    <Text style={styles.decisionSupportNotice}>
+                      * Advisory frontline triage observation. Does not constitute a clinical diagnosis.
+                    </Text>
+                  </View>
+                )}
+              </View>
             )}
           </View>
 
@@ -1376,5 +1575,170 @@ const styles = StyleSheet.create({
   intakeActions: {
     marginTop: spacing.md,
     gap: spacing.xs,
+  },
+  handoffHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  provenanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  provenanceText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  unavailableBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  unavailableTitle: {
+    ...typography.bodyBold,
+    fontSize: 13,
+    color: colors.textPrimary,
+  },
+  unavailableSub: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  handoffBody: {
+    gap: spacing.xs,
+  },
+  handoffFieldLabel: {
+    ...typography.captionBold,
+    fontSize: 10,
+    color: colors.textMuted,
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  urgencySubText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  repeatVitalSub: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.primary,
+    marginTop: 2,
+  },
+  previousRecordedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    marginTop: spacing.xs,
+  },
+  previousRecordedText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  symptomsListWrap: {
+    gap: spacing.xs,
+  },
+  symptomRowItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+    paddingVertical: 4,
+  },
+  symptomBullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+    marginTop: 6,
+  },
+  symptomDescText: {
+    ...typography.body,
+    fontSize: 13,
+    color: colors.textPrimary,
+  },
+  symptomMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  symptomDurationText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  noSymptomsText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textMuted,
+    fontStyle: 'italic',
+  },
+  barriersChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  barrierBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.warningBg,
+    borderRadius: layout.borderRadiusSm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+  },
+  barrierBadgeText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.warningText,
+  },
+  decisionSupportBox: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadiusSm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    marginTop: spacing.sm,
+  },
+  decisionSupportPre: {
+    ...typography.captionBold,
+    fontSize: 9,
+    color: colors.primaryDark,
+    letterSpacing: 0.8,
+  },
+  decisionSupportText: {
+    ...typography.body,
+    fontSize: 12,
+    color: colors.textPrimary,
+    marginTop: 2,
+  },
+  decisionSupportNotice: {
+    ...typography.caption,
+    fontSize: 9,
+    color: colors.textMuted,
+    fontStyle: 'italic',
+    marginTop: 4,
   },
 });

@@ -23,7 +23,7 @@ import { Section, SectionHeader } from '../../../components/layout/Section';
 import { EmptyState, LoadingSkeleton } from '../../../components/layout/StateViews';
 import { AppButton } from '../../../components/AppButton';
 import { PinInput } from '../../../components/PinInput';
-import { TimelineEventCard } from '../../../components/TimelineEventCard';
+import { CareEpisodeTimelineCard } from '../components/CareEpisodeTimelineCard';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { EditPatientModal } from '../components/EditPatientModal';
 import { ClinicalDocumentViewerModal } from '../../../components/ClinicalDocumentViewerModal';
@@ -35,6 +35,8 @@ import {
   clinicalDocumentRepository,
   visitDraftRepository,
   VisitDraftRecord,
+  careEpisodeRepository,
+  CareEpisodeTimelineRecord,
 } from '../../../storage';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
 import { useSessionStore } from '../../../core/sessionStore';
@@ -47,6 +49,7 @@ interface CareJourneyScreenProps {
   patient: Patient;
   onNavigateToRecordVitals?: (patient: Patient) => void;
   onNavigateToCreateReferral?: (patient: Patient) => void;
+  onOpenFullDetails?: (episodeId: string) => void;
   onBack?: () => void;
 }
 
@@ -54,6 +57,7 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
   patient: initialPatient,
   onNavigateToRecordVitals,
   onNavigateToCreateReferral,
+  onOpenFullDetails,
   onBack,
 }) => {
   const { t } = useTranslation();
@@ -62,6 +66,8 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
 
   const [currentPatient, setCurrentPatient] = useState<Patient>(initialPatient);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [episodeTimeline, setEpisodeTimeline] = useState<CareEpisodeTimelineRecord[]>([]);
+  const [expandedEpisodeMap, setExpandedEpisodeMap] = useState<Record<string, boolean>>({});
   const [patientGaps, setPatientGaps] = useState<CareGap[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -109,14 +115,24 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
 
   const loadTimeline = useCallback(async () => {
     try {
-      const [events, gaps, draft] = await Promise.all([
+      const [events, gaps, draft, epTimeline] = await Promise.all([
         encounterRepository.getCareJourneyTimeline(initialPatient.id),
         careGapRepository.getActiveGaps().catch(() => []),
         visitDraftRepository.getDraft(initialPatient.id, currentUserId).catch(() => null),
+        careEpisodeRepository.getCareEpisodeTimeline(initialPatient.id).catch(() => []),
       ]);
       setTimelineEvents(events);
       setPatientGaps((gaps || []).filter((g: CareGap) => g.patientId === initialPatient.id));
       setActiveDraft(draft);
+      setEpisodeTimeline(epTimeline || []);
+      if (epTimeline && epTimeline.length > 0) {
+        setExpandedEpisodeMap((prev) => {
+          if (Object.keys(prev).length === 0) {
+            return { [epTimeline[0].id]: true };
+          }
+          return prev;
+        });
+      }
     } catch (err) {
       logger.error('CareJourneyScreen', 'Failed to load timeline events', { error: String(err) });
     } finally {
@@ -572,16 +588,16 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
             </View>
           )}
 
-          {/* 4. LONGITUDINAL TIMELINE (RECENT EVENTS) */}
+          {/* 4. CARE-EPISODE-FIRST LONGITUDINAL TIMELINE */}
           <Section>
             <SectionHeader
               title={t('patient.timelineTitle', { defaultValue: 'Care Journey Timeline' })}
-              subtitle={t('careJourney.longitudinalRecord', { defaultValue: 'Recent visits, vitals, triage & referrals' })}
+              subtitle={t('careEpisodeTimeline.subtitle', { defaultValue: 'Care Episodes · One episode per clinical journey' })}
             />
 
             {isLoading ? (
               <LoadingSkeleton count={2} type="card" />
-            ) : timelineEvents.length === 0 ? (
+            ) : episodeTimeline.length === 0 ? (
               <EmptyState
                 icon="vitals"
                 title={t('patient.noEventsTitle', { defaultValue: 'No Care Events Recorded' })}
@@ -593,16 +609,24 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
               />
             ) : (
               <View style={styles.timelineList}>
-                {(showAllTimeline ? timelineEvents : timelineEvents.slice(0, 4)).map((event, idx, arr) => (
-                  <TimelineEventCard 
-                    key={event.id} 
-                    event={event} 
+                {(showAllTimeline ? episodeTimeline : episodeTimeline.slice(0, 3)).map((record, idx, arr) => (
+                  <CareEpisodeTimelineCard
+                    key={record.id}
+                    record={record}
+                    isExpanded={!!expandedEpisodeMap[record.id]}
+                    onToggleExpand={() =>
+                      setExpandedEpisodeMap((prev) => ({
+                         ...prev,
+                         [record.id]: !prev[record.id],
+                       }))
+                    }
+                    onOpenFullDetails={onOpenFullDetails}
                     isLast={idx === arr.length - 1}
-                    onViewDocument={handleViewDocument}
                     onViewPrescription={(rxId) => setSelectedPrescriptionId(rxId)}
+                    onViewDocument={handleViewDocument}
                   />
                 ))}
-                {timelineEvents.length > 4 && (
+                {episodeTimeline.length > 3 && (
                   <TouchableOpacity
                     style={styles.expandTimelineBtn}
                     onPress={() => setShowAllTimeline((prev) => !prev)}
@@ -610,8 +634,8 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
                   >
                     <Text style={styles.expandTimelineText}>
                       {showAllTimeline
-                        ? 'Show Recent Only'
-                        : `View Earlier History (${timelineEvents.length - 4} older events)`}
+                        ? t('careEpisodeTimeline.showRecentOnly', { defaultValue: 'Show Recent Only' })
+                        : `${t('careEpisodeTimeline.viewEarlierEpisodes', { defaultValue: 'View Earlier Episodes' })} (${episodeTimeline.length - 3} older)`}
                     </Text>
                   </TouchableOpacity>
                 )}

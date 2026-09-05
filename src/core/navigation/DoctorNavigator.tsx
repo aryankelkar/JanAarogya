@@ -18,6 +18,7 @@ import { ReferralTrackingScreen } from '../../features/referral/screens/Referral
 import { AppProfileScreen } from '../../features/common/screens/AppProfileScreen';
 import { FacilityMatchScreen, FacilityMatchScreenParams } from '../../features/facilities/screens/FacilityMatchScreen';
 import { FacilityDetailScreen, FacilityDetailScreenParams } from '../../features/facilities/screens/FacilityDetailScreen';
+import { CareEpisodeDetailsScreen } from '../../features/patient/screens/CareEpisodeDetailsScreen';
 import { AppIcon } from '../../components/icons/AppIcon';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { colors, typography } from '../theme';
@@ -27,6 +28,11 @@ import { DesktopNavbar, NavItem } from '../../components/layout/DesktopNavbar';
 export type DoctorStackParamList = {
   DoctorQueue: undefined;
   ReferralDetail: { referralId: string };
+  CareEpisodeDetails: {
+    careEpisodeId: string;
+    patient?: Patient;
+    role?: 'patient' | 'asha' | 'doctor' | 'chemist';
+  };
   ConsultationWorkspace: { referral?: Referral; patient: Patient; careEpisodeId?: string };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
@@ -37,6 +43,11 @@ export type DoctorStackParamList = {
 export type DoctorReferralTrackingStackParamList = {
   ReferralTrackingList: { initialTab?: 'active' | 'follow_up' | 'completed' | 'all' } | undefined;
   ReferralDetail: { referralId: string };
+  CareEpisodeDetails: {
+    careEpisodeId: string;
+    patient?: Patient;
+    role?: 'patient' | 'asha' | 'doctor' | 'chemist';
+  };
   ConsultationWorkspace: { referral?: Referral; patient: Patient; careEpisodeId?: string };
   WriteRxDetail: { patient: Patient };
   TeleconsultDetail: { patient: Patient; referral?: Referral };
@@ -126,6 +137,16 @@ function DoctorConsultStackNavigator() {
 
       <Stack.Screen name="FacilityMatch" component={FacilityMatchScreen} />
       <Stack.Screen name="FacilityDetail" component={FacilityDetailScreen} />
+      <Stack.Screen name="CareEpisodeDetails">
+        {(props: NativeStackScreenProps<DoctorStackParamList, 'CareEpisodeDetails'>) => (
+          <CareEpisodeDetailsScreen
+            careEpisodeId={props.route.params.careEpisodeId}
+            patient={props.route.params.patient}
+            role="doctor"
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
     </Stack.Navigator>
   );
 }
@@ -208,6 +229,16 @@ function DoctorReferralTrackingStackNavigator() {
 
       <TrackingStack.Screen name="FacilityMatch" component={FacilityMatchScreen} />
       <TrackingStack.Screen name="FacilityDetail" component={FacilityDetailScreen} />
+      <TrackingStack.Screen name="CareEpisodeDetails">
+        {(props: NativeStackScreenProps<DoctorReferralTrackingStackParamList, 'CareEpisodeDetails'>) => (
+          <CareEpisodeDetailsScreen
+            careEpisodeId={props.route.params.careEpisodeId}
+            patient={props.route.params.patient}
+            role="doctor"
+            onBack={() => props.navigation.goBack()}
+          />
+        )}
+      </TrackingStack.Screen>
     </TrackingStack.Navigator>
   );
 }

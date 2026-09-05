@@ -1,23 +1,16 @@
 /**
- * Record Patient Visit & Vitals Screen with Transparent Clinical Decision Support.
- *
- * Clinical Architecture & Field Workflow:
- * 1. Header: Unambiguous Patient Identity (Name, Age, Gender, Locality, Patient ID, Offline Status)
- * 2. Visit Context: Screening vs Follow-up (Care Gap context) + Previous vitals historical baseline
- * 3. Vital Signs Entry: 2-Column Paired Fast Entry with numeric keyboards, °C/°F toggle, repeat BP support,
- *    subtle real-time non-diagnostic range feedback, and strict impossible-value rejection.
- * 4. Symptoms Capture: Compact common symptom chips, mutually exclusive "No Symptoms Reported",
- *    red-flag visual indicators, searchable "+ More Symptoms" expansion, "+ Other Symptom", duration selection,
- *    and overall reported severity (without overriding rule engine).
- * 5. Observations: Voice guidance / TTS audio playback and clinical observation notes.
- * 6. Clinical Decision Support (CDSS): Strictly driven by canonical riskEngine.
- *    Initial state: NOT YET ASSESSED (never falsely shows LOW RISK when unmeasured).
- *    Derived states: EMERGENCY -> Escalation, HIGH -> Urgent referral, MODERATE -> Review, LOW -> Monitoring.
- * 7. Seamless Care-Need & Referral Handoff: Launches referral flow with verified patient/encounter context.
- * 8. Atomic Save & Interruption Recovery: Debounced SQLite draft storage with "Resume Last Task" protection,
- *    single SQLite transaction persistence, and double-tap prevention.
- *
- * Aligned with Design.md §6, §8, PRD.md §9, §10, and ASHA Field UX Standards.
+ * Record Patient Visit & Vitals Screen with Canonical Clinical Decision Support.
+ * 
+ * V2 ARCHITECTURE INVARIANTS:
+ * 1. Visit Focus controls presentation and progressive disclosure ONLY.
+ * 2. triageEngine remains the SINGLE clinical decision-support authority (ZERO hardcoded thresholds).
+ * 3. nextActionResolver derives canonical Next Action from RiskAssessmentResult + context.
+ * 4. Data Preservation: Entering vitals under one focus retains them across focus switches.
+ * 5. FOLLOWUP mode: Displays "What are you following up?" before generic assessment.
+ * 6. NO BLIND AUTO-COMPLETION: Saving a generic visit completes NOTHING.
+ *    Only targeted selectedTaskId or selectedFollowupId is completed.
+ * 7. Exact source encounter linkage forwarded to referral workflow.
+ * 8. Offline-first atomic persistence in SQLite WAL.
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -46,6 +39,7 @@ import {
   careEpisodeRepository,
   ashaTaskRepository,
   followupRepository,
+  riskAssessmentRepository,
 } from '../../../storage';
 import { getVitalsByPatient } from '../../../storage/repositories/helpers/vitalsQueryHelper';
 import {
@@ -55,6 +49,16 @@ import {
   isRedFlagSymptom,
   RiskAssessmentResult,
 } from '../../triage';
+import {
+  resolveNextAction,
+} from '../../triage/nextActionResolver';
+import {
+  VISIT_FOCUS_CONFIGS,
+  ORDERED_VISIT_FOCUS_LIST,
+  CheckingReason,
+  VitalFieldId,
+  CANONICAL_SYMPTOMS,
+} from '../config/visitFocusConfig';
 import { useSessionStore } from '../../../core/sessionStore';
 import { vitalsEntrySchema, VitalsEntryInput } from '../validation/patientSchemas';
 import {
@@ -62,46 +66,34 @@ import {
   Vitals,
   EncounterType,
   AccessBarrierType,
-  CareProgram,
 } from '../../../types/domain';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
-interface RecordVitalsScreenProps {
+export { CheckingReason } from '../config/visitFocusConfig';
+export const CHECKING_REASONS = ORDERED_VISIT_FOCUS_LIST;
+
+export interface RecordVitalsScreenProps {
   patient: Patient;
   onSaved: () => void;
   onCancel: () => void;
-  onNavigateToCreateReferral?: (patient: Patient, careNeedId?: string) => void;
+  onNavigateToResult?: (
+    encounterId: string,
+    careEpisodeId?: string,
+    createdCareNeedId?: string,
+    visitFocus?: CheckingReason
+  ) => void;
+  onNavigateToCreateReferral?: (
+    patient: Patient,
+    careNeedId?: string,
+    encounterId?: string,
+    careEpisodeId?: string,
+    visitFocus?: CheckingReason
+  ) => void;
+  initialFocus?: CheckingReason;
+  targetTaskId?: string;
+  targetFollowupId?: string;
 }
-
-export type CheckingReason =
-  | 'GENERAL'
-  | 'BP_NCD'
-  | 'DIABETES'
-  | 'FEVER'
-  | 'RESPIRATORY'
-  | 'MATERNAL'
-  | 'CHILD'
-  | 'FOLLOWUP'
-  | 'OTHER';
-
-export const CHECKING_REASONS: {
-  id: CheckingReason;
-  title: string;
-  subtitle: string;
-  icon: 'vitals' | 'blood-pressure' | 'glucose' | 'temperature' | 'oxygen' | 'user' | 'users' | 'calendar' | 'medical';
-  program: CareProgram;
-}[] = [
-  { id: 'GENERAL', title: 'General Check', subtitle: 'Wellness & vitals', icon: 'vitals', program: 'GENERAL' },
-  { id: 'BP_NCD', title: 'Blood Pressure', subtitle: 'Hypertension check', icon: 'blood-pressure', program: 'NCD' },
-  { id: 'DIABETES', title: 'Blood Sugar', subtitle: 'Diabetes / Glucose', icon: 'glucose', program: 'NCD' },
-  { id: 'FEVER', title: 'Fever / Infection', subtitle: 'Acute febrile illness', icon: 'temperature', program: 'INFECTIOUS_DISEASE' },
-  { id: 'RESPIRATORY', title: 'Cough / Breath', subtitle: 'Respiratory screen', icon: 'oxygen', program: 'INFECTIOUS_DISEASE' },
-  { id: 'MATERNAL', title: 'Maternal / ANC', subtitle: 'Pregnancy / Postnatal', icon: 'user', program: 'MATERNAL' },
-  { id: 'CHILD', title: 'Child Health', subtitle: 'Pediatric / Immunize', icon: 'users', program: 'CHILD' },
-  { id: 'FOLLOWUP', title: 'Post Follow-up', subtitle: 'Review of treatment', icon: 'calendar', program: 'GENERAL' },
-  { id: 'OTHER', title: 'Other Concern', subtitle: 'Unlisted complaint', icon: 'medical', program: 'OTHER' },
-];
 
 export const ACCESS_BARRIERS_OPTIONS: {
   id: AccessBarrierType;
@@ -117,27 +109,6 @@ export const ACCESS_BARRIERS_OPTIONS: {
   { id: 'MEDICINE_UNAVAILABLE', label: 'Medicine Stockout', desc: 'Prescribed medicines out of stock at Sub-Centre', icon: 'medication' },
   { id: 'CONNECTIVITY', label: 'No Phone / Network', desc: 'No mobile network for follow-up or teleconsult', icon: 'offline' },
   { id: 'LANGUAGE', label: 'Language / Literacy', desc: 'Difficulty understanding clinical guidance', icon: 'help' },
-];
-
-export type NextActionType =
-  | 'EMERGENCY_ESCALATION'
-  | 'FACILITY_REFERRAL'
-  | 'TELECONSULT'
-  | 'INVESTIGATION'
-  | 'DOCTOR_REVIEW'
-  | 'LOCAL_MONITORING';
-
-const COMMON_SYMPTOM_CHIPS = [
-  'Fever',
-  'Severe Headache',
-  'Chest Pain',
-  'Breathlessness',
-  'Dizziness',
-  'Cough >2 Weeks',
-  'Swelling of Feet',
-  'Vomiting / Diarrhea',
-  'High Blood Sugar Symptoms',
-  'Excess Fatigue',
 ];
 
 const EXTENDED_SYMPTOMS = [
@@ -159,7 +130,11 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
   patient,
   onSaved,
   onCancel,
-  onNavigateToCreateReferral,
+  onNavigateToResult,
+  onNavigateToCreateReferral: _onNavigateToCreateReferral,
+  initialFocus,
+  targetTaskId,
+  targetFollowupId,
 }) => {
   const { t } = useTranslation();
   const currentUserId = useSessionStore((state) => state.userId) || 'asha_local_user';
@@ -167,22 +142,35 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
   const isOnline = useSessionStore((state) => state.isOnline);
 
   // Visit Focus & Access Barriers State
-  const [checkingReason, setCheckingReason] = useState<CheckingReason>('GENERAL');
+  const [checkingReason, setCheckingReason] = useState<CheckingReason>(initialFocus || 'GENERAL');
   const [selectedBarriers, setSelectedBarriers] = useState<AccessBarrierType[]>([]);
 
-  // Vitals State
+  // Care coordination & Targeted Follow-up State
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(targetTaskId || null);
+  const [selectedFollowupId, setSelectedFollowupId] = useState<string | null>(targetFollowupId || null);
+  const [patientTasks, setPatientTasks] = useState<any[]>([]);
+  const [patientFollowups, setPatientFollowups] = useState<any[]>([]);
+
+  // Vitals State (preserved across focus changes)
   const [systolicBp, setSystolicBp] = useState('');
   const [diastolicBp, setDiastolicBp] = useState('');
   const [heartRate, setHeartRate] = useState('');
   const [spO2, setSpO2] = useState('');
   const [temperature, setTemperature] = useState('');
-  const [tempUnit, setTempUnit] = useState<'F' | 'C'>('F');
+  const [tempUnit, setTempUnit] = useState<'F' | 'C'>('C');
   const [bloodGlucose, setBloodGlucose] = useState('');
+  const [respiratoryRate, setRespiratoryRate] = useState('');
+  const [isAdditionalMeasurementsOpen, setIsAdditionalMeasurementsOpen] = useState(false);
 
   // Repeat Measurement State
   const [isRepeatBpOpen, setIsRepeatBpOpen] = useState(false);
   const [repeatSystolicBp, setRepeatSystolicBp] = useState('');
   const [repeatDiastolicBp, setRepeatDiastolicBp] = useState('');
+
+  // Context-specific observations
+  const [childFeedingStatus, setChildFeedingStatus] = useState<'normal' | 'poor' | 'unable'>('normal');
+  const [childAlertness, setChildAlertness] = useState<'alert' | 'lethargic' | 'irritable'>('alert');
+  const [gestationalWeeks, setGestationalWeeks] = useState('');
 
   // Symptoms State
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
@@ -211,16 +199,45 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
   const patientIdentifier = patient.patientIdentifier || 'ID Pending';
   const villageName = patient.demographics.village;
 
-  // 1. LOAD PREVIOUS VITALS & ACTIVE DRAFT ON MOUNT
+  // Active Focus Configuration
+  const focusConfig = VISIT_FOCUS_CONFIGS[checkingReason] || VISIT_FOCUS_CONFIGS.GENERAL;
+  const primaryFields = focusConfig.primaryVitals;
+  const secondaryFields = focusConfig.secondaryVitals;
+
+  // 1. LOAD PREVIOUS VITALS, TASKS, FOLLOWUPS & DRAFT ON MOUNT
   useEffect(() => {
     let isMounted = true;
 
     async function initialize() {
       try {
-        // Load past vitals for contextual comparison
-        const vitalsHistory = await getVitalsByPatient(patient.id);
-        if (isMounted && vitalsHistory.length > 0) {
-          setPreviousVitals(vitalsHistory[0]);
+        const [vitalsHistory, tasks, followups] = await Promise.all([
+          getVitalsByPatient(patient.id),
+          ashaTaskRepository.getTasksForPatient(patient.id).catch(() => []),
+          followupRepository.getByPatientId(patient.id).catch(() => []),
+        ]);
+
+        if (isMounted) {
+          if (vitalsHistory.length > 0) {
+            setPreviousVitals(vitalsHistory[0]);
+          }
+
+          const activeTasks = tasks.filter(
+            (t: any) => t.status === 'PENDING' || t.status === 'IN_PROGRESS' || t.status === 'OVERDUE'
+          );
+          setPatientTasks(activeTasks);
+
+          const activeFollowups = followups.filter((f: any) => f.status === 'pending');
+          setPatientFollowups(activeFollowups);
+
+          if (targetTaskId) {
+            setSelectedTaskId(targetTaskId);
+            setCheckingReason('FOLLOWUP');
+          } else if (targetFollowupId) {
+            setSelectedFollowupId(targetFollowupId);
+            setCheckingReason('FOLLOWUP');
+          } else if (initialFocus) {
+            setCheckingReason(initialFocus);
+          }
         }
 
         // Check for an unsaved local draft for this patient and ASHA
@@ -241,7 +258,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               {
                 text: 'Resume Draft',
                 onPress: () => {
-                  if (d.checkingReason && CHECKING_REASONS.some((r) => r.id === d.checkingReason)) {
+                  if (d.checkingReason && VISIT_FOCUS_CONFIGS[d.checkingReason as CheckingReason]) {
                     setCheckingReason(d.checkingReason as CheckingReason);
                   }
                   if (d.accessBarriers && Array.isArray(d.accessBarriers)) {
@@ -278,7 +295,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [patient.id, currentUserId, fullName, hasDraftRestored]);
+  }, [patient.id, currentUserId, fullName, hasDraftRestored, initialFocus, targetTaskId, targetFollowupId]);
 
   // 2. DEBOUNCED DRAFT AUTOSAVE
   useEffect(() => {
@@ -291,6 +308,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
       spO2.length > 0 ||
       temperature.length > 0 ||
       bloodGlucose.length > 0 ||
+      respiratoryRate.length > 0 ||
       selectedSymptoms.length > 0 ||
       customSymptom.length > 0 ||
       additionalNotes.trim().length > 0;
@@ -332,6 +350,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     temperature,
     tempUnit,
     bloodGlucose,
+    respiratoryRate,
     selectedSymptoms,
     customSymptom,
     selectedDuration,
@@ -350,7 +369,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     };
     const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
     return () => backHandler.remove();
-  }, [systolicBp, diastolicBp, heartRate, spO2, temperature, bloodGlucose, selectedSymptoms, customSymptom, additionalNotes]);
+  }, [systolicBp, diastolicBp, heartRate, spO2, temperature, bloodGlucose, respiratoryRate, selectedSymptoms, customSymptom, additionalNotes]);
 
   // Converted temperature in Fahrenheit for canonical storage and clinical logic
   const normalizedTempFahrenheit = useMemo(() => {
@@ -363,6 +382,27 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     return val;
   }, [temperature, tempUnit]);
 
+  // Switch temperature unit with automatic value conversion and error reset
+  const handleToggleTempUnit = (newUnit: 'F' | 'C') => {
+    if (newUnit === tempUnit) return;
+    if (temperature) {
+      const val = parseFloat(temperature);
+      if (!isNaN(val)) {
+        if (newUnit === 'F') {
+          // °C to °F: (C * 9/5) + 32
+          setTemperature(((val * 9) / 5 + 32).toFixed(1));
+        } else {
+          // °F to °C: (F - 32) * 5/9
+          setTemperature((((val - 32) * 5) / 9).toFixed(1));
+        }
+      }
+    }
+    setTempUnit(newUnit);
+    if (errors.temperatureFahrenheit) {
+      setErrors((prev) => ({ ...prev, temperatureFahrenheit: '' }));
+    }
+  };
+
   // Combined symptom text
   const combinedSymptomText = useMemo(() => {
     if (noSymptomsReported) return '';
@@ -370,138 +410,82 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     if (customSymptom.trim()) {
       list.push(customSymptom.trim());
     }
+    if (checkingReason === 'CHILD') {
+      if (childFeedingStatus !== 'normal') {
+        list.push(`Child feeding: ${childFeedingStatus === 'poor' ? 'Poor feeding' : 'Unable to feed'}`);
+      }
+      if (childAlertness !== 'alert') {
+        list.push(`Child activity: ${childAlertness}`);
+      }
+    }
+    if (checkingReason === 'MATERNAL' && gestationalWeeks) {
+      list.push(`Gestational age: ${gestationalWeeks} weeks`);
+    }
     if (additionalNotes.trim()) {
       list.push(additionalNotes.trim());
     }
     return list.join(', ');
-  }, [selectedSymptoms, customSymptom, additionalNotes, noSymptomsReported]);
-
-  // Check if clinical inputs have been provided
-  const hasInputs = useMemo(() => {
-    const effectiveSystolic = repeatSystolicBp || systolicBp;
-    const effectiveDiastolic = repeatDiastolicBp || diastolicBp;
-    return hasClinicalInputs({
-      vitals: {
-        systolicBp: effectiveSystolic ? parseInt(effectiveSystolic, 10) : undefined,
-        diastolicBp: effectiveDiastolic ? parseInt(effectiveDiastolic, 10) : undefined,
-        heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
-        spO2: spO2 ? parseInt(spO2, 10) : undefined,
-        temperatureFahrenheit: normalizedTempFahrenheit,
-        bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
-      },
-      symptoms: combinedSymptomText ? [{ description: combinedSymptomText, severity }] : undefined,
-    });
   }, [
-    systolicBp,
-    diastolicBp,
-    repeatSystolicBp,
-    repeatDiastolicBp,
-    heartRate,
-    spO2,
-    normalizedTempFahrenheit,
-    bloodGlucose,
-    combinedSymptomText,
-    severity,
-  ]);
-
-  // Authoritative Canonical Triage Risk Assessment
-  const triageAssessment: RiskAssessmentResult = useMemo(() => {
-    const effectiveSystolic = repeatSystolicBp || systolicBp;
-    const effectiveDiastolic = repeatDiastolicBp || diastolicBp;
-
-    return evaluateRisk({
-      vitals: {
-        systolicBp: effectiveSystolic ? parseInt(effectiveSystolic, 10) : undefined,
-        diastolicBp: effectiveDiastolic ? parseInt(effectiveDiastolic, 10) : undefined,
-        heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
-        spO2: spO2 ? parseInt(spO2, 10) : undefined,
-        temperatureFahrenheit: normalizedTempFahrenheit,
-        bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
-      },
-      symptoms: combinedSymptomText ? [{ description: combinedSymptomText, severity }] : undefined,
-      age: patient.demographics.age,
-    });
-  }, [
-    systolicBp,
-    diastolicBp,
-    repeatSystolicBp,
-    repeatDiastolicBp,
-    heartRate,
-    spO2,
-    normalizedTempFahrenheit,
-    bloodGlucose,
-    combinedSymptomText,
-    severity,
-    patient.demographics.age,
-  ]);
-
-  // Check for red flag symptoms via canonical riskEngine
-  const hasRedFlagSymptom = useMemo(() => {
-    if (noSymptomsReported) return false;
-    return isRedFlagSymptom(combinedSymptomText);
-  }, [combinedSymptomText, noSymptomsReported]);
-
-  // Check if clinical context is sufficient to clear patient as LOW RISK (prevents false reassurance on single vital)
-  const isAssessmentSufficient = useMemo(() => {
-    // If any abnormal rule triggered, immediately evaluate tier (emergency, high, moderate)
-    if (triageAssessment.score > 0) return true;
-
-    const effectiveSystolic = repeatSystolicBp || systolicBp;
-    const effectiveDiastolic = repeatDiastolicBp || diastolicBp;
-
-    return isAssessmentSufficientForLowRisk(
-      {
-        vitals: {
-          systolicBp: effectiveSystolic ? parseInt(effectiveSystolic, 10) : undefined,
-          diastolicBp: effectiveDiastolic ? parseInt(effectiveDiastolic, 10) : undefined,
-          heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
-          spO2: spO2 ? parseInt(spO2, 10) : undefined,
-          temperatureFahrenheit: normalizedTempFahrenheit,
-          bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
-        },
-        symptoms: combinedSymptomText ? [{ description: combinedSymptomText, severity }] : undefined,
-        age: patient.demographics.age,
-      },
-      noSymptomsReported
-    );
-  }, [
-    triageAssessment.score,
-    repeatSystolicBp,
-    systolicBp,
-    repeatDiastolicBp,
-    diastolicBp,
-    heartRate,
-    spO2,
-    normalizedTempFahrenheit,
-    bloodGlucose,
-    combinedSymptomText,
-    severity,
-    patient.demographics.age,
+    selectedSymptoms,
+    customSymptom,
+    additionalNotes,
     noSymptomsReported,
+    checkingReason,
+    childFeedingStatus,
+    childAlertness,
+    gestationalWeeks,
   ]);
 
-  // Audio Speech Text for TTS
+  // Secondary vitals recorded count (for data preservation display)
+  const secondaryRecordedCount = useMemo(() => {
+    let count = 0;
+    if (secondaryFields.includes('systolic_bp') && (systolicBp || repeatSystolicBp)) count++;
+    if (secondaryFields.includes('diastolic_bp') && (diastolicBp || repeatDiastolicBp)) count++;
+    if (secondaryFields.includes('heart_rate') && heartRate) count++;
+    if (secondaryFields.includes('sp_o2') && spO2) count++;
+    if (secondaryFields.includes('temperature_f') && temperature) count++;
+    if (secondaryFields.includes('blood_glucose_mg_dl') && bloodGlucose) count++;
+    if (secondaryFields.includes('respiratory_rate') && respiratoryRate) count++;
+    return count;
+  }, [
+    secondaryFields,
+    systolicBp,
+    repeatSystolicBp,
+    diastolicBp,
+    repeatDiastolicBp,
+    heartRate,
+    spO2,
+    temperature,
+    bloodGlucose,
+    respiratoryRate,
+  ]);
+
+  // Priority Symptoms for active focus
+  const prioritySymptomLabels = useMemo(() => {
+    return focusConfig.prioritySymptoms.map((code) => CANONICAL_SYMPTOMS[code]?.displayLabel || code);
+  }, [focusConfig]);
+
+  // Audio Speech Text for TTS (Field observation narration without premature risk evaluation)
   const speechText = useMemo(() => {
-    if (!hasInputs) {
-      return `Assessment for ${fullName}. No vital signs or symptoms have been entered yet.`;
-    }
-    if (!isAssessmentSufficient) {
-      return `Assessment for ${fullName}. Incomplete assessment with single vital recorded. Please record additional vitals or screen for acute symptoms.`;
-    }
-    const parts: string[] = [`Clinical assessment for ${fullName}.`];
     const sys = repeatSystolicBp || systolicBp;
     const dia = repeatDiastolicBp || diastolicBp;
+    const hasAnyInputs = Boolean(
+      sys || dia || heartRate || spO2 || temperature || bloodGlucose || respiratoryRate || selectedSymptoms.length > 0 || additionalNotes.trim()
+    );
+    if (!hasAnyInputs) {
+      return `Assessment for ${fullName}. No vital signs or symptoms have been entered yet.`;
+    }
+    const parts: string[] = [`Clinical observations for ${fullName}.`];
     if (sys && dia) parts.push(`Blood pressure is ${sys} over ${dia}.`);
     if (heartRate) parts.push(`Pulse is ${heartRate} beats per minute.`);
     if (spO2) parts.push(`Oxygen saturation is ${spO2} percent.`);
     if (temperature) parts.push(`Temperature is ${temperature} degrees ${tempUnit === 'C' ? 'Celsius' : 'Fahrenheit'}.`);
     if (bloodGlucose) parts.push(`Blood sugar is ${bloodGlucose} milligrams per deciliter.`);
+    if (respiratoryRate) parts.push(`Respiratory rate is ${respiratoryRate} breaths per minute.`);
     if (selectedSymptoms.length > 0) parts.push(`Reported symptoms: ${selectedSymptoms.join(', ')}.`);
-    parts.push(`Protocol evaluation: ${triageAssessment.tier.toUpperCase()} risk. ${triageAssessment.recommendedAction}`);
+    if (additionalNotes.trim()) parts.push(`Notes: ${additionalNotes.trim()}.`);
     return parts.join(' ');
   }, [
-    hasInputs,
-    isAssessmentSufficient,
     fullName,
     systolicBp,
     diastolicBp,
@@ -512,11 +496,12 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     temperature,
     tempUnit,
     bloodGlucose,
+    respiratoryRate,
     selectedSymptoms,
-    triageAssessment,
+    additionalNotes,
   ]);
 
-  // Symptom Selection Handlers with Mutual Exclusivity
+  // Symptom Selection Handlers
   const handleToggleSymptom = (term: string) => {
     setNoSymptomsReported(false);
     setSelectedSymptoms((prev) =>
@@ -542,74 +527,6 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     );
   };
 
-  // Structured Next Action recommendation derived canonically from triage & access barriers
-  const nextAction = useMemo(() => {
-    if (triageAssessment.tier === 'emergency') {
-      return {
-        type: 'EMERGENCY_ESCALATION' as NextActionType,
-        title: 'Immediate 108 Emergency Transfer',
-        badge: 'EMERGENCY',
-        explanation:
-          'Critical red-flag symptoms/vitals detected. Call 108 ambulance for immediate transfer to nearest equipped facility (CHC/DH). Do not delay for routine steps.',
-        variant: 'danger' as const,
-        icon: 'danger' as const,
-      };
-    }
-    if (triageAssessment.tier === 'high') {
-      return {
-        type: 'FACILITY_REFERRAL' as NextActionType,
-        title: 'Facility Referral Required',
-        badge: 'HIGH PRIORITY',
-        explanation:
-          'High-risk physiological or acute presentation. Route referral to Medical Officer at PHC/CHC for clinical consultation within 24-48 hours.',
-        variant: 'warning' as const,
-        icon: 'hospital' as const,
-      };
-    }
-    if (selectedBarriers.includes('SPECIALIST_UNAVAILABLE') || selectedBarriers.includes('TRAVEL_BURDEN')) {
-      return {
-        type: 'TELECONSULT' as NextActionType,
-        title: 'eSanjeevani / MO Teleconsultation',
-        badge: 'TRAVEL SAVER',
-        explanation:
-          'Patient faces severe distance/transport burden or local specialist is absent. Connect patient to Medical Officer via teleconsultation to prevent unnecessary travel.',
-        variant: 'info' as const,
-        icon: 'video' as const,
-      };
-    }
-    if (selectedBarriers.includes('DIAGNOSTIC_UNAVAILABLE') || (bloodGlucose && parseInt(bloodGlucose, 10) >= 200)) {
-      return {
-        type: 'INVESTIGATION' as NextActionType,
-        title: 'Local Diagnostic Testing Required',
-        badge: 'DIAGNOSTIC GAP',
-        explanation:
-          'Elevated screening value or diagnostic unavailability. Schedule diagnostic test at nearest lab-equipped facility before escalation.',
-        variant: 'info' as const,
-        icon: 'medical' as const,
-      };
-    }
-    if (triageAssessment.tier === 'medium') {
-      return {
-        type: 'DOCTOR_REVIEW' as NextActionType,
-        title: 'Medical Officer Review at PHC OPD',
-        badge: 'CLINICAL REVIEW',
-        explanation:
-          'Moderate risk findings. Recommend patient attend the next regular PHC OPD or weekly Village Health Nutrition Day (VHND) camp.',
-        variant: 'warning' as const,
-        icon: 'calendar' as const,
-      };
-    }
-    return {
-      type: 'LOCAL_MONITORING' as NextActionType,
-      title: 'Community Health Monitoring',
-      badge: 'ROUTINE CARE',
-      explanation:
-        'Vitals and symptoms are within normal baseline. Continue home-based monitoring and schedule routine ASHA follow-up in 14-30 days.',
-      variant: 'success' as const,
-      icon: 'vitals' as const,
-    };
-  }, [triageAssessment.tier, selectedBarriers, bloodGlucose]);
-
   // Exit & Interruption Protection Dialog
   const handleBackOrCancel = () => {
     const isDirty =
@@ -621,6 +538,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
       spO2.length > 0 ||
       temperature.length > 0 ||
       bloodGlucose.length > 0 ||
+      respiratoryRate.length > 0 ||
       selectedSymptoms.length > 0 ||
       customSymptom.trim().length > 0 ||
       additionalNotes.trim().length > 0;
@@ -652,9 +570,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
                   severity,
                   noSymptomsReported,
                 });
-              } catch {
-                // Ignore
-              }
+              } catch {}
               onCancel();
             },
           },
@@ -673,9 +589,9 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     }
   };
 
-  // Submission & Atomic Persistence
-  const handleSave = async (andRouteReferral = false) => {
-    if (isSaving) return; // Prevent double-tap duplicate save
+  // Submission & Atomic Persistence (ZERO Blind Auto-Completion)
+  const handleSave = async () => {
+    if (isSaving) return;
     setErrors({});
 
     const effectiveSystolic = repeatSystolicBp ? parseInt(repeatSystolicBp, 10) : systolicBp ? parseInt(systolicBp, 10) : undefined;
@@ -687,6 +603,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
       heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
       spO2: spO2 ? parseInt(spO2, 10) : undefined,
       temperatureFahrenheit: normalizedTempFahrenheit,
+      respiratoryRate: respiratoryRate ? parseInt(respiratoryRate, 10) : undefined,
       bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
       symptomDescription: combinedSymptomText.trim() || undefined,
       symptomSeverity: severity,
@@ -697,7 +614,18 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
       const fieldErrors: Record<string, string> = {};
       for (const err of validation.error.errors) {
         if (err.path[0]) {
-          fieldErrors[err.path[0].toString()] = err.message;
+          const field = err.path[0].toString();
+          if (field === 'temperatureFahrenheit' && tempUnit === 'C') {
+            if (err.message.includes('too low') || err.message.includes('min')) {
+              fieldErrors[field] = 'Temperature too low (min 32.2°C)';
+            } else if (err.message.includes('too high') || err.message.includes('max')) {
+              fieldErrors[field] = 'Temperature too high (max 43.3°C)';
+            } else {
+              fieldErrors[field] = err.message;
+            }
+          } else {
+            fieldErrors[field] = err.message;
+          }
         }
       }
       setErrors(fieldErrors);
@@ -707,12 +635,6 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
 
     setIsSaving(true);
     try {
-      logger.info('RecordVitalsScreen', 'Atomically saving visit, vitals, and CDSS assessment', {
-        patientId: patient.id,
-        tier: triageAssessment.tier,
-      });
-
-      // Prepare repeat note if repeat was performed
       let finalNotes = additionalNotes.trim();
       if (repeatSystolicBp && repeatDiastolicBp) {
         const repeatLog = `[Repeat BP: ${repeatSystolicBp}/${repeatDiastolicBp} mmHg (Initial: ${systolicBp}/${diastolicBp} mmHg)]`;
@@ -727,6 +649,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
         spO2: spO2 ? parseInt(spO2, 10) : undefined,
         temperatureFahrenheit: normalizedTempFahrenheit,
+        respiratoryRate: respiratoryRate ? parseInt(respiratoryRate, 10) : undefined,
         bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
       };
 
@@ -753,15 +676,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
       let careEpisodeId: string | undefined = undefined;
       try {
         const activeEpisode = await careEpisodeRepository.getActiveEpisodeForPatient(patient.id);
-        const mappedProgram = CHECKING_REASONS.find((r) => r.id === checkingReason)?.program || 'GENERAL';
-        const episodeSeverity =
-          triageAssessment.tier === 'emergency'
-            ? 'EMERGENCY'
-            : triageAssessment.tier === 'high'
-            ? 'HIGH'
-            : triageAssessment.tier === 'medium'
-            ? 'MODERATE'
-            : 'ROUTINE';
+        const mappedProgram = focusConfig.program || 'GENERAL';
 
         const barrierObjects = selectedBarriers.map((b) => ({
           type: b,
@@ -773,13 +688,12 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
           if (barrierObjects.length > 0) {
             await careEpisodeRepository.recordAccessBarriers(activeEpisode.id, barrierObjects);
           }
-          await careEpisodeRepository.updateSeverity(activeEpisode.id, episodeSeverity);
         } else {
           const newEpisode = await careEpisodeRepository.createEpisode({
             patientId: patient.id,
             careProgram: mappedProgram,
-            severity: episodeSeverity,
-            primaryCareNeed: CHECKING_REASONS.find((r) => r.id === checkingReason)?.title,
+            severity: 'ROUTINE',
+            primaryCareNeed: focusConfig.title,
             accessBarriers: barrierObjects,
             createdBy: currentUserId,
             createdByRole: 'asha',
@@ -791,7 +705,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         logger.warn('RecordVitalsScreen', 'Failed to anchor care episode', { error: String(cepErr) });
       }
 
-      // 1. Create Encounter with Vitals, Repeat Vitals, Symptoms, and Triage Risk Assessment atomically
+      // 1. Commit authoritative local transaction: Create Encounter with Vitals, Repeat Vitals, Symptoms atomically
       const { encounter } = await encounterRepository.createEncounter({
         patientId: patient.id,
         careEpisodeId,
@@ -803,85 +717,135 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
         vitals: Object.values(initialVitalsData).some((v) => v !== undefined) ? initialVitalsData : undefined,
         repeatVitals: repeatVitalsData,
         symptoms: symptomsData,
-        triageAssessment: {
+      });
+
+      // 1.1 Targeted ASHA Task completion - STRICTLY targets selectedTaskId only
+      if (selectedTaskId) {
+        try {
+          await ashaTaskRepository.completeTask(selectedTaskId, encounter.id);
+          logger.info('RecordVitalsScreen', 'Completed targeted ASHA task', {
+            taskId: selectedTaskId,
+            encounterId: encounter.id,
+          });
+        } catch (taskErr) {
+          logger.warn('RecordVitalsScreen', 'Failed to complete targeted asha task', { error: String(taskErr) });
+        }
+      }
+
+      // 1.2 Targeted Clinician Followup completion - STRICTLY targets selectedFollowupId only
+      if (selectedFollowupId) {
+        try {
+          await followupRepository.completeFollowup(selectedFollowupId);
+          logger.info('RecordVitalsScreen', 'Completed targeted clinician follow-up', {
+            followupId: selectedFollowupId,
+          });
+        } catch (fuErr) {
+          logger.warn('RecordVitalsScreen', 'Failed to complete targeted followup', { error: String(fuErr) });
+        }
+      }
+
+      // 2. ONLY AFTER SUCCESSFUL PERSISTENCE: Evaluate Risk using Authoritative riskEngine (SINGLE EXECUTION)
+      const persistedVitals = {
+        systolicBp: effectiveSystolic,
+        diastolicBp: effectiveDiastolic,
+        heartRate: heartRate ? parseInt(heartRate, 10) : undefined,
+        spO2: spO2 ? parseInt(spO2, 10) : undefined,
+        temperatureFahrenheit: normalizedTempFahrenheit,
+        bloodGlucoseMgDl: bloodGlucose ? parseInt(bloodGlucose, 10) : undefined,
+        respiratoryRate: respiratoryRate ? parseInt(respiratoryRate, 10) : undefined,
+      };
+
+      const clinicalInputsProvided = hasClinicalInputs({
+        vitals: persistedVitals,
+        symptoms: symptomsData ? symptomsData.map((s) => ({ description: s.description, severity: s.severity })) : undefined,
+      });
+
+      const triageAssessment: RiskAssessmentResult = evaluateRisk({
+        vitals: persistedVitals,
+        symptoms: symptomsData ? symptomsData.map((s) => ({ description: s.description, severity: s.severity })) : undefined,
+        age: patient.demographics.age,
+      });
+
+      const isSufficientForLow = isAssessmentSufficientForLowRisk(
+        {
+          vitals: persistedVitals,
+          symptoms: symptomsData ? symptomsData.map((s) => ({ description: s.description, severity: s.severity })) : undefined,
+          age: patient.demographics.age,
+        },
+        noSymptomsReported
+      );
+
+      // 3. Resolve Next Action using Authoritative resolver (SINGLE EXECUTION)
+      const derivedAction = resolveNextAction(triageAssessment, {
+        hasInputs: clinicalInputsProvided,
+        isSufficientForLowRisk: isSufficientForLow,
+        visitFocus: checkingReason,
+        hasTargetedTask: Boolean(selectedTaskId),
+        hasTargetedFollowup: Boolean(selectedFollowupId),
+        accessBarriers: selectedBarriers,
+      });
+
+      // 4. Persist RiskAssessment + attached derived next action
+      try {
+        await riskAssessmentRepository.create({
+          encounterId: encounter.id,
+          patientId: patient.id,
           tier: triageAssessment.tier,
           triggeredRules: triageAssessment.triggeredRules,
           explanation: triageAssessment.explanation,
-        },
-      });
-
-      // 1.1 Complete matching pending ASHA tasks for this patient/episode
-      try {
-        const pendingTasks = await ashaTaskRepository.getTasksForPatient(patient.id);
-        for (const task of pendingTasks.filter(
-          (t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS' || t.status === 'OVERDUE'
-        )) {
-          if (!careEpisodeId || task.careEpisodeId === careEpisodeId) {
-            await ashaTaskRepository.completeTask(task.id, encounter.id);
-          }
-        }
-      } catch (taskErr) {
-        logger.warn('RecordVitalsScreen', 'Failed to complete matching asha tasks', { error: String(taskErr) });
+          recommendedAction: triageAssessment.recommendedAction,
+          nextAction: derivedAction,
+        });
+      } catch (riskErr) {
+        logger.warn('RecordVitalsScreen', 'Failed to persist risk assessment record', { error: String(riskErr) });
       }
 
-      // 1.2 Complete earliest pending clinician follow-up for this patient
-      try {
-        const pendingFollowups = await followupRepository.getByPatientId(patient.id);
-        const earliestPending = pendingFollowups.find((f) => f.status === 'pending');
-        if (earliestPending) {
-          await followupRepository.completeFollowup(earliestPending.id);
-        }
-      } catch (fuErr) {
-        logger.warn('RecordVitalsScreen', 'Failed to complete matching followup', { error: String(fuErr) });
-      }
-
-      // 2. Re-evaluate care blocker dynamically based on relational state
+      // 5. Update Care Episode severity based on persisted triage tier
       if (careEpisodeId) {
         try {
+          const episodeSeverity =
+            triageAssessment.tier === 'emergency'
+              ? 'EMERGENCY'
+              : triageAssessment.tier === 'high'
+              ? 'HIGH'
+              : triageAssessment.tier === 'medium'
+              ? 'MODERATE'
+              : 'ROUTINE';
+          await careEpisodeRepository.updateSeverity(careEpisodeId, episodeSeverity);
           await careEpisodeRepository.evaluateCareBlocker(careEpisodeId);
         } catch (ebErr) {
-          logger.warn('RecordVitalsScreen', 'Failed to re-evaluate care blocker', { error: String(ebErr) });
+          logger.warn('RecordVitalsScreen', 'Failed to update care episode severity/blocker', { error: String(ebErr) });
         }
       }
 
-      // 3. Automatic Care Need Creation (Idempotent for high/emergency triage)
+      // 6. Automatic Care Need Creation (for high/emergency triage)
       let createdCareNeedId: string | undefined = undefined;
       if (triageAssessment.tier === 'emergency' || triageAssessment.tier === 'high') {
-        const careNeed = await careNeedRepository.createCareNeed({
-          patientId: patient.id,
-          encounterId: encounter.id,
-          urgency: triageAssessment.tier === 'emergency' ? 'emergency' : 'urgent',
-          requiredService: hasRedFlagSymptom ? 'Emergency Clinical Evaluation' : 'Physiological Triage Escalation',
-          requiredSpecialty: triageAssessment.tier === 'emergency' ? 'EMERGENCY_MEDICINE' : 'GENERAL_MEDICINE',
-          notes: triageAssessment.explanation,
-          createdBy: currentUserId,
-        });
-        createdCareNeedId = careNeed.id;
+        try {
+          const redFlagPresent = !noSymptomsReported && isRedFlagSymptom(combinedSymptomText);
+          const careNeed = await careNeedRepository.createCareNeed({
+            patientId: patient.id,
+            encounterId: encounter.id,
+            urgency: triageAssessment.tier === 'emergency' ? 'emergency' : 'urgent',
+            requiredService: redFlagPresent ? 'Emergency Clinical Evaluation' : 'Physiological Triage Escalation',
+            requiredSpecialty: triageAssessment.tier === 'emergency' ? 'EMERGENCY_MEDICINE' : 'GENERAL_MEDICINE',
+            notes: triageAssessment.explanation,
+            createdBy: currentUserId,
+          });
+          createdCareNeedId = careNeed.id;
+        } catch (cnErr) {
+          logger.warn('RecordVitalsScreen', 'Failed to create care need', { error: String(cnErr) });
+        }
       }
 
-      // 4. Clear local draft on successful persistence
+      // 7. Clear local draft on successful persistence
       await visitDraftRepository.deleteDraft(patient.id, currentUserId);
 
-      // 5. Handoff to referral if requested or prompt confirmation
-      if (andRouteReferral && onNavigateToCreateReferral) {
-        onNavigateToCreateReferral(patient, createdCareNeedId);
+      // 8. Navigate to Post-Save Result Screen with exact encounterId
+      if (onNavigateToResult) {
+        onNavigateToResult(encounter.id, careEpisodeId, createdCareNeedId, checkingReason);
       } else {
-        Alert.alert(
-          '✓ Visit Record Saved',
-          `Clinical encounter saved locally on this device for ${fullName}.\n\n🟢 Saved on device.\n${isOnline ? '✓ Syncing in background.' : '🟠 Will sync when internet is available.'}`,
-          [
-            {
-              text: andRouteReferral && onNavigateToCreateReferral ? 'Proceed to Referral' : 'Done',
-              onPress: () => {
-                if (andRouteReferral && onNavigateToCreateReferral) {
-                  onNavigateToCreateReferral(patient, createdCareNeedId);
-                } else {
-                  onSaved();
-                }
-              },
-            },
-          ]
-        );
+        onSaved();
       }
     } catch (err) {
       logger.error('RecordVitalsScreen', 'Failed to save visit record atomically', { error: String(err) });
@@ -891,139 +855,15 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
     }
   };
 
-  const isEmergency = triageAssessment.tier === 'emergency';
-  const isHighRisk = triageAssessment.tier === 'high';
-  const isModerateRisk = triageAssessment.tier === 'medium';
-
-  return (
-    <KeyboardAwareFormScreen
-      header={
-        <AppHeader
-          title={t('patient.recordVisitTitle', { defaultValue: 'Record Patient Visit' })}
-          subtitle={`${fullName} (${patient.demographics.age} yrs · ${genderLabel} · ${villageName})`}
-          onBack={handleBackOrCancel}
-          backAccessibilityLabel="Cancel and return to patient profile"
-        />
-      }
-      actionFooter={
-        <KeyboardAwareActionFooter>
-          <View style={styles.footerRow}>
-            <AppButton
-              title={isSaving ? 'Saving...' : 'Save Visit Record'}
-              size="lg"
-              onPress={() => handleSave(false)}
-              isLoading={isSaving}
-              disabled={isSaving}
-              style={{ flex: 1 }}
-            />
-            {(isHighRisk || isEmergency) && onNavigateToCreateReferral && (
-              <AppButton
-                title="Route Referral"
-                variant="outline"
-                size="lg"
-                onPress={() => handleSave(true)}
-                disabled={isSaving}
-                style={{ flex: 0.9 }}
-              />
-            )}
-          </View>
-        </KeyboardAwareActionFooter>
-      }
-    >
-      <View style={styles.formContainer}>
-        {/* ============================================================ */}
-        {/* 1. PATIENT IDENTITY & VISIT CONTEXT BANNER                   */}
-        {/* ============================================================ */}
-        <View style={styles.contextCard}>
-          <View style={styles.contextHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.contextPatientName}>{fullName}</Text>
-              <Text style={styles.contextPatientMeta}>
-                {patient.demographics.age} yrs · {genderLabel} · {villageName}
-              </Text>
-              <Text style={styles.patientIdText}>Patient ID: {patientIdentifier}</Text>
-            </View>
-            <View style={styles.statusCol}>
-              <View style={styles.offlinePill}>
-                <View style={[styles.statusDot, { backgroundColor: isOnline ? colors.success : colors.warning }]} />
-                <Text style={styles.offlinePillText}>{isOnline ? 'Online ready' : 'Offline ready'}</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Historical Baseline Comparison if previous visit exists */}
-          {previousVitals && previousVitals.values && (
-            <View style={styles.previousVitalsRow}>
-              <AppIcon name="vitals" size="xs" color={colors.primaryDark} />
-              <Text style={styles.previousVitalsText}>
-                Previous baseline:{' '}
-                {previousVitals.values.systolicBp && previousVitals.values.diastolicBp
-                  ? `${previousVitals.values.systolicBp}/${previousVitals.values.diastolicBp} mmHg`
-                  : ''}
-                {previousVitals.values.spO2 ? ` · SpO2: ${previousVitals.values.spO2}%` : ''}
-                {previousVitals.values.heartRate ? ` · Pulse: ${previousVitals.values.heartRate} bpm` : ''}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* ============================================================ */}
-        {/* 1B. VISIT FOCUS & CARE PROGRAM REASON SELECTOR               */}
-        {/* ============================================================ */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionTitleGroup}>
-              <AppIcon name="medical" size="sm" color={colors.primary} />
-              <View>
-                <Text style={styles.sectionTitle}>Visit Focus & Care Program</Text>
-                <Text style={styles.sectionSub}>What clinical need are you assessing today?</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.reasonGrid}>
-            {CHECKING_REASONS.map((reason) => {
-              const isSelected = checkingReason === reason.id;
-              return (
-                <TouchableOpacity
-                  key={reason.id}
-                  style={[styles.reasonCard, isSelected && styles.reasonCardSelected]}
-                  onPress={() => setCheckingReason(reason.id)}
-                  activeOpacity={0.7}
-                >
-                  <AppIcon
-                    name={reason.icon}
-                    size="sm"
-                    color={isSelected ? colors.primaryDark : colors.textSecondary}
-                  />
-                  <Text style={[styles.reasonCardTitle, isSelected && styles.reasonCardTitleSelected]}>
-                    {reason.title}
-                  </Text>
-                  <Text style={styles.reasonCardSub} numberOfLines={1}>
-                    {reason.subtitle}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* ============================================================ */}
-        {/* 2. SECTION 1: VITAL SIGNS & PARAMETERS                       */}
-        {/* ============================================================ */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionTitleGroup}>
-              <AppIcon name="vitals" size="sm" color={colors.primary} />
-              <View>
-                <Text style={styles.sectionTitle}>1. Vital Signs</Text>
-                <Text style={styles.sectionSub}>Compact physiological measurements</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.vitalsGrid}>
-            {/* Blood Pressure Row */}
+  // Helper renderer for each vital field
+  const renderVitalField = (field: VitalFieldId) => {
+    switch (field) {
+      case 'systolic_bp':
+      case 'diastolic_bp':
+        // Blood pressure is paired
+        if (field === 'diastolic_bp') return null; // rendered alongside systolic
+        return (
+          <View key="bp_pair" style={{ marginBottom: spacing.xs }}>
             <View style={styles.gridRow}>
               <View style={styles.gridCol}>
                 <AppTextInput
@@ -1041,7 +881,6 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
                   hintText="Ref: 90–139"
                 />
               </View>
-
               <View style={styles.gridCol}>
                 <AppTextInput
                   label="Diastolic BP"
@@ -1060,7 +899,6 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               </View>
             </View>
 
-            {/* Subtle BP Feedback & Repeat Trigger */}
             {(systolicBp || diastolicBp) ? (
               <View style={styles.bpFeedbackRow}>
                 <View style={{ flex: 1 }}>
@@ -1097,7 +935,6 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               </View>
             ) : null}
 
-            {/* Repeat BP Row if activated */}
             {isRepeatBpOpen && (
               <View style={styles.repeatBpContainer}>
                 <Text style={styles.repeatBpLabel}>Repeat Blood Pressure (after 5 min rest):</Text>
@@ -1127,118 +964,466 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
                 </View>
               </View>
             )}
+          </View>
+        );
 
-            {/* Pulse & SpO2 */}
-            <View style={styles.gridRow}>
-              <View style={styles.gridCol}>
-                <AppTextInput
-                  label="Heart Rate / Pulse"
-                  placeholder="e.g. 72"
-                  value={heartRate}
-                  onChangeText={(t) => {
-                    setHeartRate(t.replace(/\D/g, '').slice(0, 3));
-                    if (errors.heartRate) setErrors((e) => ({ ...e, heartRate: '' }));
-                  }}
-                  keyboardType="numeric"
-                  maxLength={3}
-                  unitSuffix="bpm"
-                  error={errors.heartRate}
-                  hintText="Ref: 60–100"
-                />
-              </View>
+      case 'heart_rate':
+        return (
+          <View key="heart_rate" style={styles.singleFieldWrapper}>
+            <AppTextInput
+              label="Heart Rate / Pulse"
+              placeholder="e.g. 72"
+              value={heartRate}
+              onChangeText={(t) => {
+                setHeartRate(t.replace(/\D/g, '').slice(0, 3));
+                if (errors.heartRate) setErrors((e) => ({ ...e, heartRate: '' }));
+              }}
+              keyboardType="numeric"
+              maxLength={3}
+              unitSuffix="bpm"
+              error={errors.heartRate}
+              hintText="Ref: 60–100"
+            />
+          </View>
+        );
 
-              <View style={styles.gridCol}>
-                <AppTextInput
-                  label="SpO₂ Saturation"
-                  placeholder="e.g. 98"
-                  value={spO2}
-                  onChangeText={(t) => {
-                    const clean = t.replace(/\D/g, '').slice(0, 3);
-                    const val = parseInt(clean, 10);
-                    if (!isNaN(val) && val > 100) return; // Reject impossible value >100%
-                    setSpO2(clean);
-                    if (errors.spO2) setErrors((e) => ({ ...e, spO2: '' }));
-                  }}
-                  keyboardType="numeric"
-                  maxLength={3}
-                  unitSuffix="%"
-                  error={errors.spO2}
-                  hintText="Ref: 95–100%"
-                />
+      case 'sp_o2':
+        return (
+          <View key="sp_o2" style={styles.singleFieldWrapper}>
+            <AppTextInput
+              label="SpO₂ Saturation"
+              placeholder="e.g. 98"
+              value={spO2}
+              onChangeText={(t) => {
+                const clean = t.replace(/\D/g, '').slice(0, 3);
+                const val = parseInt(clean, 10);
+                if (!isNaN(val) && val > 100) return;
+                setSpO2(clean);
+                if (errors.spO2) setErrors((e) => ({ ...e, spO2: '' }));
+              }}
+              keyboardType="numeric"
+              maxLength={3}
+              unitSuffix="%"
+              error={errors.spO2}
+              hintText="Ref: 95–100%"
+            />
+          </View>
+        );
+
+      case 'temperature_f':
+        return (
+          <View key="temperature_f" style={styles.singleFieldWrapper}>
+            <View style={styles.tempHeaderRow}>
+              <Text style={styles.tempLabel}>Body Temperature</Text>
+              <View style={styles.unitToggleGroup}>
+                <TouchableOpacity
+                  style={[styles.unitToggleBtn, tempUnit === 'F' && styles.unitToggleBtnActive]}
+                  onPress={() => handleToggleTempUnit('F')}
+                >
+                  <Text style={[styles.unitToggleText, tempUnit === 'F' && styles.unitToggleTextActive]}>°F</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.unitToggleBtn, tempUnit === 'C' && styles.unitToggleBtnActive]}
+                  onPress={() => handleToggleTempUnit('C')}
+                >
+                  <Text style={[styles.unitToggleText, tempUnit === 'C' && styles.unitToggleTextActive]}>°C</Text>
+                </TouchableOpacity>
               </View>
             </View>
+            <AppTextInput
+              placeholder={tempUnit === 'C' ? 'e.g. 37.0' : 'e.g. 98.6'}
+              value={temperature}
+              onChangeText={(t) => {
+                setTemperature(t);
+                if (errors.temperatureFahrenheit) setErrors((e) => ({ ...e, temperatureFahrenheit: '' }));
+              }}
+              keyboardType="decimal-pad"
+              maxLength={5}
+              unitSuffix={`°${tempUnit}`}
+              error={errors.temperatureFahrenheit}
+              hintText={tempUnit === 'C' ? 'Ref: 36.1–37.2°C' : 'Ref: 97–99°F'}
+            />
+          </View>
+        );
 
-            {/* Temperature with °F/°C Toggle & Blood Glucose */}
-            <View style={styles.gridRow}>
-              <View style={styles.gridCol}>
-                <View style={styles.tempHeaderRow}>
-                  <Text style={styles.tempLabel}>Body Temperature</Text>
-                  <View style={styles.unitToggleGroup}>
-                    <TouchableOpacity
-                      style={[styles.unitToggleBtn, tempUnit === 'F' && styles.unitToggleBtnActive]}
-                      onPress={() => setTempUnit('F')}
-                    >
-                      <Text style={[styles.unitToggleText, tempUnit === 'F' && styles.unitToggleTextActive]}>°F</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.unitToggleBtn, tempUnit === 'C' && styles.unitToggleBtnActive]}
-                      onPress={() => setTempUnit('C')}
-                    >
-                      <Text style={[styles.unitToggleText, tempUnit === 'C' && styles.unitToggleTextActive]}>°C</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
+      case 'blood_glucose_mg_dl':
+        return (
+          <View key="blood_glucose" style={styles.singleFieldWrapper}>
+            <Text style={styles.tempLabel}>Blood Sugar (Random)</Text>
+            <AppTextInput
+              placeholder="e.g. 110"
+              value={bloodGlucose}
+              onChangeText={(t) => {
+                setBloodGlucose(t.replace(/\D/g, '').slice(0, 3));
+                if (errors.bloodGlucoseMgDl) setErrors((e) => ({ ...e, bloodGlucoseMgDl: '' }));
+              }}
+              keyboardType="numeric"
+              maxLength={3}
+              unitSuffix="mg/dL"
+              error={errors.bloodGlucoseMgDl}
+              hintText="Ref: 70–140"
+            />
+          </View>
+        );
 
-                <AppTextInput
-                  placeholder={tempUnit === 'F' ? 'e.g. 98.6' : 'e.g. 37.0'}
-                  value={temperature}
-                  onChangeText={(t) => {
-                    setTemperature(t);
-                    if (errors.temperatureFahrenheit) setErrors((e) => ({ ...e, temperatureFahrenheit: '' }));
-                  }}
-                  keyboardType="decimal-pad"
-                  maxLength={5}
-                  unitSuffix={`°${tempUnit}`}
-                  error={errors.temperatureFahrenheit}
-                  hintText={tempUnit === 'F' ? 'Ref: 97–99°F' : 'Ref: 36.1–37.2°C'}
-                />
-              </View>
+      case 'respiratory_rate':
+        return (
+          <View key="respiratory_rate" style={styles.singleFieldWrapper}>
+            <AppTextInput
+              label="Respiratory Rate"
+              placeholder="e.g. 18"
+              value={respiratoryRate}
+              onChangeText={(t) => {
+                setRespiratoryRate(t.replace(/\D/g, '').slice(0, 2));
+                if (errors.respiratoryRate) setErrors((e) => ({ ...e, respiratoryRate: '' }));
+              }}
+              keyboardType="numeric"
+              maxLength={2}
+              unitSuffix="/min"
+              error={errors.respiratoryRate}
+              hintText="Ref: 12–20 /min"
+            />
+          </View>
+        );
 
-              <View style={styles.gridCol}>
-                <Text style={styles.tempLabel}>Random Blood Sugar</Text>
-                <AppTextInput
-                  placeholder="e.g. 110"
-                  value={bloodGlucose}
-                  onChangeText={(t) => {
-                    setBloodGlucose(t.replace(/\D/g, '').slice(0, 3));
-                    if (errors.bloodGlucoseMgDl) setErrors((e) => ({ ...e, bloodGlucoseMgDl: '' }));
-                  }}
-                  keyboardType="numeric"
-                  maxLength={3}
-                  unitSuffix="mg/dL"
-                  error={errors.bloodGlucoseMgDl}
-                  hintText="Ref: 70–140"
-                />
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <KeyboardAwareFormScreen
+      header={
+        <AppHeader
+          title={t('patient.recordVisitTitle', { defaultValue: 'Record Patient Visit' })}
+          subtitle={`${fullName} (${patient.demographics.age} yrs · ${genderLabel} · ${villageName})`}
+          onBack={handleBackOrCancel}
+          backAccessibilityLabel="Cancel and return to patient profile"
+        />
+      }
+      actionFooter={
+        <KeyboardAwareActionFooter>
+          <View style={styles.footerRow}>
+            <AppButton
+              title={isSaving ? 'Saving...' : 'Save Visit Record'}
+              size="lg"
+              onPress={handleSave}
+              isLoading={isSaving}
+              disabled={isSaving}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </KeyboardAwareActionFooter>
+      }
+    >
+      <View style={styles.formContainer}>
+        {/* 1. PATIENT IDENTITY & VISIT CONTEXT BANNER */}
+        <View style={styles.contextCard}>
+          <View style={styles.contextHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.contextPatientName}>{fullName}</Text>
+              <Text style={styles.contextPatientMeta}>
+                {patient.demographics.age} yrs · {genderLabel} · {villageName}
+              </Text>
+              <Text style={styles.patientIdText}>Patient ID: {patientIdentifier}</Text>
+            </View>
+            <View style={styles.statusCol}>
+              <View style={styles.offlinePill}>
+                <View style={[styles.statusDot, { backgroundColor: isOnline ? colors.success : colors.warning }]} />
+                <Text style={styles.offlinePillText}>{isOnline ? 'Online ready' : 'Offline ready'}</Text>
               </View>
             </View>
           </View>
+
+          {previousVitals && previousVitals.values && (
+            <View style={styles.previousVitalsRow}>
+              <AppIcon name="vitals" size="xs" color={colors.primaryDark} />
+              <Text style={styles.previousVitalsText}>
+                Previous baseline:{' '}
+                {previousVitals.values.systolicBp && previousVitals.values.diastolicBp
+                  ? `${previousVitals.values.systolicBp}/${previousVitals.values.diastolicBp} mmHg`
+                  : ''}
+                {previousVitals.values.spO2 ? ` · SpO2: ${previousVitals.values.spO2}%` : ''}
+                {previousVitals.values.heartRate ? ` · Pulse: ${previousVitals.values.heartRate} bpm` : ''}
+              </Text>
+            </View>
+          )}
         </View>
 
-        {/* ============================================================ */}
-        {/* 3. SECTION 2: REPORTED SYMPTOMS                              */}
-        {/* ============================================================ */}
+        {/* 1B. VISIT FOCUS SELECTOR */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleGroup}>
+              <AppIcon name="medical" size="sm" color={colors.primary} />
+              <View>
+                <Text style={styles.sectionTitle}>Visit Focus & Care Program</Text>
+                <Text style={styles.sectionSub}>Select primary clinical reason for today's visit</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.reasonGrid}>
+            {ORDERED_VISIT_FOCUS_LIST.map((reason) => {
+              const isSelected = checkingReason === reason.id;
+              return (
+                <TouchableOpacity
+                  key={reason.id}
+                  style={[styles.reasonCard, isSelected && styles.reasonCardSelected]}
+                  onPress={() => setCheckingReason(reason.id)}
+                  activeOpacity={0.7}
+                >
+                  <AppIcon
+                    name={reason.icon}
+                    size="sm"
+                    color={isSelected ? colors.primaryDark : colors.textSecondary}
+                  />
+                  <Text style={[styles.reasonCardTitle, isSelected && styles.reasonCardTitleSelected]}>
+                    {reason.title}
+                  </Text>
+                  <Text style={styles.reasonCardSub} numberOfLines={1}>
+                    {reason.subtitle}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 1C. FOLLOWUP COORDINATION WORKFLOW (Shown when FOLLOWUP focus is active) */}
+        {checkingReason === 'FOLLOWUP' && (
+          <View style={styles.followupTasksCard}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionTitleGroup}>
+                <AppIcon name="calendar" size="sm" color={colors.primary} />
+                <View>
+                  <Text style={styles.sectionTitle}>What are you following up?</Text>
+                  <Text style={styles.sectionSub}>Select an active care task or clinician follow-up</Text>
+                </View>
+              </View>
+            </View>
+
+            {patientTasks.length === 0 && patientFollowups.length === 0 ? (
+              <View style={styles.noTasksBox}>
+                <Text style={styles.noTasksText}>
+                  No pending doctor tasks or scheduled follow-ups found for this patient.
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.followupListContainer}>
+                {patientTasks.map((task) => {
+                  const isSelected = selectedTaskId === task.id;
+                  return (
+                    <TouchableOpacity
+                      key={task.id}
+                      style={[styles.taskCardItem, isSelected && styles.taskCardItemSelected]}
+                      onPress={() => {
+                        setSelectedTaskId(isSelected ? null : task.id);
+                        if (!isSelected) setSelectedFollowupId(null);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.taskCardHeader}>
+                        <View style={styles.taskTypeBadge}>
+                          <Text style={styles.taskTypeBadgeText}>DOCTOR TASK</Text>
+                        </View>
+                        {isSelected && (
+                          <View style={styles.selectedCheckBadge}>
+                            <AppIcon name="check" size="xs" color={colors.surface} />
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.taskItemTitle}>{task.title || task.taskType}</Text>
+                      {task.description ? (
+                        <Text style={styles.taskItemDesc}>{task.description}</Text>
+                      ) : null}
+                      {task.dueDate ? (
+                        <Text style={styles.taskItemDate}>Due: {new Date(task.dueDate).toLocaleDateString()}</Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+
+                {patientFollowups.map((fu) => {
+                  const isSelected = selectedFollowupId === fu.id;
+                  return (
+                    <TouchableOpacity
+                      key={fu.id}
+                      style={[styles.taskCardItem, isSelected && styles.taskCardItemSelected]}
+                      onPress={() => {
+                        setSelectedFollowupId(isSelected ? null : fu.id);
+                        if (!isSelected) setSelectedTaskId(null);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.taskCardHeader}>
+                        <View style={[styles.taskTypeBadge, { backgroundColor: colors.infoBg }]}>
+                          <Text style={[styles.taskTypeBadgeText, { color: colors.infoText }]}>CLINICIAN FOLLOW-UP</Text>
+                        </View>
+                        {isSelected && (
+                          <View style={styles.selectedCheckBadge}>
+                            <AppIcon name="check" size="xs" color={colors.surface} />
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.taskItemTitle}>{fu.reason || 'Care Plan Review'}</Text>
+                      {fu.instructions ? (
+                        <Text style={styles.taskItemDesc}>{fu.instructions}</Text>
+                      ) : null}
+                      {fu.dueDate ? (
+                        <Text style={styles.taskItemDate}>Due: {new Date(fu.dueDate).toLocaleDateString()}</Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* 1D. PEDIATRIC CONTEXT (Shown when CHILD focus is active) */}
+        {checkingReason === 'CHILD' && (
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionTitleGroup}>
+                <AppIcon name="users" size="sm" color={colors.primary} />
+                <View>
+                  <Text style={styles.sectionTitle}>Child Health Context</Text>
+                  <Text style={styles.sectionSub}>Age: {patient.demographics.age} yrs · Feeding and alertness</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={{ marginTop: spacing.xs }}>
+              <Text style={styles.subFieldLabel}>Feeding Status:</Text>
+              <View style={styles.durationRow}>
+                {(['normal', 'poor', 'unable'] as const).map((status) => (
+                  <TouchableOpacity
+                    key={status}
+                    style={[styles.durationChip, childFeedingStatus === status && styles.durationChipActive]}
+                    onPress={() => setChildFeedingStatus(status)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.durationText, childFeedingStatus === status && styles.durationTextActive]}>
+                      {status === 'normal' ? 'Normal Feeding' : status === 'poor' ? 'Reduced / Poor' : 'Unable to Feed'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={[styles.subFieldLabel, { marginTop: spacing.sm }]}>Activity / Alertness:</Text>
+              <View style={styles.durationRow}>
+                {(['alert', 'lethargic', 'irritable'] as const).map((alertness) => (
+                  <TouchableOpacity
+                    key={alertness}
+                    style={[styles.durationChip, childAlertness === alertness && styles.durationChipActive]}
+                    onPress={() => setChildAlertness(alertness)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.durationText, childAlertness === alertness && styles.durationTextActive]}>
+                      {alertness === 'alert' ? 'Active & Alert' : alertness === 'lethargic' ? 'Lethargic / Floppy' : 'Irritable / Crying'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 1E. MATERNAL CONTEXT (Shown when MATERNAL focus is active) */}
+        {checkingReason === 'MATERNAL' && (
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionTitleGroup}>
+                <AppIcon name="user" size="sm" color={colors.primary} />
+                <View>
+                  <Text style={styles.sectionTitle}>Maternal & ANC Context</Text>
+                  <Text style={styles.sectionSub}>Pregnancy screening & gestational progress</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={{ marginTop: spacing.xs }}>
+              <AppTextInput
+                label="Gestational Age (Weeks)"
+                placeholder="e.g. 26"
+                value={gestationalWeeks}
+                onChangeText={(t) => setGestationalWeeks(t.replace(/\D/g, '').slice(0, 2))}
+                keyboardType="numeric"
+                maxLength={2}
+                unitSuffix="weeks"
+                hintText="Ref: 1–42 weeks"
+              />
+            </View>
+          </View>
+        )}
+
+        {/* 2. VITAL SIGNS & MEASUREMENTS (Organized by Visit Focus) */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleGroup}>
+              <AppIcon name="vitals" size="sm" color={colors.primary} />
+              <View>
+                <Text style={styles.sectionTitle}>
+                  {focusConfig.isCoordinationFocus ? 'Care Plan Measurements' : `${focusConfig.title} Measurements`}
+                </Text>
+                <Text style={styles.sectionSub}>
+                  {focusConfig.isCoordinationFocus
+                    ? 'Record vital observations relevant to care plan'
+                    : 'Primary vital signs for this visit focus'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Primary Vitals */}
+          <View style={styles.vitalsGrid}>
+            {primaryFields.map((field) => renderVitalField(field))}
+          </View>
+
+          {/* Secondary Vitals inside Collapsible "Additional Measurements" */}
+          {secondaryFields.length > 0 && (
+            <View style={styles.additionalMeasurementsSection}>
+              <TouchableOpacity
+                style={styles.additionalMeasurementsHeader}
+                onPress={() => setIsAdditionalMeasurementsOpen((prev) => !prev)}
+                activeOpacity={0.7}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <AppIcon
+                    name={isAdditionalMeasurementsOpen ? 'chevron-up' : 'chevron-down'}
+                    size="xs"
+                    color={colors.primary}
+                  />
+                  <Text style={styles.additionalMeasurementsTitle}>
+                    Additional Measurements {secondaryRecordedCount > 0 ? `(${secondaryRecordedCount} recorded)` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.additionalMeasurementsToggleText}>
+                  {isAdditionalMeasurementsOpen ? 'Hide' : 'Show'}
+                </Text>
+              </TouchableOpacity>
+
+              {isAdditionalMeasurementsOpen && (
+                <View style={styles.additionalMeasurementsBody}>
+                  {secondaryFields.map((field) => renderVitalField(field))}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+
+        {/* 3. REPORTED SYMPTOMS */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleGroup}>
               <AppIcon name="pulse" size="sm" color={colors.primary} />
               <View>
-                <Text style={styles.sectionTitle}>2. Reported Symptoms</Text>
-                <Text style={styles.sectionSub}>Select patient reported symptoms or none</Text>
+                <Text style={styles.sectionTitle}>Reported Symptoms</Text>
+                <Text style={styles.sectionSub}>Patient-reported acute symptoms or complaints</Text>
               </View>
             </View>
           </View>
 
-          {/* Mutually Exclusive "No Symptoms Reported" Chip */}
           <View style={{ marginBottom: spacing.sm }}>
             <TouchableOpacity
               style={[styles.noSymptomChip, noSymptomsReported && styles.noSymptomChipActive]}
@@ -1248,104 +1433,68 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
               accessibilityState={{ checked: noSymptomsReported }}
             >
               <AppIcon
-                name={noSymptomsReported ? 'check' : 'add'}
+                name={noSymptomsReported ? 'check' : 'close'}
                 size="xs"
-                color={noSymptomsReported ? colors.textOnPrimary : colors.textSecondary}
+                color={noSymptomsReported ? colors.textOnPrimary : colors.textMuted}
               />
               <Text style={[styles.noSymptomText, noSymptomsReported && styles.noSymptomTextActive]}>
-                No symptoms reported by patient
+                No acute symptoms reported today
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Common Symptoms Chips Wrap */}
-          <View style={styles.symptomChipsWrap}>
-            {COMMON_SYMPTOM_CHIPS.map((chip) => {
-              const isSelected = selectedSymptoms.includes(chip);
-              const isRedFlag = isRedFlagSymptom(chip);
-
-              return (
-                <TouchableOpacity
-                  key={chip}
-                  style={[
-                    styles.symptomChip,
-                    isSelected && styles.symptomChipSelected,
-                    isSelected && isRedFlag && styles.symptomChipRedFlag,
-                  ]}
-                  onPress={() => handleToggleSymptom(chip)}
-                  activeOpacity={0.7}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isSelected }}
-                >
-                  <AppIcon
-                    name={isSelected ? 'check' : 'add'}
-                    size="xs"
-                    color={isSelected ? colors.textOnPrimary : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.symptomChipText,
-                      isSelected && styles.symptomChipTextSelected,
-                    ]}
+          {!noSymptomsReported && (
+            <View style={styles.symptomsWrap}>
+              {prioritySymptomLabels.map((symptomName) => {
+                const isSelected = selectedSymptoms.includes(symptomName);
+                return (
+                  <TouchableOpacity
+                    key={symptomName}
+                    style={[styles.symptomChip, isSelected && styles.symptomChipSelected]}
+                    onPress={() => handleToggleSymptom(symptomName)}
+                    activeOpacity={0.7}
                   >
-                    {chip}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+                    <Text style={[styles.symptomChipText, isSelected && styles.symptomChipTextSelected]}>
+                      {symptomName}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
 
-          {/* Red Flag Attention Notice */}
-          {hasRedFlagSymptom && (
-            <View style={styles.redFlagAlertBox}>
-              <AppIcon name="danger" size="xs" color={colors.danger} />
-              <Text style={styles.redFlagAlertText}>
-                ⚠️ Red-flag symptom reported: Requires prompt clinical attention
-              </Text>
+              <TouchableOpacity
+                style={styles.moreSymptomsBtn}
+                onPress={() => setIsMoreSymptomsModalVisible(true)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.moreSymptomsBtnText}>+ All Symptoms</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.otherSymptomBtn}
+                onPress={() => setIsOtherSymptomOpen((prev) => !prev)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.otherSymptomBtnText}>
+                  {isOtherSymptomOpen ? 'Hide Other' : '+ Other'}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
 
-          {/* Extended Symptoms Action Row */}
-          <View style={styles.moreSymptomsRow}>
-            <TouchableOpacity
-              style={styles.moreSymptomBtn}
-              onPress={() => setIsMoreSymptomsModalVisible(true)}
-              activeOpacity={0.7}
-            >
-              <AppIcon name="search" size="xs" color={colors.primaryDark} />
-              <Text style={styles.moreSymptomBtnText}>+ More Symptoms</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.moreSymptomBtn}
-              onPress={() => setIsOtherSymptomOpen((prev) => !prev)}
-              activeOpacity={0.7}
-            >
-              <AppIcon name="edit" size="xs" color={colors.primaryDark} />
-              <Text style={styles.moreSymptomBtnText}>
-                {isOtherSymptomOpen ? 'Close Other' : '+ Other Symptom'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Other Symptom Input */}
-          {isOtherSymptomOpen && (
+          {isOtherSymptomOpen && !noSymptomsReported && (
             <View style={{ marginTop: spacing.sm }}>
               <AppTextInput
-                label="Other Reported Symptom"
-                placeholder="e.g. Swollen lymph nodes, eye irritation"
+                label="Other Symptom Description"
+                placeholder="Describe unlisted symptom..."
                 value={customSymptom}
-                onChangeText={(t) => {
-                  setNoSymptomsReported(false);
-                  setCustomSymptom(t);
-                }}
+                onChangeText={setCustomSymptom}
+                maxLength={100}
               />
             </View>
           )}
 
-          {/* Symptom Duration Selection (Progressively visible when symptoms selected) */}
-          {(selectedSymptoms.length > 0 || customSymptom.length > 0) && (
-            <View style={styles.durationContainer}>
+          {!noSymptomsReported && (selectedSymptoms.length > 0 || customSymptom.trim().length > 0) && (
+            <View style={{ marginTop: spacing.sm }}>
               <Text style={styles.subFieldLabel}>Symptom Duration:</Text>
               <View style={styles.durationRow}>
                 {DURATION_OPTIONS.map((dur) => {
@@ -1367,8 +1516,7 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
             </View>
           )}
 
-          {/* Overall Reported Severity */}
-          <Text style={styles.subFieldLabel}>Overall Reported Severity:</Text>
+          <Text style={[styles.subFieldLabel, { marginTop: spacing.sm }]}>Overall Reported Severity:</Text>
           <View style={styles.severityRow}>
             {(['mild', 'moderate', 'severe'] as const).map((lvl) => {
               const isSelected = severity === lvl;
@@ -1396,15 +1544,13 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
           </View>
         </View>
 
-        {/* ============================================================ */}
-        {/* 4. SECTION 3: OBSERVATIONS & VOICE GUIDANCE                  */}
-        {/* ============================================================ */}
+        {/* 4. CLINICAL OBSERVATIONS & TTS */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleGroup}>
               <AppIcon name="edit" size="sm" color={colors.primary} />
               <View>
-                <Text style={styles.sectionTitle}>3. Clinical Observations</Text>
+                <Text style={styles.sectionTitle}>Clinical Observations</Text>
                 <Text style={styles.sectionSub}>Field notes and voice playback</Text>
               </View>
             </View>
@@ -1422,15 +1568,13 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
           />
         </View>
 
-        {/* ============================================================ */}
-        {/* 4. SECTION 4: ACCESS BARRIERS & TRAVEL BURDEN                */}
-        {/* ============================================================ */}
+        {/* 5. ACCESS BARRIERS & TRAVEL BURDEN */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleGroup}>
               <AppIcon name="location" size="sm" color={colors.primary} />
               <View>
-                <Text style={styles.sectionTitle}>4. Access Barriers & Travel Burden</Text>
+                <Text style={styles.sectionTitle}>Access Barriers & Travel Burden</Text>
                 <Text style={styles.sectionSub}>Factors hindering health-seeking or facility travel</Text>
               </View>
             </View>
@@ -1472,160 +1616,9 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
             })}
           </View>
         </View>
-
-        {/* ============================================================ */}
-        {/* 5. CANONICAL CDSS PROTOCOL GUIDANCE & REASONING CARD         */}
-        {/* ============================================================ */}
-        <View
-          style={[
-            styles.cdssCard,
-            !hasInputs || !isAssessmentSufficient
-              ? styles.cdssCardNotAssessed
-              : isEmergency || isHighRisk
-              ? styles.cdssCardDanger
-              : isModerateRisk
-              ? styles.cdssCardWarning
-              : styles.cdssCardSuccess,
-          ]}
-        >
-          <View style={styles.cdssHeaderRow}>
-            <View style={styles.cdssTitleBadge}>
-              <AppIcon
-                name={
-                  !hasInputs || !isAssessmentSufficient
-                    ? 'vitals'
-                    : isEmergency || isHighRisk
-                    ? 'danger'
-                    : isModerateRisk
-                    ? 'warning'
-                    : 'check'
-                }
-                size="sm"
-                color={
-                  !hasInputs || !isAssessmentSufficient
-                    ? colors.textSecondary
-                    : isEmergency || isHighRisk
-                    ? colors.dangerText
-                    : isModerateRisk
-                    ? colors.warningText
-                    : colors.successText
-                }
-              />
-              <View>
-                <Text style={styles.cdssPreLabel}>CLINICAL DECISION SUPPORT (ADVISORY)</Text>
-                <Text style={styles.cdssNotice}>NOT A DIAGNOSIS • PROTOCOL GUIDANCE</Text>
-              </View>
-            </View>
-
-            <View
-              style={[
-                styles.riskPill,
-                !hasInputs || !isAssessmentSufficient
-                  ? styles.riskPillNeutral
-                  : isEmergency || isHighRisk
-                  ? styles.riskPillDanger
-                  : isModerateRisk
-                  ? styles.riskPillWarning
-                  : styles.riskPillSuccess,
-              ]}
-            >
-              <Text style={styles.riskPillText}>
-                {!hasInputs
-                  ? 'NOT YET ASSESSED'
-                  : !isAssessmentSufficient
-                  ? 'INCOMPLETE ASSESSMENT'
-                  : `${triageAssessment.tier.toUpperCase()} RISK`}
-              </Text>
-            </View>
-          </View>
-
-          {/* Reasoning & Actions derived canonically */}
-          {!hasInputs ? (
-            <View style={styles.cdssReasonBox}>
-              <Text style={styles.cdssReasonText}>
-                Enter physiological measurements or reported symptoms above to view advisory protocol guidance.
-              </Text>
-            </View>
-          ) : !isAssessmentSufficient ? (
-            <View style={styles.cdssReasonBox}>
-              <Text style={styles.cdssReasonTitle}>Incomplete Assessment — More Data Needed:</Text>
-              <Text style={styles.cdssReasonText}>
-                Single vital recorded. Complete blood pressure (systolic & diastolic) and assess patient symptoms or select "No acute symptoms reported" before evaluating overall risk.
-              </Text>
-            </View>
-          ) : (
-            <>
-              <View style={styles.cdssReasonBox}>
-                <Text style={styles.cdssReasonTitle}>Observation Summary & Reasoning:</Text>
-                <Text style={styles.cdssReasonText}>{triageAssessment.explanation}</Text>
-              </View>
-
-              <View style={styles.protocolBox}>
-                <Text style={styles.protocolTitle}>Suggested Protocol Action:</Text>
-                <Text style={styles.protocolText}>{triageAssessment.recommendedAction}</Text>
-              </View>
-            </>
-          )}
-        </View>
-
-        {/* ============================================================ */}
-        {/* 6. STRUCTURED NEXT ACTION RECOMMENDATION BANNER              */}
-        {/* ============================================================ */}
-        <View
-          style={[
-            styles.nextActionCard,
-            nextAction.variant === 'danger'
-              ? styles.nextActionCardDanger
-              : nextAction.variant === 'warning'
-              ? styles.nextActionCardWarning
-              : nextAction.variant === 'info'
-              ? styles.nextActionCardInfo
-              : styles.nextActionCardSuccess,
-          ]}
-        >
-          <View style={styles.nextActionHeaderRow}>
-            <View style={styles.nextActionTitleGroup}>
-              <AppIcon
-                name={nextAction.icon}
-                size="sm"
-                color={
-                  nextAction.variant === 'danger'
-                    ? colors.dangerText
-                    : nextAction.variant === 'warning'
-                    ? colors.warningText
-                    : nextAction.variant === 'info'
-                    ? colors.primaryDark
-                    : colors.successText
-                }
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.nextActionPre}>RECOMMENDED NEXT ACTION</Text>
-                <Text style={styles.nextActionTitle}>{nextAction.title}</Text>
-              </View>
-            </View>
-            <View
-              style={[
-                styles.nextActionBadge,
-                nextAction.variant === 'danger'
-                  ? styles.nextActionBadgeDanger
-                  : nextAction.variant === 'warning'
-                  ? styles.nextActionBadgeWarning
-                  : nextAction.variant === 'info'
-                  ? styles.nextActionBadgeInfo
-                  : styles.nextActionBadgeSuccess,
-              ]}
-            >
-              <Text style={styles.nextActionBadgeText}>{nextAction.badge}</Text>
-            </View>
-          </View>
-
-          <Text style={styles.nextActionExplanation}>{nextAction.explanation}</Text>
-        </View>
       </View>
 
-      {/* ============================================================ */}
-      {/* 6. EXTENDED SYMPTOMS SEARCH MODAL                            */}
-      {/* ============================================================ */}
+      {/* EXTENDED SYMPTOMS SEARCH MODAL */}
       <Modal visible={isMoreSymptomsModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.symptomsModalCard}>
@@ -1647,24 +1640,18 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
                 s.toLowerCase().includes(symptomSearchQuery.toLowerCase())
               )}
               keyExtractor={(item) => item}
-              style={{ maxHeight: 280, marginVertical: spacing.sm }}
+              style={{ maxHeight: 300, marginTop: spacing.sm }}
               renderItem={({ item }) => {
                 const isSelected = selectedSymptoms.includes(item);
                 return (
                   <TouchableOpacity
                     style={[styles.modalSymptomItem, isSelected && styles.modalSymptomItemSelected]}
                     onPress={() => handleToggleSymptom(item)}
-                    activeOpacity={0.7}
                   >
-                    <Text
-                      style={[
-                        styles.modalSymptomItemText,
-                        isSelected && styles.modalSymptomItemTextSelected,
-                      ]}
-                    >
+                    <Text style={[styles.modalSymptomText, isSelected && styles.modalSymptomTextSelected]}>
                       {item}
                     </Text>
-                    {isSelected && <AppIcon name="check" size="xs" color={colors.primaryDark} />}
+                    {isSelected && <AppIcon name="check" size="xs" color={colors.primary} />}
                   </TouchableOpacity>
                 );
               }}
@@ -1672,9 +1659,10 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
 
             <AppButton
               title="Done"
+              variant="primary"
               size="md"
               onPress={() => setIsMoreSymptomsModalVisible(false)}
-              style={{ width: '100%', marginTop: spacing.xs }}
+              style={{ marginTop: spacing.md }}
             />
           </View>
         </View>
@@ -1685,41 +1673,35 @@ export const RecordVitalsScreen: React.FC<RecordVitalsScreenProps> = ({
 
 const styles = StyleSheet.create({
   formContainer: {
-    maxWidth: 1200,
-    width: '100%',
-    alignSelf: 'center',
+    padding: spacing.md,
     gap: spacing.md,
-    paddingBottom: spacing.xl,
   },
   contextCard: {
     backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusLg,
+    borderRadius: layout.borderRadius.md,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    ...layout.cardShadow,
+    borderColor: colors.borderLight,
   },
   contextHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
   },
   contextPatientName: {
-    ...typography.cardHeading,
-    fontSize: 16,
+    ...typography.h3,
     color: colors.textPrimary,
   },
   contextPatientMeta: {
     ...typography.body,
-    fontSize: 13,
     color: colors.textSecondary,
-    marginTop: 1,
+    marginTop: 2,
   },
   patientIdText: {
-    ...typography.captionBold,
-    fontSize: 12,
-    color: colors.primaryDark,
+    ...typography.caption,
+    color: colors.textMuted,
     marginTop: 2,
+    fontWeight: '600',
   },
   statusCol: {
     alignItems: 'flex-end',
@@ -1727,22 +1709,21 @@ const styles = StyleSheet.create({
   offlinePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
     backgroundColor: colors.surfaceSubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: layout.borderRadiusPill,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: layout.borderRadius.pill,
+    gap: spacing.xxs,
   },
   statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   offlinePillText: {
-    ...typography.captionBold,
+    ...typography.caption,
     fontSize: 11,
+    fontWeight: '600',
     color: colors.textSecondary,
   },
   previousVitalsRow: {
@@ -1752,481 +1733,68 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     paddingTop: spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    borderTopColor: colors.borderLight,
   },
   previousVitalsText: {
     ...typography.caption,
     fontSize: 12,
-    color: colors.textSecondary,
-    flex: 1,
+    color: colors.primaryDark,
+    fontWeight: '500',
   },
   sectionCard: {
     backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusLg,
+    borderRadius: layout.borderRadius.md,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    ...layout.cardShadow,
+    borderColor: colors.borderLight,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
-    paddingBottom: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    marginBottom: spacing.sm,
   },
   sectionTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
+    flex: 1,
   },
   sectionTitle: {
-    ...typography.sectionTitle,
-    fontSize: 16,
+    ...typography.h3,
+    fontSize: 15,
     color: colors.textPrimary,
   },
   sectionSub: {
     ...typography.caption,
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  vitalsGrid: {
-    gap: spacing.xs,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    flexWrap: 'wrap',
-  },
-  gridCol: {
-    flex: 1,
-    minWidth: 140,
-  },
-  tempHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  tempLabel: {
-    ...typography.label,
-    fontSize: 12,
-    color: colors.textPrimary,
-    marginBottom: 4,
-  },
-  unitToggleGroup: {
-    flexDirection: 'row',
-    borderRadius: layout.borderRadiusSm,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  unitToggleBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    backgroundColor: colors.background,
-  },
-  unitToggleBtnActive: {
-    backgroundColor: colors.primary,
-  },
-  unitToggleText: {
-    ...typography.captionBold,
-    fontSize: 11,
     color: colors.textSecondary,
   },
-  unitToggleTextActive: {
-    color: colors.textOnPrimary,
-  },
-  bpFeedbackRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: layout.borderRadiusSm,
-    marginTop: -2,
-    marginBottom: 4,
-  },
-  bpFeedbackText: {
-    ...typography.caption,
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  repeatBpBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    backgroundColor: colors.primarySubtle,
-    borderRadius: layout.borderRadiusSm,
-  },
-  repeatBpBtnText: {
-    ...typography.captionBold,
-    fontSize: 11,
-    color: colors.primaryDark,
-  },
-  repeatBpContainer: {
-    backgroundColor: colors.background,
-    padding: spacing.sm,
-    borderRadius: layout.borderRadiusSm,
-    borderWidth: 1,
-    borderColor: colors.primaryLight,
-    marginBottom: spacing.xs,
-  },
-  repeatBpLabel: {
-    ...typography.captionBold,
-    fontSize: 12,
-    color: colors.primaryDark,
-    marginBottom: spacing.xs,
-  },
-  noSymptomChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: layout.borderRadiusPill,
-    backgroundColor: colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignSelf: 'flex-start',
-  },
-  noSymptomChipActive: {
-    backgroundColor: colors.successBg,
-    borderColor: colors.success,
-  },
-  noSymptomText: {
-    ...typography.caption,
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  noSymptomTextActive: {
-    ...typography.captionBold,
-    color: colors.successText,
-  },
-  symptomChipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  symptomChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: layout.borderRadiusPill,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  symptomChipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
-  },
-  symptomChipRedFlag: {
-    backgroundColor: colors.danger,
-    borderColor: colors.danger,
-  },
-  symptomChipText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  symptomChipTextSelected: {
-    color: colors.textOnPrimary,
-    fontWeight: '700',
-  },
-  redFlagAlertBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.dangerBg,
-    borderRadius: layout.borderRadiusSm,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  redFlagAlertText: {
-    ...typography.captionBold,
-    fontSize: 12,
-    color: colors.dangerText,
-    flex: 1,
-  },
-  moreSymptomsRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  moreSymptomBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    borderRadius: layout.borderRadiusSm,
-    backgroundColor: colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-  },
-  moreSymptomBtnText: {
-    ...typography.captionBold,
-    fontSize: 12,
-    color: colors.primaryDark,
-  },
-  durationContainer: {
-    marginTop: spacing.sm,
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-  },
-  subFieldLabel: {
-    ...typography.label,
-    fontSize: 12,
-    color: colors.textPrimary,
-    marginBottom: 6,
-  },
-  durationRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  durationChip: {
-    flex: 1,
-    paddingVertical: 7,
-    alignItems: 'center',
-    borderRadius: layout.borderRadiusSm,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  durationChipActive: {
-    backgroundColor: colors.primarySubtle,
-    borderColor: colors.primaryLight,
-  },
-  durationText: {
-    ...typography.caption,
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  durationTextActive: {
-    ...typography.captionBold,
-    color: colors.primaryDark,
-  },
-  severityRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  severityChip: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: layout.borderRadiusSm,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  severityChipMild: {
-    backgroundColor: colors.successBg,
-    borderColor: colors.success,
-  },
-  severityChipModerate: {
-    backgroundColor: colors.warningBg,
-    borderColor: colors.warning,
-  },
-  severityChipSevere: {
-    backgroundColor: colors.dangerBg,
-    borderColor: colors.danger,
-  },
-  severityText: {
-    ...typography.captionBold,
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  severityTextActive: {
-    color: colors.textPrimary,
-    fontWeight: '800',
-  },
-  cdssCard: {
-    borderRadius: layout.borderRadiusLg,
-    padding: spacing.md,
-    borderWidth: 1.5,
-    gap: spacing.sm,
-  },
-  cdssCardNotAssessed: {
-    backgroundColor: colors.surfaceSubtle,
-    borderColor: colors.borderSubtle,
-  },
-  cdssCardSuccess: {
-    backgroundColor: colors.successBg,
-    borderColor: colors.successBorder,
-  },
-  cdssCardWarning: {
-    backgroundColor: colors.warningBg,
-    borderColor: colors.warningBorder,
-  },
-  cdssCardDanger: {
-    backgroundColor: colors.dangerBg,
-    borderColor: colors.dangerBorder,
-  },
-  cdssHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  cdssTitleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flex: 1,
-  },
-  cdssPreLabel: {
-    ...typography.captionBold,
-    fontSize: 11,
-    color: colors.textPrimary,
-    letterSpacing: 0.5,
-  },
-  cdssNotice: {
-    ...typography.caption,
-    fontSize: 10,
-    color: colors.textSecondary,
-  },
-  riskPill: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-    borderRadius: layout.borderRadiusPill,
-  },
-  riskPillNeutral: {
-    backgroundColor: colors.border,
-  },
-  riskPillSuccess: {
-    backgroundColor: colors.success,
-  },
-  riskPillWarning: {
-    backgroundColor: colors.warning,
-  },
-  riskPillDanger: {
-    backgroundColor: colors.danger,
-  },
-  riskPillText: {
-    ...typography.captionBold,
-    fontSize: 11,
-    color: colors.textOnPrimary,
-  },
-  cdssReasonBox: {
-    backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusSm,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    gap: 3,
-  },
-  cdssReasonTitle: {
-    ...typography.captionBold,
-    fontSize: 11,
-    color: colors.textPrimary,
-  },
-  cdssReasonText: {
-    ...typography.body,
-    fontSize: 12,
-    color: colors.textSecondary,
-    lineHeight: 17,
-  },
-  protocolBox: {
-    backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusSm,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    gap: 3,
-  },
-  protocolTitle: {
-    ...typography.captionBold,
-    fontSize: 11,
-    color: colors.textPrimary,
-  },
-  protocolText: {
-    ...typography.body,
-    fontSize: 12,
-    color: colors.textPrimary,
-    fontWeight: '600',
-    lineHeight: 17,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    width: '100%',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.md,
-  },
-  symptomsModalCard: {
-    width: '100%',
-    maxWidth: 440,
-    backgroundColor: colors.surface,
-    borderRadius: layout.borderRadiusMd,
-    padding: spacing.lg,
-    ...layout.cardShadow,
-  },
-  modalHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  modalTitleText: {
-    ...typography.cardHeading,
-    fontSize: 16,
-    color: colors.textPrimary,
-  },
-  modalSymptomItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  modalSymptomItemSelected: {
-    backgroundColor: colors.primarySubtle,
-  },
-  modalSymptomItemText: {
-    ...typography.body,
-    fontSize: 14,
-    color: colors.textPrimary,
-  },
-  modalSymptomItemTextSelected: {
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  // Reason selector styles
   reasonGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
+    marginTop: spacing.xs,
   },
   reasonCard: {
     width: '31%',
-    backgroundColor: colors.surfaceSubtle,
+    minWidth: 96,
+    flexGrow: 1,
+    padding: spacing.sm,
+    borderRadius: layout.borderRadius.sm,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: layout.borderRadiusSm,
-    padding: spacing.xs,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   reasonCardSelected: {
-    backgroundColor: colors.primarySubtle,
     borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
   },
   reasonCardTitle: {
-    ...typography.captionBold,
-    fontSize: 11,
+    ...typography.body,
+    fontSize: 12,
+    fontWeight: '600',
     color: colors.textPrimary,
     textAlign: 'center',
   },
@@ -2235,39 +1803,366 @@ const styles = StyleSheet.create({
   },
   reasonCardSub: {
     ...typography.caption,
-    fontSize: 9,
+    fontSize: 10,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  followupTasksCard: {
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  followupListContainer: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  taskCardItem: {
+    padding: spacing.sm,
+    borderRadius: layout.borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+  },
+  taskCardItemSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
+  },
+  taskCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xxs,
+  },
+  taskTypeBadge: {
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  taskTypeBadgeText: {
+    ...typography.caption,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  selectedCheckBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  taskItemTitle: {
+    ...typography.body,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  taskItemDesc: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  taskItemDate: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textMuted,
+    marginTop: 4,
+  },
+  noTasksBox: {
+    padding: spacing.md,
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadius.sm,
+    marginTop: spacing.xs,
+  },
+  noTasksText: {
+    ...typography.body,
+    fontSize: 13,
     color: colors.textSecondary,
     textAlign: 'center',
   },
-  // Access Barrier styles
-  clearBarriersText: {
-    ...typography.captionBold,
-    fontSize: 11,
+  vitalsGrid: {
+    gap: spacing.xs,
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  gridCol: {
+    flex: 1,
+  },
+  singleFieldWrapper: {
+    marginBottom: spacing.xs,
+  },
+  bpFeedbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xxs,
+    marginBottom: spacing.xs,
+  },
+  bpFeedbackText: {
+    ...typography.caption,
+    fontSize: 12,
     color: colors.textSecondary,
   },
-  barrierChipsWrap: {
+  repeatBpBtn: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+  },
+  repeatBpBtnText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  repeatBpContainer: {
+    padding: spacing.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: layout.borderRadius.sm,
+    marginBottom: spacing.xs,
+  },
+  repeatBpLabel: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  tempHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  tempLabel: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    fontSize: 12,
+  },
+  unitToggleGroup: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  unitToggleBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    backgroundColor: colors.surface,
+  },
+  unitToggleBtnActive: {
+    backgroundColor: colors.primary,
+  },
+  unitToggleText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  unitToggleTextActive: {
+    color: colors.textOnPrimary,
+  },
+  additionalMeasurementsSection: {
+    marginTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+    paddingTop: spacing.sm,
+  },
+  additionalMeasurementsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
+  additionalMeasurementsTitle: {
+    ...typography.body,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  additionalMeasurementsToggleText: {
+    ...typography.caption,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  additionalMeasurementsBody: {
+    marginTop: spacing.xs,
+    gap: spacing.xs,
+  },
+  noSymptomChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    padding: spacing.sm,
+    borderRadius: layout.borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+  },
+  noSymptomChipActive: {
+    borderColor: colors.success,
+    backgroundColor: colors.successLight,
+  },
+  noSymptomText: {
+    ...typography.body,
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  noSymptomTextActive: {
+    color: colors.successText,
+    fontWeight: '600',
+  },
+  symptomsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
+  symptomChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: layout.borderRadius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+  },
+  symptomChipSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
+  },
+  symptomChipText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  symptomChipTextSelected: {
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  moreSymptomsBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: layout.borderRadius.pill,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderStyle: 'dashed',
+    backgroundColor: colors.surface,
+  },
+  moreSymptomsBtnText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  otherSymptomBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: layout.borderRadius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  otherSymptomBtnText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  subFieldLabel: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    marginBottom: spacing.xxs,
+  },
+  durationRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    flexWrap: 'wrap',
+  },
+  durationChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: layout.borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+  },
+  durationChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
+  },
+  durationText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  durationTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  severityRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  severityChip: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: layout.borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+  },
+  severityChipMild: {
+    borderColor: colors.success,
+    backgroundColor: colors.successBg,
+  },
+  severityChipModerate: {
+    borderColor: colors.warning,
+    backgroundColor: colors.warningBg,
+  },
+  severityChipSevere: {
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerBg,
+  },
+  severityText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
+  severityTextActive: {
+    color: colors.textPrimary,
+  },
+  clearBarriersText: {
+    ...typography.caption,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  barrierChipsWrap: {
+    gap: spacing.xs,
+  },
   barrierChip: {
-    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    padding: spacing.xs,
-    borderRadius: layout.borderRadiusSm,
-    backgroundColor: colors.background,
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: layout.borderRadius.sm,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
   },
   barrierChipSelected: {
-    backgroundColor: colors.primary,
     borderColor: colors.primaryDark,
+    backgroundColor: colors.primaryDark,
   },
   barrierChipTitle: {
-    ...typography.captionBold,
-    fontSize: 11,
+    ...typography.body,
+    fontSize: 13,
+    fontWeight: '600',
     color: colors.textPrimary,
   },
   barrierChipTitleSelected: {
@@ -2275,19 +2170,117 @@ const styles = StyleSheet.create({
   },
   barrierChipDesc: {
     ...typography.caption,
-    fontSize: 9,
+    fontSize: 11,
     color: colors.textSecondary,
   },
   barrierChipDescSelected: {
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255, 255, 255, 0.85)',
   },
-  // Next Action Banner styles
-  nextActionCard: {
-    borderRadius: layout.borderRadiusMd,
+  cdssCard: {
+    borderRadius: layout.borderRadius.md,
     padding: spacing.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
+  },
+  cdssCardNotAssessed: {
+    backgroundColor: colors.surfaceSubtle,
+    borderColor: colors.borderLight,
+  },
+  cdssCardDanger: {
+    backgroundColor: colors.dangerBg,
+    borderColor: colors.danger,
+  },
+  cdssCardWarning: {
+    backgroundColor: colors.warningBg,
+    borderColor: colors.warning,
+  },
+  cdssCardSuccess: {
+    backgroundColor: colors.successBg,
+    borderColor: colors.success,
+  },
+  cdssHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  cdssTitleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.xs,
-    ...layout.cardShadow,
+    flex: 1,
+  },
+  cdssPreLabel: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  cdssNotice: {
+    ...typography.caption,
+    fontSize: 9,
+    color: colors.textMuted,
+  },
+  riskPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: layout.borderRadius.pill,
+  },
+  riskPillNeutral: {
+    backgroundColor: colors.borderLight,
+  },
+  riskPillDanger: {
+    backgroundColor: colors.danger,
+  },
+  riskPillWarning: {
+    backgroundColor: colors.warning,
+  },
+  riskPillSuccess: {
+    backgroundColor: colors.success,
+  },
+  riskPillText: {
+    ...typography.caption,
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.surface,
+  },
+  cdssReasonBox: {
+    marginTop: spacing.xs,
+  },
+  cdssReasonTitle: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontSize: 11,
+  },
+  cdssReasonText: {
+    ...typography.body,
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  protocolBox: {
+    marginTop: spacing.xs,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0, 0, 0, 0.06)',
+  },
+  protocolTitle: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    fontSize: 11,
+  },
+  protocolText: {
+    ...typography.body,
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.textPrimary,
+    marginTop: 2,
+  },
+  nextActionCard: {
+    borderRadius: layout.borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
   },
   nextActionCardDanger: {
     backgroundColor: colors.dangerBg,
@@ -2298,8 +2291,8 @@ const styles = StyleSheet.create({
     borderColor: colors.warning,
   },
   nextActionCardInfo: {
-    backgroundColor: colors.surfaceSubtle,
-    borderColor: colors.primary,
+    backgroundColor: colors.infoBg,
+    borderColor: colors.info,
   },
   nextActionCardSuccess: {
     backgroundColor: colors.successBg,
@@ -2308,30 +2301,30 @@ const styles = StyleSheet.create({
   nextActionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
+    alignItems: 'center',
+    marginBottom: spacing.xs,
   },
   nextActionTitleGroup: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    flex: 1,
   },
   nextActionPre: {
-    ...typography.captionBold,
+    ...typography.caption,
     fontSize: 10,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    color: colors.textMuted,
   },
   nextActionTitle: {
-    ...typography.cardHeading,
+    ...typography.h3,
     fontSize: 14,
     color: colors.textPrimary,
   },
   nextActionBadge: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-    borderRadius: layout.borderRadiusPill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: layout.borderRadius.pill,
   },
   nextActionBadgeDanger: {
     backgroundColor: colors.danger,
@@ -2340,20 +2333,67 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warning,
   },
   nextActionBadgeInfo: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.info,
   },
   nextActionBadgeSuccess: {
     backgroundColor: colors.success,
   },
   nextActionBadgeText: {
-    ...typography.captionBold,
+    ...typography.caption,
     fontSize: 10,
-    color: '#ffffff',
+    fontWeight: '800',
+    color: colors.surface,
   },
   nextActionExplanation: {
     ...typography.body,
     fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    width: '100%',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
+  symptomsModalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: layout.borderRadius.md,
+    padding: spacing.md,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  modalTitleText: {
+    ...typography.h3,
     color: colors.textPrimary,
-    lineHeight: 17,
+  },
+  modalSymptomItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  modalSymptomItemSelected: {
+    backgroundColor: colors.primaryLight,
+  },
+  modalSymptomText: {
+    ...typography.body,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  modalSymptomTextSelected: {
+    color: colors.primaryDark,
+    fontWeight: '600',
   },
 });

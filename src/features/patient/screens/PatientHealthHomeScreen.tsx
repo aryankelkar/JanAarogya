@@ -44,7 +44,8 @@ import {
   referralRepository,
   encounterRepository,
   clinicalDocumentRepository,
-  TimelineEvent,
+  careEpisodeRepository,
+  CareEpisodeTimelineRecord,
 } from '../../../storage';
 import { dispensingRepository } from '../../../storage/repositories/dispensingRepository';
 import {
@@ -64,17 +65,19 @@ import { logger } from '../../../core/logger';
 
 interface PatientHealthHomeScreenProps {
   patient?: Patient;
+  onOpenFullDetails?: (episodeId: string) => void;
 }
 
 export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = ({
   patient: propPatient,
+  onOpenFullDetails,
 }) => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
 
   const userId = useSessionStore((state) => state.userId);
   const activePatientId = useSessionStore((state) => state.activePatientId);
-  const effectivePatientId = propPatient?.id || activePatientId || userId;
+  const effectivePatientId = propPatient?.id || activePatientId || userId || '';
 
   const [currentPatient, setCurrentPatient] = useState<Patient | null>(propPatient || null);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
@@ -82,7 +85,7 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
   const [followups, setFollowups] = useState<Followup[]>([]);
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [documentsMap, setDocumentsMap] = useState<Record<string, ClinicalDocument>>({});
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [careEpisodeTimeline, setCareEpisodeTimeline] = useState<CareEpisodeTimelineRecord[]>([]);
   const [nextStep, setNextStep] = useState<NextStep | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -115,7 +118,7 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
     const currentGen = ++refreshGenerationRef.current;
 
     try {
-      const [patient, rxList, fupList, refList, docList, events, step] = await Promise.all([
+      const [patient, rxList, fupList, refList, docList, _events, step, epTimeline] = await Promise.all([
         propPatient ? Promise.resolve(propPatient) : patientRepository.getById(effectivePatientId),
         prescriptionRepository.getByPatientId(effectivePatientId).catch(() => []),
         followupRepository.getByPatientId(effectivePatientId).catch(() => []),
@@ -123,6 +126,7 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
         clinicalDocumentRepository.getByPatientId(effectivePatientId).catch(() => []),
         encounterRepository.getCareJourneyTimeline(effectivePatientId).catch(() => []),
         nextStepEngine.computePrimaryNextStep(effectivePatientId, 'patient').catch(() => null),
+        careEpisodeRepository.getCareEpisodeTimeline(effectivePatientId).catch(() => []),
       ]);
 
       const docMap: Record<string, ClinicalDocument> = {};
@@ -145,7 +149,7 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
       setFollowups(fupList || []);
       setReferrals(refList || []);
       setDocumentsMap(docMap);
-      setTimelineEvents(events || []);
+      setCareEpisodeTimeline(epTimeline || []);
       setNextStep(step);
     } catch (err) {
       logger.error('PatientHealthHomeScreen', 'Failed loading health data', { error: String(err) });
@@ -275,139 +279,161 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
     heroFacilityName = activeReferral.toFacility;
   }
 
-  // Derive Clinical Episodes from timeline events and visits
+  // Derive Clinical Episodes from canonical CareEpisodeTimelineRecord[] (SIH 26133)
   const episodes: ClinicalEpisode[] = React.useMemo(() => {
-    if (timelineEvents.length === 0 && prescriptions.length === 0) return [];
-
-    // Group timeline events by date (YYYY-MM-DD)
-    const grouped: Record<string, TimelineEvent[]> = {};
-    for (const ev of timelineEvents) {
-      const dayKey = ev.date ? ev.date.substring(0, 10) : 'unknown';
-      if (!grouped[dayKey]) grouped[dayKey] = [];
-      grouped[dayKey].push(ev);
-    }
+    if (careEpisodeTimeline.length === 0) return [];
 
     const list: ClinicalEpisode[] = [];
 
-    // Convert grouped day events into coherent Clinical Episodes
-    for (const [dayKey, events] of Object.entries(grouped)) {
-      if (dayKey === 'unknown') continue;
+    for (const record of careEpisodeTimeline) {
+      const items: EpisodeItem[] = [];
 
-      const hasDoctorConsult = events.some(
-        (e) => e.type === 'encounter' && e.title.includes('Doctor')
-      );
-      const hasPrescription = events.some((e) => e.type === 'prescription');
-      const hasReferral = events.some((e) => e.type === 'referral');
-      const hasTriage = events.some((e) => e.type === 'triage');
-
-      let title = 'General Health Checkup';
-      if (hasDoctorConsult || hasPrescription) {
-        title = 'Doctor Clinical Consultation';
-      } else if (hasReferral) {
-        title = 'Specialist Care Referral';
-      } else if (hasTriage) {
-        title = 'Community Health Screening';
-      }
-
-      // Find facility
-      const refEv = events.find((e) => e.type === 'referral');
-      const encEv = events.find((e) => e.type === 'encounter');
-      const rxEv = events.find((e) => e.type === 'prescription');
-
+      // Find primary facility and doctor names
       const facilityName =
-        (refEv ? refEv.summary?.split('→')[1]?.trim() : '') ||
+        record.referrals[0]?.targetFacilityName ||
         'Primary Health Centre';
 
-      // Find matching prescription and attached clinical document
-      const matchingRx =
-        (rxEv ? prescriptions.find((p) => p.id === rxEv.id) : null) ||
-        prescriptions.find((p) => p.createdAt?.substring(0, 10) === dayKey) ||
-        (hasPrescription ? prescriptions[0] : null);
+      let doctorName: string | undefined = undefined;
+      const docEnc = record.encounters.find((e) => e.actorType?.toLowerCase() === 'doctor');
+      if (docEnc) {
+        doctorName = docEnc.performedBy.startsWith('JA-') ? docEnc.performedBy : 'Medical Officer';
+      }
 
+      // Prescriptions & Documents
+      const rx = record.prescriptions[0];
       const attachedDoc =
-        (matchingRx && documentsMap[matchingRx.id]) ||
-        (matchingRx?.encounterId && documentsMap[matchingRx.encounterId]) ||
-        (encEv && documentsMap[encEv.id]) ||
+        (rx && documentsMap[rx.id]) ||
+        (record.encounters[0] && documentsMap[record.encounters[0].id]) ||
         null;
 
-      // Build episode items
-      const items: EpisodeItem[] = [];
-      for (const ev of events) {
-        let itemType: EpisodeItem['type'] = 'vitals';
-        if (ev.type === 'encounter') itemType = 'consultation';
-        else if (ev.type === 'prescription') itemType = 'prescription';
-        else if (ev.type === 'referral') itemType = 'referral';
-        else if (ev.type === 'followup') itemType = 'followup';
+      // 1. Encounters
+      for (const enc of record.encounters) {
+        const isAsha = enc.actorType?.toLowerCase() === 'asha';
+        const isDoc = enc.actorType?.toLowerCase() === 'doctor';
 
-        let actionText: string | undefined = undefined;
-        let itemSubtitle = ev.summary;
-        if (ev.type === 'prescription') {
-          actionText = t('common.view', { defaultValue: 'View' });
-          itemSubtitle = attachedDoc
-            ? `${ev.summary} · Original prescription available`
-            : `${ev.summary} · No original document uploaded`;
+        const encTitle = isAsha
+          ? t('patient.ashaVisit', { defaultValue: 'ASHA Health Checkup' })
+          : isDoc
+          ? t('patient.doctorConsult', { defaultValue: 'Doctor Consultation' })
+          : t('patient.clinicVisit', { defaultValue: 'Clinic Visit' });
+
+        const v = enc.vitals?.[0];
+        let vSummary = '';
+        if (v) {
+          const parts: string[] = [];
+          if (v.systolicBp && v.diastolicBp) parts.push(`BP ${v.systolicBp}/${v.diastolicBp}`);
+          if (v.heartRate) parts.push(`Pulse ${v.heartRate}`);
+          if (v.spO2) parts.push(`SpO2 ${v.spO2}%`);
+          if (v.temperatureFahrenheit) parts.push(`Temp ${v.temperatureFahrenheit}°F`);
+          if (v.bloodGlucoseMgDl) parts.push(`Sugar ${v.bloodGlucoseMgDl}`);
+          vSummary = parts.join(' • ');
         }
 
         items.push({
-          id: ev.id,
-          type: itemType,
-          title: ev.title.replace('Clinical Triage: ', '').replace('Doctor Clinical ', ''),
-          subtitle: itemSubtitle,
-          isComplete: ev.badge?.label !== 'Pending',
-          actionText,
+          id: enc.id,
+          type: isDoc ? 'consultation' : 'vitals',
+          title: encTitle,
+          subtitle: vSummary || (isAsha ? 'Health checkup completed by your village ASHA worker' : 'Consultation complete'),
+          isComplete: true,
           isActionable: true,
         });
 
-        // Companion Prescription Document Row (placed right after Digital Prescription Issued)
-        if (ev.type === 'prescription') {
-          if (attachedDoc) {
-            items.push({
-              id: `doc_${attachedDoc.id}`,
-              type: 'prescription_document',
-              title: t('documents.prescriptionDoc', { defaultValue: 'Prescription Document' }),
-              subtitle: t('documents.doctorUploadedSub', { defaultValue: "Doctor's prescription" }),
-              isComplete: true,
-              document: attachedDoc,
-              actionText: t('common.view', { defaultValue: 'View' }),
-              isActionable: true,
-            });
-          } else {
-            items.push({
-              id: `doc_missing_${ev.id}`,
-              type: 'prescription_document',
-              title: t('documents.rxDetailsAvailable', { defaultValue: 'Prescription details available' }),
-              subtitle: t('documents.noOriginalDocUploaded', {
-                defaultValue: 'No original document uploaded for this visit',
-              }),
-              isComplete: false,
-              document: null,
-              isActionable: false,
-            });
-          }
+        if (enc.symptoms && enc.symptoms.length > 0) {
+          items.push({
+            id: `sym_${enc.id}`,
+            type: 'vitals',
+            title: t('patient.reportedSymptoms', { defaultValue: 'Reported Symptoms' }),
+            subtitle: enc.symptoms.map((s) => s.description).join(', '),
+            isComplete: true,
+            isActionable: false,
+          });
         }
       }
 
+      // 2. Referrals
+      for (const ref of record.referrals) {
+        items.push({
+          id: ref.id,
+          type: 'referral',
+          title: t('patient.hospitalReferral', { defaultValue: 'Hospital Referral' }),
+          subtitle: `${ref.targetFacilityName || 'Hospital'} • ${ref.urgency.toUpperCase()} urgency • Status: ${ref.status}`,
+          isComplete: ref.status === 'Completed' || ref.status === 'Consultation Completed',
+          isActionable: true,
+        });
+      }
+
+      // 3. Prescriptions
+      for (const p of record.prescriptions) {
+        const itemNames = p.items.map((it) => it.name).join(', ');
+        items.push({
+          id: p.id,
+          type: 'prescription',
+          title: t('patient.prescribedMedicines', { defaultValue: 'Prescribed Medicines' }),
+          subtitle: attachedDoc
+            ? `${itemNames} · Original prescription available`
+            : `${itemNames} · No original document uploaded`,
+          isComplete: true,
+          actionText: t('common.view', { defaultValue: 'View' }),
+          isActionable: true,
+        });
+
+        if (attachedDoc) {
+          items.push({
+            id: `doc_${attachedDoc.id}`,
+            type: 'prescription_document',
+            title: t('documents.prescriptionDoc', { defaultValue: 'Prescription Document' }),
+            subtitle: t('documents.doctorUploadedSub', { defaultValue: "Doctor's prescription" }),
+            isComplete: true,
+            document: attachedDoc,
+            actionText: t('common.view', { defaultValue: 'View' }),
+            isActionable: true,
+          });
+        }
+      }
+
+      // 4. Diagnostics
+      for (const diag of record.diagnostics) {
+        items.push({
+          id: diag.id,
+          type: 'consultation',
+          title: `Lab Test: ${diag.testName}`,
+          subtitle: diag.resultSummary ? `Result: ${diag.resultSummary}` : `Status: ${diag.status}`,
+          isComplete: diag.status === 'RESULT_AVAILABLE' || diag.status === 'REVIEWED',
+          isActionable: false,
+        });
+      }
+
+      // 5. Follow-ups
+      for (const fup of record.followups) {
+        items.push({
+          id: fup.id,
+          type: 'followup',
+          title: t('patient.followupScheduled', { defaultValue: 'Follow-up Checkup' }),
+          subtitle: `Scheduled for ${new Date(fup.dueDate).toLocaleDateString()} • Status: ${fup.status}`,
+          isComplete: fup.status === 'completed',
+          isActionable: false,
+        });
+      }
+
       list.push({
-        id: `ep_${dayKey}`,
-        date: events[0].date,
-        title,
+        id: record.id,
+        date: record.startedAt,
+        title: record.isLegacy
+          ? t('careEpisodeTimeline.legacyTitle', { defaultValue: 'Earlier Record · Care episode unavailable' })
+          : record.title,
         facilityName,
-        doctorName: encEv?.summary?.includes('(')
-          ? encEv.summary.split('(')[1]?.replace(')', '')
-          : undefined,
-        notes: matchingRx?.notes ?? undefined,
+        doctorName,
+        notes: record.prescriptions[0]?.notes ?? undefined,
         prescriptionDocument: attachedDoc,
-        hasPrescription,
-        prescriptionId: matchingRx?.id,
-        encounterId: matchingRx?.encounterId || encEv?.id,
+        hasPrescription: record.prescriptions.length > 0,
+        prescriptionId: record.prescriptions[0]?.id,
+        encounterId: record.encounters[0]?.id,
         items,
       });
     }
 
-    // Sort newest first
-    list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     return list;
-  }, [timelineEvents, prescriptions, documentsMap, t]);
+  }, [careEpisodeTimeline, documentsMap, t]);
 
   const firstName = currentPatient?.demographics.firstName || 'Patient';
   const patientId = currentPatient?.patientIdentifier || 'ID Pending';
@@ -593,6 +619,7 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
                       key={ep.id}
                       episode={ep}
                       initialExpanded={idx === 0}
+                      onOpenFullDetails={onOpenFullDetails}
                       onViewPrescriptionSummary={(rxId) => {
                         setSelectedPrescriptionId(rxId);
                       }}

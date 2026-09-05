@@ -113,11 +113,6 @@ export const ChangePinModal: React.FC<ChangePinModalProps> = ({
         setErrorMessage(t('security.pinMustBeDifferent', { defaultValue: 'New PIN must be different from current PIN.' }));
         return;
       }
-
-      if (/^(\d)\1{5}$/.test(newPin) || newPin === '123456' || newPin === '654321') {
-        setErrorMessage(t('security.pinTooSimple', { defaultValue: 'Please choose a PIN that does not use repeated or sequential digits.' }));
-        return;
-      }
     }
 
     setIsSubmitting(true);

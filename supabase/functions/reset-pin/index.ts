@@ -220,14 +220,6 @@ serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-
-      // Disallow trivially repetitive / sequential PINs
-      if (/^(\d)\1{5}$/.test(newPin) || newPin === '123456' || newPin === '654321') {
-        return new Response(
-          JSON.stringify({ error: 'Please choose a PIN that does not use repeated or sequential digits.' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
     } else {
       // Doctor, Chemist, and Staff use passwords (min 6 characters)
       if (typeof newPin !== 'string' || newPin.length < 6) {

@@ -53,7 +53,7 @@ interface VillageWorkGroup {
 }
 
 interface AshaDailyWorklistScreenProps {
-  onNavigateToRecordVisit?: (patient: Patient) => void;
+  onNavigateToRecordVisit?: (patient: Patient, initialFocus?: string, targetTaskId?: string) => void;
   onNavigateToPatientDetails?: (patient: Patient) => void;
   onBack?: () => void;
 }
@@ -231,7 +231,7 @@ export const AshaDailyWorklistScreen: React.FC<AshaDailyWorklistScreenProps> = (
                         title="+ Record Visit"
                         variant={isUrgent ? 'danger' : 'primary'}
                         size="md"
-                        onPress={() => onNavigateToRecordVisit && onNavigateToRecordVisit(patient)}
+                        onPress={() => onNavigateToRecordVisit && onNavigateToRecordVisit(patient, 'FOLLOWUP', task.id)}
                         style={{ flex: 1.5 }}
                       />
                       {onNavigateToPatientDetails && (

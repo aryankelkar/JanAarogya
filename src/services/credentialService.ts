@@ -56,13 +56,6 @@ export const credentialService = {
       if (!/^\d{6}$/.test(newPin)) {
         return { success: false, error: 'Enter a 6-digit PIN.' };
       }
-
-      if (/^(\d)\1{5}$/.test(newPin) || newPin === '123456' || newPin === '654321') {
-        return {
-          success: false,
-          error: 'Please choose a PIN that does not use repeated or sequential digits.',
-        };
-      }
     } else {
       // Doctor, Chemist, and Staff use passwords
       if (typeof newPin !== 'string' || newPin.length < 6) {
@@ -211,13 +204,6 @@ export const credentialService = {
 
     if (newPin === currentPin) {
       return { success: false, error: 'New PIN must be different from current PIN.' };
-    }
-
-    if (/^(\d)\1{5}$/.test(newPin) || newPin === '123456' || newPin === '654321') {
-      return {
-        success: false,
-        error: 'Please choose a PIN that does not use repeated or sequential digits.',
-      };
     }
 
     try {

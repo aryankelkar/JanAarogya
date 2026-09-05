@@ -309,10 +309,6 @@ export const UserDetailsScreen: React.FC = () => {
         setResetPinError('The PINs do not match.');
         return;
       }
-      if (/^(\d)\1{5}$/.test(newPin) || newPin === '123456' || newPin === '654321') {
-        setResetPinError('Please choose a PIN that does not use repeated or sequential digits.');
-        return;
-      }
     }
 
     setIsResettingPin(true);

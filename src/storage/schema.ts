@@ -287,6 +287,8 @@ CREATE TABLE IF NOT EXISTS risk_assessments (
   tier TEXT NOT NULL,
   triggered_rules TEXT NOT NULL,
   explanation TEXT NOT NULL,
+  recommended_action TEXT,
+  next_action_json TEXT,
   provenance TEXT NOT NULL DEFAULT 'rule_engine',
   created_at TEXT NOT NULL,
   synced_at TEXT,
@@ -317,8 +319,10 @@ CREATE TABLE IF NOT EXISTS prescriptions (
 CREATE TABLE IF NOT EXISTS clinical_documents (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL,
-  encounter_id TEXT NOT NULL,
+  encounter_id TEXT,
   prescription_id TEXT,
+  diagnostic_order_id TEXT,
+  care_episode_id TEXT,
   document_type TEXT NOT NULL DEFAULT 'PRESCRIPTION',
   local_path TEXT NOT NULL,
   remote_storage_key TEXT,
@@ -326,6 +330,13 @@ CREATE TABLE IF NOT EXISTS clinical_documents (
   file_size INTEGER NOT NULL DEFAULT 0,
   checksum TEXT NOT NULL,
   captured_by TEXT NOT NULL,
+  uploaded_role TEXT NOT NULL DEFAULT 'PATIENT',
+  report_date TEXT,
+  source_facility_id TEXT,
+  source_facility_name TEXT,
+  verification_status TEXT NOT NULL DEFAULT 'NOT_VERIFIED',
+  attachment_group_id TEXT,
+  notes TEXT,
   facility_id TEXT,
   version INTEGER NOT NULL DEFAULT 1,
   is_deleted INTEGER NOT NULL DEFAULT 0,
@@ -335,6 +346,9 @@ CREATE TABLE IF NOT EXISTS clinical_documents (
   FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   FOREIGN KEY (encounter_id) REFERENCES encounters(id) ON DELETE CASCADE,
   FOREIGN KEY (prescription_id) REFERENCES prescriptions(id) ON DELETE SET NULL,
+  FOREIGN KEY (diagnostic_order_id) REFERENCES diagnostic_orders(id) ON DELETE SET NULL,
+  FOREIGN KEY (care_episode_id) REFERENCES care_episodes(id) ON DELETE SET NULL,
+  FOREIGN KEY (source_facility_id) REFERENCES facilities(id) ON DELETE SET NULL,
   FOREIGN KEY (facility_id) REFERENCES facilities(id) ON DELETE SET NULL
 );
 
@@ -396,6 +410,7 @@ CREATE TABLE IF NOT EXISTS followups (
   status TEXT NOT NULL DEFAULT 'pending',
   instructions TEXT,
   version INTEGER NOT NULL DEFAULT 1,
+  is_deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   synced_at TEXT,
@@ -657,6 +672,9 @@ CREATE TABLE IF NOT EXISTS diagnostic_orders (
   reported_by TEXT,
   reviewed_by TEXT,
   reviewed_at TEXT,
+  verified_by TEXT,
+  verified_at TEXT,
+  result_source TEXT,
   doctor_notes TEXT,
   cancellation_reason TEXT,
   version INTEGER NOT NULL DEFAULT 1,
@@ -844,6 +862,8 @@ CREATE INDEX IF NOT EXISTS idx_patient_consents_pat ON patient_consents(patient_
 CREATE INDEX IF NOT EXISTS idx_clinical_documents_pat ON clinical_documents(patient_id);
 CREATE INDEX IF NOT EXISTS idx_clinical_documents_enc ON clinical_documents(encounter_id);
 CREATE INDEX IF NOT EXISTS idx_clinical_documents_rx ON clinical_documents(prescription_id);
+CREATE INDEX IF NOT EXISTS idx_clinical_documents_diag ON clinical_documents(diagnostic_order_id);
+CREATE INDEX IF NOT EXISTS idx_clinical_documents_ep ON clinical_documents(care_episode_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_pat ON appointments(patient_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_fac_status ON appointments(facility_id, status);
 CREATE INDEX IF NOT EXISTS idx_appointments_sched ON appointments(scheduled_at);

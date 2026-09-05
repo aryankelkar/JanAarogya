@@ -14,18 +14,36 @@ interface RiskAssessmentRow {
   tier: RiskTier;
   triggered_rules: string;
   explanation: string;
+  recommended_action?: string | null;
+  next_action_json?: string | null;
+  provenance?: string | null;
   created_at: string;
   synced_at: string | null;
 }
 
 function mapRowToRiskAssessment(row: RiskAssessmentRow): RiskAssessment {
+  let nextAction: any = undefined;
+  if (row.next_action_json) {
+    try {
+      nextAction = JSON.parse(row.next_action_json);
+    } catch {}
+  }
+
+  let rules: string[] = [];
+  try {
+    rules = JSON.parse(row.triggered_rules || '[]');
+  } catch {}
+
   return {
     id: row.id,
     encounterId: row.encounter_id,
     patientId: row.patient_id,
     tier: row.tier,
-    triggeredRules: JSON.parse(row.triggered_rules) as string[],
+    triggeredRules: rules,
     explanation: row.explanation,
+    recommendedAction: row.recommended_action || undefined,
+    nextAction,
+    provenance: (row.provenance as any) || 'rule_engine',
     createdAt: row.created_at,
   };
 }
@@ -41,10 +59,13 @@ export const riskAssessmentRepository = {
     tier: RiskTier;
     triggeredRules: string[];
     explanation: string;
+    recommendedAction?: string;
+    nextAction?: any;
   }): Promise<RiskAssessment> {
     const id = data.id || `risk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
     const rulesJson = JSON.stringify(data.triggeredRules);
+    const nextActionJson = data.nextAction ? JSON.stringify(data.nextAction) : null;
 
     const record: RiskAssessment = {
       id,
@@ -53,19 +74,23 @@ export const riskAssessmentRepository = {
       tier: data.tier,
       triggeredRules: data.triggeredRules,
       explanation: data.explanation,
+      recommendedAction: data.recommendedAction,
+      nextAction: data.nextAction,
       createdAt: now,
     };
 
     await withTransaction(async (db) => {
       await db.runAsync(
-        `INSERT INTO risk_assessments (id, encounter_id, patient_id, tier, triggered_rules, explanation, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?);`,
+        `INSERT INTO risk_assessments (id, encounter_id, patient_id, tier, triggered_rules, explanation, recommended_action, next_action_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
         id,
         data.encounterId,
         data.patientId,
         data.tier,
         rulesJson,
         data.explanation,
+        data.recommendedAction ?? null,
+        nextActionJson,
         now
       );
 
@@ -81,6 +106,8 @@ export const riskAssessmentRepository = {
             tier: data.tier,
             triggered_rules: data.triggeredRules,
             explanation: data.explanation,
+            recommended_action: data.recommendedAction ?? null,
+            next_action_json: nextActionJson,
             created_at: now,
           },
         },

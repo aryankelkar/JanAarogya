@@ -108,6 +108,7 @@ const ENTITY_PRIORITY_WEIGHTS: Record<string, number> = {
 export const REFERRAL_REMOTE_COLUMNS = [
   'id',
   'patient_id',
+  'care_episode_id',
   'created_by',
   'from_facility',
   'to_facility',
@@ -142,7 +143,7 @@ const REMOTE_TABLE_COLUMNS: Record<string, string[]> = {
   vitals: ['id', 'patient_id', 'encounter_id', 'recorded_by', 'values', 'recorded_at'],
   symptoms: ['id', 'patient_id', 'encounter_id', 'description', 'severity', 'duration_days', 'recorded_at'],
   risk_assessments: ['id', 'patient_id', 'encounter_id', 'tier', 'explanation', 'triggered_rules', 'created_at'],
-  diagnostic_orders: ['id', 'patient_id', 'care_episode_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'doctor_notes', 'cancellation_reason', 'created_at', 'updated_at'],
+  diagnostic_orders: ['id', 'patient_id', 'care_episode_id', 'encounter_id', 'referral_id', 'test_id', 'test_name', 'ordered_by', 'ordering_facility_id', 'destination_facility_id', 'status', 'clinical_indication', 'urgency', 'scheduled_at', 'sample_collected_at', 'sample_collected_by', 'results_json', 'result_summary', 'reported_at', 'reported_by', 'reviewed_by', 'reviewed_at', 'doctor_notes', 'cancellation_reason', 'created_at', 'updated_at'],
   referrals: [...REFERRAL_REMOTE_COLUMNS],
   prescriptions: ['id', 'patient_id', 'care_episode_id', 'doctor_id', 'encounter_id', 'items', 'notes', 'created_at'],
   clinical_documents: ['id', 'patient_id', 'encounter_id', 'prescription_id', 'document_type', 'local_path', 'remote_storage_key', 'mime_type', 'file_size', 'checksum', 'captured_by', 'facility_id', 'version', 'is_deleted', 'created_at', 'updated_at'],
@@ -532,8 +533,38 @@ export function sanitizeRemotePayload(table: string, payload: Record<string, any
     }
   }
 
-  if (table === 'diagnostic_orders' && typeof sanitized.results_json === 'string') {
-    try { sanitized.results_json = JSON.parse(sanitized.results_json); } catch { /* preserve */ }
+  if (table === 'diagnostic_orders') {
+    if (!sanitized.id) sanitized.id = payload.id || payload.orderId;
+    if (!sanitized.patient_id) sanitized.patient_id = payload.patient_id || payload.patientId;
+    if (!sanitized.encounter_id) sanitized.encounter_id = payload.encounter_id || payload.encounterId || null;
+    if (!sanitized.care_episode_id) sanitized.care_episode_id = payload.care_episode_id || payload.careEpisodeId || null;
+    if (!sanitized.referral_id) sanitized.referral_id = payload.referral_id || payload.referralId || null;
+    if (!sanitized.test_id) sanitized.test_id = payload.test_id || payload.testId;
+    if (!sanitized.test_name) sanitized.test_name = payload.test_name || payload.testName;
+    if (!sanitized.ordered_by) sanitized.ordered_by = payload.ordered_by || payload.orderedBy;
+    if (!sanitized.ordering_facility_id) sanitized.ordering_facility_id = payload.ordering_facility_id || payload.orderingFacilityId;
+    if (!sanitized.destination_facility_id) sanitized.destination_facility_id = payload.destination_facility_id || payload.destinationFacilityId;
+    if (!sanitized.status) sanitized.status = payload.status || 'ORDERED';
+    if (!sanitized.clinical_indication) sanitized.clinical_indication = payload.clinical_indication || payload.clinicalIndication;
+    if (!sanitized.urgency) sanitized.urgency = payload.urgency || 'routine';
+    if (!sanitized.scheduled_at) sanitized.scheduled_at = payload.scheduled_at || payload.scheduledAt || null;
+    if (!sanitized.sample_collected_at) sanitized.sample_collected_at = payload.sample_collected_at || payload.sampleCollectedAt || null;
+    if (!sanitized.sample_collected_by) sanitized.sample_collected_by = payload.sample_collected_by || payload.sampleCollectedBy || null;
+    if (!sanitized.result_summary) sanitized.result_summary = payload.result_summary || payload.resultSummary || null;
+    if (!sanitized.reported_at) sanitized.reported_at = payload.reported_at || payload.reportedAt || null;
+    if (!sanitized.reported_by) sanitized.reported_by = payload.reported_by || payload.reportedBy || null;
+    if (!sanitized.reviewed_by) sanitized.reviewed_by = payload.reviewed_by || payload.reviewedBy || null;
+    if (!sanitized.reviewed_at) sanitized.reviewed_at = payload.reviewed_at || payload.reviewedAt || null;
+    if (!sanitized.doctor_notes) sanitized.doctor_notes = payload.doctor_notes || payload.doctorNotes || null;
+    if (!sanitized.cancellation_reason) sanitized.cancellation_reason = payload.cancellation_reason || payload.cancellationReason || null;
+    if (!sanitized.created_at) sanitized.created_at = payload.created_at || payload.createdAt;
+    if (!sanitized.updated_at) sanitized.updated_at = payload.updated_at || payload.updatedAt;
+
+    if (typeof sanitized.results_json === 'string') {
+      try { sanitized.results_json = JSON.parse(sanitized.results_json); } catch { /* preserve */ }
+    } else if (payload.results && typeof payload.results === 'object') {
+      sanitized.results_json = payload.results;
+    }
   }
 
   if (table === 'facility_capacity') {
@@ -1243,7 +1274,30 @@ export const syncEngine = {
       }
 
       // General UPSERT Mutation
-      const remotePayload = sanitizeRemotePayload(table, payloadRecord);
+      let remotePayload = sanitizeRemotePayload(table, payloadRecord);
+
+      // Dedicated recovery for diagnostic_orders: Ensure patient_id is populated & parent patient is synced
+      if (table === 'diagnostic_orders') {
+        if (!remotePayload.patient_id && item.entityId) {
+          try {
+            const db = await getDatabase();
+            const localRow = await db.getFirstAsync<Record<string, any>>(
+              'SELECT * FROM diagnostic_orders WHERE id = ?;',
+              item.entityId
+            );
+            if (localRow) {
+              remotePayload = sanitizeRemotePayload(table, { ...localRow, ...payloadRecord });
+            }
+          } catch {
+            // best-effort fallback
+          }
+        }
+
+        if (remotePayload.patient_id) {
+          await this.ensureParentPatientSynced(remotePayload.patient_id);
+        }
+      }
+
       const { error } = await supabase.from(table).upsert(remotePayload, { onConflict: 'id' });
 
       if (error) {

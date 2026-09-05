@@ -475,6 +475,8 @@ export interface RiskAssessment {
   tier: RiskTier;
   triggeredRules: string[];
   explanation: string;
+  recommendedAction?: string;
+  nextAction?: any;
   provenance?: ProvenanceType;
   createdAt: string;
 }
@@ -554,8 +556,10 @@ export type ClinicalDocumentType =
 export interface ClinicalDocument {
   id: string;
   patientId: string;
-  encounterId: string;
+  encounterId?: string;
   prescriptionId?: string;
+  diagnosticOrderId?: string;
+  careEpisodeId?: string;
   documentType: ClinicalDocumentType;
   localPath: string;
   remoteStorageKey?: string;
@@ -563,6 +567,13 @@ export interface ClinicalDocument {
   fileSize: number;
   checksum: string;
   capturedBy: string;
+  uploadedRole?: 'PATIENT' | 'ASHA' | 'DOCTOR' | 'LAB_STAFF';
+  reportDate?: string;
+  sourceFacilityId?: string;
+  sourceFacilityName?: string;
+  verificationStatus?: 'NOT_VERIFIED' | 'VERIFIED';
+  attachmentGroupId?: string;
+  notes?: string;
   facilityId?: string;
   version: number;
   isDeleted?: boolean;
@@ -919,12 +930,43 @@ export interface DiagnosticOrder {
   reportedBy?: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  resultSource?: string;
   doctorNotes?: string;
   cancellationReason?: string;
+  attachments?: ClinicalDocument[];
   version: number;
   createdAt: string;
   updatedAt: string;
   syncedAt?: string;
+}
+
+export interface AttachDiagnosticReportInput {
+  diagnosticOrderId: string;
+  patientId: string;
+  careEpisodeId?: string;
+  uploadedBy: string;
+  uploadedRole: 'PATIENT' | 'ASHA' | 'DOCTOR' | 'LAB_STAFF';
+  localPath: string;
+  mimeType: string;
+  fileSize: number;
+  checksum: string;
+  reportDate?: string;
+  sourceFacilityId?: string;
+  sourceFacilityName?: string;
+  attachmentGroupId?: string;
+  notes?: string;
+}
+
+export interface VerifyDiagnosticResultInput {
+  orderId: string;
+  doctorId: string;
+  doctorRole: string;
+  results: DiagnosticResultItem[];
+  resultSummary: string;
+  resultSource?: string;
+  doctorNotes?: string;
 }
 
 // ============================================================================

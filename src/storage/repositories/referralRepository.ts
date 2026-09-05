@@ -19,6 +19,7 @@ import { logger } from '../../core/logger';
 interface ReferralRow {
   id: string;
   patient_id: string;
+  care_episode_id?: string | null;
   encounter_id: string | null;
   created_by: string;
   accepted_by?: string | null;
@@ -69,10 +70,26 @@ function mapRowToReferral(row: ReferralRow): Referral {
     statusHistory = [];
   }
 
+  // Safe extraction of metadata from initial status history entry (cross-device sync hydration)
+  const initialMeta = (statusHistory && statusHistory.length > 0 && typeof statusHistory[0]?.metadata === 'object' && statusHistory[0].metadata !== null)
+    ? (statusHistory[0].metadata as Record<string, unknown>)
+    : null;
+
+  const metaEncounterId = typeof initialMeta?.sourceEncounterId === 'string' && initialMeta.sourceEncounterId.trim().length > 0
+    ? initialMeta.sourceEncounterId.trim()
+    : undefined;
+  const metaEpisodeId = typeof initialMeta?.careEpisodeId === 'string' && initialMeta.careEpisodeId.trim().length > 0
+    ? initialMeta.careEpisodeId.trim()
+    : undefined;
+
+  const resolvedEncounterId = row.encounter_id || metaEncounterId || undefined;
+  const resolvedEpisodeId = row.care_episode_id || metaEpisodeId || undefined;
+
   return {
     id: row.id,
     patientId: row.patient_id,
-    encounterId: row.encounter_id ?? undefined,
+    encounterId: resolvedEncounterId,
+    careEpisodeId: resolvedEpisodeId,
     createdBy: row.created_by,
     acceptedBy: row.accepted_by ?? undefined,
     acceptedAt: row.accepted_at ?? undefined,
@@ -114,7 +131,9 @@ export const referralRepository = {
   async create(data: {
     id?: string;
     patientId: string;
+    careEpisodeId?: string;
     encounterId?: string;
+    visitFocus?: string;
     createdBy: string;
     role: UserRole;
     fromFacility: string;
@@ -130,6 +149,18 @@ export const referralRepository = {
     const urgency = data.urgency || 'routine';
     const initialStatus: ReferralStatus = 'Created';
 
+    const db = await getDatabase();
+    let resolvedEpisodeId = data.careEpisodeId;
+    if (!resolvedEpisodeId) {
+      try {
+        const ep = await db.getFirstAsync<{ id: string }>(
+          `SELECT id FROM care_episodes WHERE patient_id = ? AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1;`,
+          data.patientId
+        );
+        if (ep) resolvedEpisodeId = ep.id;
+      } catch {}
+    }
+
     const initialHistoryEntry: ReferralStatusEntry = {
       status: initialStatus,
       changedBy: data.createdBy,
@@ -137,6 +168,11 @@ export const referralRepository = {
       facilityId: data.fromFacilityId,
       timestamp: now,
       notes: data.initialNotes || 'Referral initiated by frontline health worker',
+      metadata: {
+        sourceEncounterId: data.encounterId || null,
+        careEpisodeId: resolvedEpisodeId || null,
+        visitFocus: data.visitFocus || null,
+      },
     };
 
     const statusHistory = [initialHistoryEntry];
@@ -145,6 +181,7 @@ export const referralRepository = {
     const referral: Referral = {
       id,
       patientId: data.patientId,
+      careEpisodeId: resolvedEpisodeId,
       encounterId: data.encounterId,
       createdBy: data.createdBy,
       fromFacility: data.fromFacility,
@@ -162,16 +199,17 @@ export const referralRepository = {
       updatedAt: now,
     };
 
-    await withTransaction(async (db) => {
+    await withTransaction(async (txDb) => {
       // 1. Insert into local SQLite referrals table
-      await db.runAsync(
+      await txDb.runAsync(
         `INSERT INTO referrals (
-          id, patient_id, encounter_id, created_by, from_facility, to_facility,
+          id, patient_id, care_episode_id, encounter_id, created_by, from_facility, to_facility,
           from_facility_id, to_facility_id, urgency, reason, status, status_history,
           version, is_deleted, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
         id,
         data.patientId,
+        resolvedEpisodeId ?? null,
         data.encounterId ?? null,
         data.createdBy,
         data.fromFacility,
@@ -196,7 +234,7 @@ export const referralRepository = {
           facilityId: data.fromFacilityId,
           notes: data.initialNotes || 'Referral initiated',
         },
-        db
+        txDb
       );
 
       // 3. Atomically enqueue for Cloud Sync
@@ -208,6 +246,7 @@ export const referralRepository = {
           payload: {
             id,
             patient_id: data.patientId,
+            care_episode_id: resolvedEpisodeId ?? null,
             encounter_id: data.encounterId ?? null,
             created_by: data.createdBy,
             from_facility: data.fromFacility,
@@ -225,9 +264,18 @@ export const referralRepository = {
           },
           userId: data.createdBy,
         },
-        db
+        txDb
       );
     });
+
+    if (resolvedEpisodeId) {
+      try {
+        const { careEpisodeRepository } = await import('./careEpisodeRepository');
+        await careEpisodeRepository.evaluateCareBlocker(resolvedEpisodeId);
+      } catch (ebErr) {
+        logger.warn('ReferralRepository', 'Could not evaluate care blocker on referral create', { error: String(ebErr) });
+      }
+    }
 
     emitReferralEvent({ type: 'created', referral });
     return referral;
@@ -870,10 +918,11 @@ export const referralRepository = {
     if (existing) {
       await db.runAsync(
         `UPDATE referrals
-         SET status = ?, status_history = ?, version = ?, updated_at = ?, synced_at = ?
+         SET status = ?, status_history = ?, care_episode_id = COALESCE(?, care_episode_id), version = ?, updated_at = ?, synced_at = ?
          WHERE id = ?;`,
         remoteRecord.status || 'Created',
         statusHistoryJson,
+        remoteRecord.care_episode_id || null,
         remoteVersion,
         remoteRecord.updated_at || now,
         now,
@@ -882,12 +931,13 @@ export const referralRepository = {
     } else {
       await db.runAsync(
         `INSERT INTO referrals (
-          id, patient_id, encounter_id, created_by, from_facility, to_facility,
+          id, patient_id, care_episode_id, encounter_id, created_by, from_facility, to_facility,
           from_facility_id, to_facility_id, urgency, reason, status, status_history,
           version, is_deleted, created_at, updated_at, synced_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           patient_id = excluded.patient_id,
+          care_episode_id = COALESCE(excluded.care_episode_id, referrals.care_episode_id),
           encounter_id = excluded.encounter_id,
           created_by = excluded.created_by,
           from_facility = excluded.from_facility,
@@ -903,6 +953,7 @@ export const referralRepository = {
           synced_at = excluded.synced_at;`,
         remoteRecord.id,
         remoteRecord.patient_id,
+        remoteRecord.care_episode_id || null,
         encounterId,
         remoteRecord.created_by || 'remote_import',
         remoteRecord.from_facility || '',
