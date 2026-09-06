@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AppIcon } from '../../../components/icons/AppIcon';
 import { AppButton } from '../../../components/AppButton';
+import { JanAarogyaLogo } from '../../../components/branding';
 import { useSessionStore } from '../../../core/sessionStore';
 import { colors, roleColors, spacing, typography, layout } from '../../../core/theme';
 import { MAX_AUTH_WIDTH } from '../../../core/responsive';
@@ -61,9 +62,7 @@ export const AuthEntryScreen: React.FC<AuthEntryScreenProps> = ({
           {/* Top Header Row: Brand Logo & Language Switcher */}
           <View style={styles.topBar}>
             <View style={styles.brandRow}>
-              <View style={styles.logoBadge}>
-                <AppIcon name="medical" size="xs" color={colors.primary} />
-              </View>
+              <JanAarogyaLogo size={24} decorative />
               <Text style={styles.brandName}>{t('appName')}</Text>
             </View>
 
@@ -96,6 +95,7 @@ export const AuthEntryScreen: React.FC<AuthEntryScreenProps> = ({
 
           {/* Hero Heading */}
           <View style={styles.heroSection}>
+            <JanAarogyaLogo size={68} style={styles.heroLogo} />
             <Text style={styles.heroTitle}>
               {t('auth.selectRolePrompt', { defaultValue: 'How will you use Jan-Aarogya?' })}
             </Text>
@@ -360,19 +360,25 @@ const styles = StyleSheet.create({
     color: colors.textOnPrimary,
   },
   heroSection: {
-    marginBottom: spacing.lg,
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  heroLogo: {
+    marginBottom: spacing.xs,
   },
   heroTitle: {
     ...typography.pageTitle,
     fontSize: 22,
     lineHeight: 28,
     color: colors.textPrimary,
+    textAlign: 'center',
     marginBottom: 4,
   },
   heroSubtitle: {
     ...typography.body,
     fontSize: 14,
     color: colors.textSecondary,
+    textAlign: 'center',
   },
   cardsContainer: {
     gap: spacing.sm,

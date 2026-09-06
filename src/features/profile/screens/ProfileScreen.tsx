@@ -31,6 +31,7 @@ import { useNavigation } from '@react-navigation/native';
 import { AppShell } from '../../../components/layout/AppShell';
 import { AppHeader } from '../../../components/layout/AppHeader';
 import { AppIcon } from '../../../components/icons/AppIcon';
+import { JanAarogyaLogo } from '../../../components/branding';
 import { LanguageSwitcher } from '../../../components/LanguageSwitcher';
 import { ProfileIdentityCard } from '../components/ProfileIdentityCard';
 import { WorkloadSnapshot } from '../components/WorkloadSnapshot';
@@ -360,7 +361,7 @@ export const ProfileScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.aboutCard}>
             <View style={styles.aboutHeader}>
-              <AppIcon name="hospital" size="md" color={colors.primaryDark} />
+              <JanAarogyaLogo size={56} style={{ marginBottom: spacing.xs }} />
               <Text style={styles.aboutTitle}>JanAarogya Health System</Text>
               <Text style={styles.aboutVersion}>Version 3.0.0 • Offline-First Clinical Workstation</Text>
             </View>

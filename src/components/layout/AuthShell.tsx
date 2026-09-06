@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { AppIcon, AppIconName } from '../icons/AppIcon';
+import { JanAarogyaLogo } from '../branding';
 import { colors, roleColors, spacing, typography, layout } from '../../core/theme';
 import { MAX_AUTH_WIDTH } from '../../core/responsive';
 import { UserRole } from '../../types/domain';
@@ -89,15 +90,19 @@ export const AuthShell: React.FC<AuthShellProps> = ({
             </TouchableOpacity>
 
             <View style={styles.brandBadge}>
-              <AppIcon name="medical" size="xs" color={colors.primary} />
+              <JanAarogyaLogo size={18} decorative />
               <Text style={styles.brandName}>{t('appName')}</Text>
             </View>
           </View>
 
           {/* Hero Header */}
           <View style={styles.heroSection}>
+            <JanAarogyaLogo size={60} style={styles.heroLogo} />
             <View style={[styles.roleEmblem, { backgroundColor: roleAccent.subtle, borderColor: roleAccent.border }]}>
-              <AppIcon name={roleIcon} size="md" color={roleAccent.primary} />
+              <AppIcon name={roleIcon} size="xs" color={roleAccent.primary} />
+              <Text style={[styles.roleText, { color: roleAccent.primary }]}>
+                {role.toUpperCase()}
+              </Text>
             </View>
             <Text style={styles.titleText}>{title}</Text>
             {subtitle ? <Text style={styles.subtitleText}>{subtitle}</Text> : null}
@@ -185,14 +190,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
+  heroLogo: {
+    marginBottom: spacing.xs,
+  },
   roleEmblem: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: layout.borderRadiusPill,
+    gap: 4,
+    marginBottom: spacing.xs,
     borderWidth: 1,
+  },
+  roleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   titleText: {
     ...typography.pageTitle,
