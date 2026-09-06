@@ -33,6 +33,7 @@ import {
 } from '../../../storage/repositories/careEpisodeRepository';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
 import { diagnosticRepository } from '../../../storage/repositories/diagnosticRepository';
+import { clinicalDocumentRepository } from '../../../storage/repositories/clinicalDocumentRepository';
 import { Patient, DiagnosticOrder, ClinicalDocument } from '../../../types/domain';
 import { useSessionStore } from '../../../core/sessionStore';
 import { DiagnosticReportAttachmentModal } from '../../diagnostics/components/DiagnosticReportAttachmentModal';
@@ -40,6 +41,19 @@ import { DiagnosticReportViewerModal } from '../../diagnostics/components/Diagno
 import { DoctorResultVerificationModal } from '../../diagnostics/components/DoctorResultVerificationModal';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
+
+export function formatClinicianTitle(identifier?: string | null): string {
+  if (!identifier) return 'Medical Officer';
+  const trimmed = identifier.trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+  if (isUuid || trimmed.startsWith('user_') || trimmed.startsWith('auth_') || trimmed.length >= 32) {
+    return 'Medical Officer';
+  }
+  if (trimmed.startsWith('JA-DOC-')) {
+    return `Medical Officer (${trimmed})`;
+  }
+  return trimmed;
+}
 
 export interface CareEpisodeDetailsScreenProps {
   careEpisodeId: string;
@@ -96,11 +110,26 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
       setRecord(result);
 
       // Load enriched diagnostic orders with attachments for this care episode
-      const orders = await diagnosticRepository.getOrdersByCareEpisode(careEpisodeId);
+      const episodePatientId = result?.episode?.patientId || effectivePatientId;
+      let orders = await diagnosticRepository.getOrdersByCareEpisode(careEpisodeId, episodePatientId);
+
+      // Fallback: If orders is empty but result.diagnostics has items, enrich them with their attachments
+      if (orders.length === 0 && result?.diagnostics && result.diagnostics.length > 0) {
+        orders = await Promise.all(
+          result.diagnostics.map(async (diag: any) => {
+            const attachments = (diag.attachments && diag.attachments.length > 0)
+              ? diag.attachments
+              : await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(diag.id);
+            return {
+              ...diag,
+              attachments: attachments || [],
+            } as DiagnosticOrder;
+          })
+        );
+      }
       setDetailedOrders(orders);
 
       // Invariant: Derive patient from persisted episode data, never trust stale navigation context
-      const episodePatientId = result?.episode?.patientId || effectivePatientId;
       if (episodePatientId) {
         const persistedPatient = await patientRepository.getById(episodePatientId);
         if (persistedPatient) {
@@ -225,10 +254,53 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
       })
     : null;
 
-  // Build top-level audio text
+  // Invariant: Outstanding diagnostic obligations strictly prevent false Care Resolved
+  const allOrders: any[] = detailedOrders.length > 0 ? detailedOrders : record.diagnostics || [];
+  const hasResultAvailable = allOrders.some((o: any) => o.status === 'RESULT_AVAILABLE' || (o.attachments && o.attachments.length > 0));
+  const hasInFlightTests = allOrders.some((o: any) =>
+    ['ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING'].includes(o.status) &&
+    !(o.attachments && o.attachments.length > 0)
+  );
+
+  let effectiveBlocker = record.currentBlocker;
+  let effectiveStatus = record.status;
+
+  if (hasResultAvailable) {
+    effectiveBlocker = 'WAITING_FOR_RESULT_REVIEW';
+    if (effectiveStatus === 'CLOSED' || effectiveStatus === 'RESOLVED') {
+      effectiveStatus = 'ACTIVE';
+    }
+  } else if (hasInFlightTests) {
+    effectiveBlocker = 'WAITING_FOR_INVESTIGATION';
+    if (effectiveStatus === 'CLOSED' || effectiveStatus === 'RESOLVED') {
+      effectiveStatus = 'ACTIVE';
+    }
+  }
+
+  // Canonical Doctor Consultations: Only genuine consultations, deduplicated by encounter id
+  const doctorConsultations = (() => {
+    if (!record?.encounters) return [];
+    const seenIds = new Set<string>();
+    return record.encounters.filter((e) => {
+      const isDoctor =
+        e.type === 'consultation' ||
+        e.type === 'doctor_consultation' ||
+        (e.actorType?.toLowerCase() === 'doctor' &&
+          e.type !== 'triage' &&
+          e.type !== 'followup' &&
+          e.type !== 'screening' &&
+          e.type !== 'asha_visit');
+      if (!isDoctor) return false;
+      if (seenIds.has(e.id)) return false;
+      seenIds.add(e.id);
+      return true;
+    });
+  })();
+
+  // Build top-level audio text without exposing UUIDs
   const topAudioText = `${record.title}. Started on ${formattedStartDate}. Severity: ${record.severity}. Current status: ${getBlockerLabel(
-    record.currentBlocker,
-    record.status
+    effectiveBlocker,
+    effectiveStatus
   )}. Patient: ${patientName}. Contains ${record.encounters.length} clinical visits, ${
     record.prescriptions.length
   } prescriptions, ${record.referrals.length} referrals.`;
@@ -282,8 +354,8 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                 size="md"
               />
               <StatusBadge
-                label={getBlockerLabel(record.currentBlocker, record.status)}
-                variant={record.currentBlocker === 'RESOLVED' ? 'success' : 'info'}
+                label={getBlockerLabel(effectiveBlocker, effectiveStatus)}
+                variant={effectiveBlocker === 'RESOLVED' ? 'success' : effectiveBlocker === 'WAITING_FOR_RESULT_REVIEW' ? 'warning' : 'info'}
                 size="md"
               />
             </View>
@@ -337,7 +409,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                   </Text>
                 </View>
                 <AudioGuidanceButton
-                  textToSpeak={`Community Health Assessment. Recorded by ${primaryEncounter?.performedBy || 'ASHA worker'} on ${new Date(
+                  textToSpeak={`Community Health Assessment. Recorded by ${formatClinicianTitle(primaryEncounter?.performedBy) || 'ASHA worker'} on ${new Date(
                     primaryEncounter?.date || record.startedAt
                   ).toLocaleDateString()}.`}
                   compact
@@ -361,7 +433,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                         ? t('careEpisodeTimeline.ashaProvenance', {
                             defaultValue: 'Recorded in field by Frontline ASHA Worker',
                           })
-                        : `Conducted by ${isDoc ? 'Medical Officer' : enc.performedBy}`}
+                        : `Conducted by ${formatClinicianTitle(enc.performedBy)}`}
                       {` • ${new Date(enc.date).toLocaleDateString()}`}
                     </Text>
                   </View>
@@ -596,7 +668,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
           )}
 
           {/* 9. DOCTOR CONSULTATION */}
-          {record.encounters.some((e) => e.actorType?.toLowerCase() === 'doctor' || e.type === 'consultation') && (
+          {doctorConsultations.length > 0 && (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionTitleGroup}>
@@ -606,25 +678,21 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                   </Text>
                 </View>
                 <AudioGuidanceButton
-                  textToSpeak={`Doctor consultation conducted by Medical Officer. Clinical examination and treatment orders completed.`}
+                  textToSpeak="Doctor consultation conducted by Medical Officer. Clinical examination and treatment orders completed."
                   compact
                 />
               </View>
 
-              {record.encounters
-                .filter((e) => e.actorType?.toLowerCase() === 'doctor' || e.type === 'consultation')
-                .map((docEnc) => (
-                  <View key={docEnc.id} style={styles.doctorConsultBox}>
-                    <Text style={styles.doctorName}>
-                      {docEnc.performedBy.startsWith('JA-')
-                        ? `Medical Officer (${docEnc.performedBy})`
-                        : `Medical Officer ${docEnc.performedBy}`}
-                    </Text>
-                    <Text style={styles.provenanceText}>
-                      Consultation Date: {new Date(docEnc.date).toLocaleDateString()}
-                    </Text>
-                  </View>
-                ))}
+              {doctorConsultations.map((docEnc: any) => (
+                <View key={docEnc.id} style={styles.doctorConsultBox}>
+                  <Text style={styles.doctorName}>
+                    {formatClinicianTitle(docEnc.performedBy)}
+                  </Text>
+                  <Text style={styles.provenanceText}>
+                    Consultation Date: {new Date(docEnc.date).toLocaleDateString()}
+                  </Text>
+                </View>
+              ))}
             </View>
           )}
 
@@ -727,9 +795,13 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
 
               {(detailedOrders.length > 0 ? detailedOrders : record.diagnostics).map((diag) => {
                 const detailedOrder = detailedOrders.find((o) => o.id === diag.id) || (diag as any);
-                const attachments: ClinicalDocument[] = (detailedOrder as any).attachments || [];
+                const attachments: ClinicalDocument[] = (detailedOrder as any).attachments || (diag as any).attachments || [];
                 const isDoctor = role === 'doctor' || sessionRole === 'doctor';
                 const isVerified = diag.status === 'VERIFIED';
+                const isResultAvailable =
+                  diag.status === 'RESULT_AVAILABLE' ||
+                  Boolean(detailedOrder?.attachments && detailedOrder.attachments.length > 0) ||
+                  Boolean((diag as any).attachments && (diag as any).attachments.length > 0);
 
                 const statusLabel =
                   role === 'patient'
@@ -737,7 +809,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                       ? 'Result reviewed by doctor'
                       : isVerified
                       ? 'Doctor Verified'
-                      : diag.status === 'RESULT_AVAILABLE'
+                      : isResultAvailable
                       ? 'Result available'
                       : 'Test pending'
                     : role === 'asha'
@@ -745,11 +817,13 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                       ? 'Doctor reviewed result'
                       : isVerified
                       ? 'Result verified · Review pending'
-                      : diag.status === 'RESULT_AVAILABLE'
+                      : isResultAvailable
                       ? 'Result available · Doctor review pending'
                       : 'Ordered · Awaiting completion'
                     : isVerified
                     ? 'Doctor Verified'
+                    : isResultAvailable
+                    ? 'Result available'
                     : diag.status.replace(/_/g, ' ');
 
                 return (
@@ -763,7 +837,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
                       </View>
                       <StatusBadge
                         label={statusLabel}
-                        variant={diag.status === 'REVIEWED' || isVerified ? 'success' : diag.status === 'RESULT_AVAILABLE' ? 'warning' : 'info'}
+                        variant={diag.status === 'REVIEWED' || isVerified ? 'success' : isResultAvailable ? 'warning' : 'info'}
                         size="sm"
                       />
                     </View>
@@ -963,8 +1037,8 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
               </View>
               <AudioGuidanceButton
                 textToSpeak={`What happens next: Current status is ${getBlockerLabel(
-                  record.currentBlocker,
-                  record.status
+                  effectiveBlocker,
+                  effectiveStatus
                 )}. Please follow up according to the indicated next steps.`}
                 compact
               />
@@ -973,24 +1047,28 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
             <Text style={styles.nextStepsStatusTitle}>
               {t('careEpisodeTimeline.currentEpisodeStatus', { defaultValue: 'Current Status:' })}{' '}
               <Text style={{ fontWeight: '800', color: colors.primaryDark }}>
-                {getBlockerLabel(record.currentBlocker, record.status)}
+                {getBlockerLabel(effectiveBlocker, effectiveStatus)}
               </Text>
             </Text>
 
             <Text style={styles.nextStepsBody}>
-              {record.currentBlocker === 'RESOLVED'
+              {effectiveBlocker === 'WAITING_FOR_INVESTIGATION'
+                ? t('careEpisodeTimeline.labExplanation', {
+                    defaultValue: 'Your diagnostic test has been ordered. Please complete the test and add the medical report when available.',
+                  })
+                : effectiveBlocker === 'WAITING_FOR_RESULT_REVIEW'
+                ? t('careEpisodeTimeline.labReviewExplanation', {
+                    defaultValue: 'Diagnostic test results are available. Your Medical Officer will review them and update your care plan.',
+                  })
+                : effectiveBlocker === 'RESOLVED'
                 ? t('careEpisodeTimeline.resolvedExplanation', {
                     defaultValue: 'All medical consultations, prescriptions, and follow-ups for this episode are complete. No further action needed unless new symptoms arise.',
                   })
-                : record.currentBlocker === 'WAITING_FOR_MEDICINE'
+                : effectiveBlocker === 'WAITING_FOR_MEDICINE'
                 ? t('careEpisodeTimeline.medicineExplanation', {
                     defaultValue: 'Please collect your pending prescribed medicines from your village pharmacy or Jan Aushadhi Kendra.',
                   })
-                : record.currentBlocker === 'WAITING_FOR_INVESTIGATION'
-                ? t('careEpisodeTimeline.labExplanation', {
-                    defaultValue: 'Please complete your scheduled diagnostic lab test. Once results are available, your medical officer will review them.',
-                  })
-                : record.currentBlocker === 'WAITING_FOR_FOLLOWUP'
+                : effectiveBlocker === 'WAITING_FOR_FOLLOWUP'
                 ? t('careEpisodeTimeline.followupExplanation', {
                     defaultValue: 'A follow-up visit is scheduled with your frontline ASHA worker to monitor your recovery.',
                   })
@@ -1017,7 +1095,7 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
               phone: '',
             } as unknown) as Patient)
           }
-          careEpisodeId={careEpisodeId}
+          careEpisodeId={careEpisodeId === 'legacy_records' ? undefined : careEpisodeId}
           encounterId={selectedOrderForAttach.encounterId}
           actorId={currentUserId || 'user_local'}
           actorRole={effectiveActorRole}

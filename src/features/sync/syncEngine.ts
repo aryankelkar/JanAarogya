@@ -25,7 +25,7 @@ import { encounterRepository } from '../../storage/repositories/encounterReposit
 import { prescriptionRepository } from '../../storage/repositories/prescriptionRepository';
 import { followupRepository } from '../../storage/repositories/followupRepository';
 import { careGapRepository } from '../../storage/repositories/careGapRepository';
-import { diagnosticRepository } from '../../storage/repositories/diagnosticRepository';
+import { diagnosticRepository, DEFAULT_DIAGNOSTIC_TESTS } from '../../storage/repositories/diagnosticRepository';
 import { consentRepository } from '../../storage/repositories/consentRepository';
 import { profileRepository } from '../../storage/repositories/profileRepository';
 import { medicineRepository } from '../../storage/repositories/medicineRepository';
@@ -212,7 +212,8 @@ export function categorizeError(err: any): StructuredErrorInfo {
     message.includes('schema cache') ||
     message.includes('Could not find the') ||
     message.includes('column of') ||
-    message.includes('does not exist')
+    message.includes('does not exist') ||
+    (postgresCode === '23502' && (message.includes('encounter_id') || message.includes('care_episode_id') || message.includes('diagnostic_order_id')))
   ) {
     return { category: 'SCHEMA_DEPLOYMENT', code, httpStatus, postgresCode, message, detail, hint };
   }
@@ -630,8 +631,9 @@ export const syncEngine = {
     let firstErrorMessage: string | undefined;
 
     try {
-      // Step 0: Narrowly scoped safe repair of quarantined referrals with schema contract mismatch
+      // Step 0: Narrowly scoped safe repair of quarantined referrals and deployed schema items
       await this.repairQuarantinedReferrals();
+      await this.repairQuarantinedSchemaItems();
 
       // Step 1: Outbound Push of eligible items
       const pushResult = await this.pushMutations(currentUserId);
@@ -955,7 +957,7 @@ export const syncEngine = {
       }
 
       // Parent encounter resolution
-      if (table === 'vitals' || table === 'symptoms' || table === 'risk_assessments' || table === 'prescriptions' || table === 'clinical_documents') {
+      if (table === 'vitals' || table === 'symptoms' || table === 'risk_assessments' || table === 'prescriptions') {
         let encounterId = extractEncounterIdFromItem(item);
         if (!encounterId) {
           try {
@@ -982,6 +984,29 @@ export const syncEngine = {
             errorInfo: { category: 'DATA_INTEGRITY', message: `Parent encounter ${encounterId} not confirmed: ${encRes.error}` },
             error: `Parent encounter ${encounterId} not confirmed on Supabase: ${encRes.error || 'unknown error'}`,
           };
+        }
+      } else if (table === 'clinical_documents') {
+        // Clinical documents: encounter_id is OPTIONAL (external diagnostic reports do not require an encounter)
+        let encounterId = extractEncounterIdFromItem(item);
+        if (!encounterId) {
+          try {
+            const db = await getDatabase();
+            const row = await db.getFirstAsync<{ encounter_id: string }>(`SELECT encounter_id FROM clinical_documents WHERE id = ?;`, item.entityId);
+            if (row?.encounter_id) encounterId = extractStringId(row.encounter_id);
+          } catch {
+            // Non-fatal
+          }
+        }
+        if (encounterId) {
+          const encRes = await this.ensureParentEncounterSynced(encounterId, patientId);
+          if (!encRes.success) {
+            return {
+              success: false,
+              isPermanentError: false,
+              errorInfo: { category: 'DATA_INTEGRITY', message: `Parent encounter ${encounterId} not confirmed: ${encRes.error}` },
+              error: `Parent encounter ${encounterId} not confirmed on Supabase: ${encRes.error || 'unknown error'}`,
+            };
+          }
         }
       }
 
@@ -1157,7 +1182,22 @@ export const syncEngine = {
         const fullPayload = sanitizeRemotePayload(table, localRecord || payloadRecord);
         fullPayload.id = item.entityId;
 
-        const { error: upsertErr } = await supabase.from(table).upsert(fullPayload, { onConflict: 'id' });
+        let { error: upsertErr } = await supabase.from(table).upsert(fullPayload, { onConflict: 'id' });
+        if (upsertErr && table === 'diagnostic_orders' && upsertErr.message.includes('diagnostic_orders_status_check')) {
+          if (fullPayload.status === 'VERIFIED') {
+            fullPayload.status = 'REVIEWED';
+            const retryRes = await supabase.from(table).upsert(fullPayload, { onConflict: 'id' });
+            upsertErr = retryRes.error;
+          } else if (fullPayload.status === 'ACTIONED') {
+            fullPayload.status = 'REVIEWED';
+            const retryRes = await supabase.from(table).upsert(fullPayload, { onConflict: 'id' });
+            upsertErr = retryRes.error;
+          } else if (fullPayload.status === 'UNABLE_TO_COMPLETE') {
+            fullPayload.status = 'CANCELLED';
+            const retryRes = await supabase.from(table).upsert(fullPayload, { onConflict: 'id' });
+            upsertErr = retryRes.error;
+          }
+        }
         if (upsertErr) {
           const errorInfo = categorizeError(upsertErr);
           return {
@@ -1260,6 +1300,42 @@ export const syncEngine = {
           }
 
           // Step 2: Synchronize metadata record to Supabase public.clinical_documents
+          // Invariant: Enforce topological foreign key dependency order
+          // patient -> care_episode -> diagnostic_order -> clinical_document
+          const patRes = await this.ensureParentPatientSynced(patientId);
+          if (!patRes.success) {
+            return {
+              success: false,
+              isPermanentError: false,
+              errorInfo: { category: 'DATA_INTEGRITY', message: `Parent patient ${patientId} not confirmed: ${patRes.error}` },
+              error: `Parent patient ${patientId} not confirmed on Supabase: ${patRes.error || 'unknown error'}`,
+            };
+          }
+
+          if (docRecord.care_episode_id) {
+            const epRes = await this.ensureParentCareEpisodeSynced(docRecord.care_episode_id, patientId);
+            if (!epRes.success) {
+              return {
+                success: false,
+                isPermanentError: false,
+                errorInfo: { category: 'DATA_INTEGRITY', message: `Parent care episode ${docRecord.care_episode_id} not confirmed: ${epRes.error}` },
+                error: `Parent care episode ${docRecord.care_episode_id} not confirmed on Supabase: ${epRes.error || 'unknown error'}`,
+              };
+            }
+          }
+
+          if (docRecord.diagnostic_order_id) {
+            const orderRes = await this.ensureParentDiagnosticOrderSynced(docRecord.diagnostic_order_id, patientId);
+            if (!orderRes.success) {
+              return {
+                success: false,
+                isPermanentError: false,
+                errorInfo: { category: 'DATA_INTEGRITY', message: `Parent diagnostic order ${docRecord.diagnostic_order_id} not confirmed: ${orderRes.error}` },
+                error: `Parent diagnostic order ${docRecord.diagnostic_order_id} not confirmed on Supabase: ${orderRes.error || 'unknown error'}`,
+              };
+            }
+          }
+
           const remotePayload = sanitizeRemotePayload(table, {
             ...docRecord,
             remote_storage_key: remoteStorageKey,
@@ -1269,7 +1345,7 @@ export const syncEngine = {
           if (docErr) {
             const errorInfo = categorizeError(docErr);
             if (errorInfo.category === 'SCHEMA_DEPLOYMENT') {
-              logger.info('SyncEngine', 'Notice: Remote clinical_documents table not deployed yet on Supabase; document is safely preserved locally in SQLite');
+              logger.info('SyncEngine', 'Notice: Remote clinical_documents schema divergence on Supabase; document is safely preserved locally in SQLite');
               return { success: true };
             }
             return {
@@ -1309,6 +1385,10 @@ export const syncEngine = {
 
         if (remotePayload.patient_id) {
           await this.ensureParentPatientSynced(remotePayload.patient_id);
+        }
+
+        if (remotePayload.test_id) {
+          await this.ensureParentDiagnosticTestSynced(remotePayload.test_id);
         }
       }
 
@@ -1482,6 +1562,211 @@ export const syncEngine = {
     } catch (parentErr) {
       logger.warn('SyncEngine', `Could not proactively sync parent facility ${cleanFacilityId}`, { error: String(parentErr) });
       return { success: false, error: String(parentErr) };
+    }
+  },
+
+  /**
+   * Helper: Ensure parent care episode exists remotely on Supabase.
+   */
+  async ensureParentCareEpisodeSynced(careEpisodeId: string, patientId?: string | null): Promise<{ success: boolean; error?: string }> {
+    const cleanEpisodeId = extractStringId(careEpisodeId);
+    if (!cleanEpisodeId) {
+      return { success: false, error: 'Invalid careEpisodeId' };
+    }
+    try {
+      const { data: existingRemote } = await supabase
+        .from('care_episodes')
+        .select('id')
+        .eq('id', cleanEpisodeId)
+        .maybeSingle();
+
+      if (existingRemote?.id) {
+        return { success: true };
+      }
+
+      const db = await getDatabase();
+      const localEp = await db.getFirstAsync<any>(`SELECT * FROM care_episodes WHERE id = ?;`, cleanEpisodeId);
+      if (!localEp) {
+        return { success: false, error: `Local care episode ${cleanEpisodeId} not found in SQLite` };
+      }
+
+      const effectivePatientId = extractStringId(localEp.patient_id) || extractStringId(patientId);
+      if (!effectivePatientId) {
+        return { success: false, error: `Care episode ${cleanEpisodeId} missing parent patient_id` };
+      }
+
+      const parentPatientRes = await this.ensureParentPatientSynced(effectivePatientId);
+      if (!parentPatientRes.success) {
+        return { success: false, error: `Parent patient ${effectivePatientId} failed to sync for care episode ${cleanEpisodeId}: ${parentPatientRes.error}` };
+      }
+
+      const epPayload = sanitizeRemotePayload('care_episodes', {
+        ...localEp,
+        id: localEp.id,
+        patient_id: effectivePatientId,
+        status: localEp.status || 'ACTIVE',
+        care_program: localEp.care_program || 'GENERAL',
+        primary_care_need: localEp.primary_care_need || null,
+        started_at: localEp.started_at || new Date().toISOString(),
+        created_at: localEp.created_at || new Date().toISOString(),
+        updated_at: localEp.updated_at || new Date().toISOString(),
+      });
+
+      const { error: upsertErr } = await supabase.from('care_episodes').upsert(epPayload, { onConflict: 'id' });
+      if (upsertErr) {
+        return { success: false, error: upsertErr.message };
+      }
+
+      return { success: true };
+    } catch (parentEpErr) {
+      logger.warn('SyncEngine', `Could not proactively sync parent care episode ${cleanEpisodeId}`, { error: String(parentEpErr) });
+      return { success: false, error: String(parentEpErr) };
+    }
+  },
+
+  /**
+   * Helper: Ensure parent diagnostic order exists remotely on Supabase.
+   */
+  async ensureParentDiagnosticOrderSynced(orderId: string, patientId?: string | null): Promise<{ success: boolean; error?: string }> {
+    const cleanOrderId = extractStringId(orderId);
+    if (!cleanOrderId) {
+      return { success: false, error: 'Invalid orderId' };
+    }
+    try {
+      const { data: existingRemote } = await supabase
+        .from('diagnostic_orders')
+        .select('id')
+        .eq('id', cleanOrderId)
+        .maybeSingle();
+
+      if (existingRemote?.id) {
+        return { success: true };
+      }
+
+      const db = await getDatabase();
+      const localOrder = await db.getFirstAsync<any>(`SELECT * FROM diagnostic_orders WHERE id = ?;`, cleanOrderId);
+      if (!localOrder) {
+        return { success: false, error: `Local diagnostic order ${cleanOrderId} not found in SQLite` };
+      }
+
+      const effectivePatientId = extractStringId(localOrder.patient_id) || extractStringId(patientId);
+      if (!effectivePatientId) {
+        return { success: false, error: `Diagnostic order ${cleanOrderId} missing parent patient_id` };
+      }
+
+      const parentPatientRes = await this.ensureParentPatientSynced(effectivePatientId);
+      if (!parentPatientRes.success) {
+        return { success: false, error: `Parent patient ${effectivePatientId} failed to sync for diagnostic order ${cleanOrderId}: ${parentPatientRes.error}` };
+      }
+
+      // If diagnostic order references a care episode, ensure it is synced first
+      if (localOrder.care_episode_id) {
+        await this.ensureParentCareEpisodeSynced(localOrder.care_episode_id, effectivePatientId);
+      }
+
+      // If diagnostic order references an encounter, ensure it is synced first
+      if (localOrder.encounter_id) {
+        await this.ensureParentEncounterSynced(localOrder.encounter_id, effectivePatientId);
+      }
+
+      // If diagnostic order references a test, ensure the catalog entry is synced first
+      if (localOrder.test_id) {
+        await this.ensureParentDiagnosticTestSynced(localOrder.test_id);
+      }
+
+      const orderPayload = sanitizeRemotePayload('diagnostic_orders', {
+        ...localOrder,
+        id: localOrder.id,
+        patient_id: effectivePatientId,
+        test_id: localOrder.test_id,
+        test_name: localOrder.test_name,
+        ordered_by: localOrder.ordered_by || 'asha_local',
+        status: localOrder.status || 'ORDERED',
+        clinical_indication: localOrder.clinical_indication || null,
+        urgency: localOrder.urgency || 'ROUTINE',
+        created_at: localOrder.created_at || new Date().toISOString(),
+        updated_at: localOrder.updated_at || new Date().toISOString(),
+      });
+
+      let { error: upsertErr } = await supabase.from('diagnostic_orders').upsert(orderPayload, { onConflict: 'id' });
+      if (upsertErr && upsertErr.message.includes('diagnostic_orders_status_check')) {
+        if (orderPayload.status === 'VERIFIED') {
+          orderPayload.status = 'REVIEWED';
+          const retryRes = await supabase.from('diagnostic_orders').upsert(orderPayload, { onConflict: 'id' });
+          upsertErr = retryRes.error;
+        } else if (orderPayload.status === 'ACTIONED') {
+          orderPayload.status = 'REVIEWED';
+          const retryRes = await supabase.from('diagnostic_orders').upsert(orderPayload, { onConflict: 'id' });
+          upsertErr = retryRes.error;
+        } else if (orderPayload.status === 'UNABLE_TO_COMPLETE') {
+          orderPayload.status = 'CANCELLED';
+          const retryRes = await supabase.from('diagnostic_orders').upsert(orderPayload, { onConflict: 'id' });
+          upsertErr = retryRes.error;
+        }
+      }
+      if (upsertErr) {
+        return { success: false, error: upsertErr.message };
+      }
+
+      return { success: true };
+    } catch (parentOrderErr) {
+      logger.warn('SyncEngine', `Could not proactively sync parent diagnostic order ${cleanOrderId}`, { error: String(parentOrderErr) });
+      return { success: false, error: String(parentOrderErr) };
+    }
+  },
+
+  /**
+   * Helper: Ensure parent diagnostic test catalog entry exists remotely on Supabase.
+   */
+  async ensureParentDiagnosticTestSynced(testId: string): Promise<{ success: boolean; error?: string }> {
+    const cleanTestId = extractStringId(testId);
+    if (!cleanTestId) {
+      return { success: false, error: 'Invalid testId' };
+    }
+    try {
+      const { data: existingRemote } = await supabase
+        .from('diagnostic_tests')
+        .select('id')
+        .eq('id', cleanTestId)
+        .maybeSingle();
+
+      if (existingRemote?.id) {
+        return { success: true };
+      }
+
+      const db = await getDatabase();
+      const localTest = await db.getFirstAsync<any>(`SELECT * FROM diagnostic_tests WHERE id = ?;`, cleanTestId);
+
+      const testDef = localTest || DEFAULT_DIAGNOSTIC_TESTS.find(t => t.id === cleanTestId) || {
+        id: cleanTestId,
+        name: cleanTestId,
+        category: 'laboratory',
+        standard_turnaround_hours: 24,
+        is_common: 1,
+        description: 'Baseline diagnostic test'
+      };
+
+      const testPayload = {
+        id: testDef.id,
+        name: testDef.name,
+        code: testDef.code || null,
+        category: testDef.category || 'laboratory',
+        sample_type: testDef.sample_type || testDef.sampleType || null,
+        standard_turnaround_hours: testDef.standard_turnaround_hours ?? testDef.standardTurnaroundHours ?? 24,
+        is_common: testDef.is_common === 1 || testDef.isCommon === true,
+        description: testDef.description || null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { error: upsertErr } = await supabase.from('diagnostic_tests').upsert(testPayload, { onConflict: 'id' });
+      if (upsertErr) {
+        return { success: false, error: upsertErr.message };
+      }
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to ensure diagnostic test' };
     }
   },
 
@@ -1815,5 +2100,46 @@ export const syncEngine = {
     }
 
     return { repaired, skipped, conflicts };
+  },
+
+  /**
+   * Automatically re-queue sync items that were previously blocked by missing remote schema
+   * tables/columns/constraints (e.g. public.care_episodes, diagnostic_orders check constraint)
+   * once those migrations are executed remotely.
+   */
+  async repairQuarantinedSchemaItems(): Promise<number> {
+    try {
+      const db = await getDatabase();
+      const res = await db.runAsync(
+        `UPDATE sync_queue
+         SET status = 'pending',
+             attempts = 0,
+             next_retry_at = NULL,
+             last_error = NULL,
+             error_category = NULL,
+             postgres_code = NULL,
+             error_code = NULL,
+             error_details = NULL
+         WHERE status != 'completed'
+           AND (
+             error_category = 'SCHEMA_DEPLOYMENT'
+             OR postgres_code IN ('42P01', '23503', '42703', '23514')
+             OR last_error LIKE '%does not exist%'
+             OR last_error LIKE '%violates check constraint%'
+             OR last_error LIKE '%violates foreign key%'
+             OR last_error LIKE '%Parent care episode%'
+             OR last_error LIKE '%Parent diagnostic order%'
+           )
+           AND (last_error IS NULL OR last_error NOT LIKE 'CONFLICT:%');`
+      );
+      const changes = res?.changes ?? 0;
+      if (changes > 0) {
+        logger.info('SyncEngine', `Repaired and requeued ${changes} quarantined schema items for sync`);
+      }
+      return changes;
+    } catch (err) {
+      logger.warn('SyncEngine', 'Non-blocking repairQuarantinedSchemaItems error', { error: String(err) });
+      return 0;
+    }
   },
 };

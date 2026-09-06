@@ -127,6 +127,30 @@ export interface CanonicalSyncState {
   categories: { [entityType: string]: number };
 }
 
+export type CanonicalQueueCategory = 'WAITING_TO_SYNC' | 'ACTION_REQUIRED' | 'RETRYING' | 'SYNCED';
+
+export function getCanonicalQueueCategory(status: SyncItemStatus): CanonicalQueueCategory {
+  switch (status) {
+    case 'pending':
+      return 'WAITING_TO_SYNC';
+    case 'retryable_error':
+      return 'RETRYING';
+    case 'permanent_error':
+    case 'retry_exhausted':
+    case 'conflict':
+    case 'security_review':
+    case 'data_integrity_review':
+    case 'deployment_review':
+    case 'owner_unresolved':
+      return 'ACTION_REQUIRED';
+    case 'reconciled':
+    case 'local_only':
+      return 'SYNCED';
+    default:
+      return 'WAITING_TO_SYNC';
+  }
+}
+
 /**
  * Compute bounded exponential backoff with random jitter.
  * delay = min(MAX_BACKOFF_SECONDS, BASE_BACKOFF_SECONDS * 2^(attempts-1)) + jitter
@@ -867,10 +891,23 @@ export const syncQueueRepository = {
            http_status = NULL,
            postgres_code = NULL,
            error_details = NULL,
-           last_error = CASE WHEN last_error LIKE 'CONFLICT:%' OR last_error LIKE 'OWNER_UNRESOLVED:%' THEN last_error ELSE NULL END,
+           last_error = CASE WHEN last_error LIKE 'CONFLICT:%' OR last_error LIKE 'OWNER_UNRESOLVED:%' OR last_error LIKE 'PERMANENT:%' THEN last_error ELSE NULL END,
            status = 'pending',
            updated_at = ?
-       WHERE (last_error IS NULL OR (last_error NOT LIKE 'CONFLICT:%' AND last_error NOT LIKE 'OWNER_UNRESOLVED:%'))`;
+       WHERE (
+         (
+           status NOT IN ('permanent_error', 'conflict', 'security_review')
+           AND (last_error IS NULL OR (last_error NOT LIKE 'CONFLICT:%' AND last_error NOT LIKE 'OWNER_UNRESOLVED:%' AND last_error NOT LIKE 'PERMANENT:%'))
+           AND (error_category IS NULL OR error_category NOT IN ('VALIDATION', 'AUTH_SECURITY'))
+         )
+         OR error_category = 'SCHEMA_DEPLOYMENT'
+         OR postgres_code IN ('42P01', '23503', '42703', '23514')
+         OR last_error LIKE '%does not exist%'
+         OR last_error LIKE '%violates check constraint%'
+         OR last_error LIKE '%violates foreign key%'
+         OR last_error LIKE '%Parent care episode%'
+         OR last_error LIKE '%Parent diagnostic order%'
+       )`;
     const params: any[] = [now];
 
     if (userId) {

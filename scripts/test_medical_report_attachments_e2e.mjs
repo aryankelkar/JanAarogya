@@ -6,7 +6,7 @@
  * 1. SUPPORTED INPUTS: Camera photo, Gallery photo, PDF document, Manual text.
  * 2. PROVENANCE & STATUS DECOUPLING: uploaded_role vs verification_status strictly separate.
  * 3. EXACT RELATIONAL LINKAGE: diagnostic_order_id, patient_id, care_episode_id.
- * 4. INVARIANT PRESERVATION: Uploading does NOT mutate order status (remains ORDERED).
+ * 4. CANONICAL LIFECYCLE: Uploading transitions in-flight order to RESULT_AVAILABLE (verification remains NOT_VERIFIED).
  * 5. AUTHORIZATION GUARD: Non-doctors CANNOT verify results; Doctor / Medical Officer only.
  * 6. STRUCTURED VERIFICATION: Clinician enters value, unit, reference range, abnormal flag.
  * 7. LINKED ATTACHMENT VERIFICATION: Verification cascades to linked clinical documents.
@@ -165,9 +165,9 @@ test('15. attachReport strictly enforces care_episode_id match (Care Episode Lin
   assert(diagRepoSrc.includes('Care Episode Linkage Violation'), 'Must throw Care Episode Linkage Violation');
 });
 
-test('16. Invariant: Uploading a report NEVER mutates diagnostic order status (remains ORDERED)', () => {
+test('16. Invariant: Uploading a report completes the lab test stage (status becomes RESULT_AVAILABLE, never VERIFIED)', () => {
   assert(!diagRepoSrc.slice(diagRepoSrc.indexOf('attachReport'), diagRepoSrc.indexOf('verifyResult')).includes("UPDATE diagnostic_orders SET status = 'VERIFIED'"), 'attachReport must NEVER set status = VERIFIED');
-  assert(diagRepoSrc.includes("orderStatusKept: order.status"), 'Logs preserved status');
+  assert(diagRepoSrc.includes("SET status = 'RESULT_AVAILABLE'"), 'Attaching report completes the lab test stage by setting status to RESULT_AVAILABLE');
 });
 
 test('17. Invariant: Uploading a report ALWAYS stores verification_status as NOT_VERIFIED', () => {

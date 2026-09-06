@@ -193,10 +193,6 @@ export const FacilityDetailScreen: React.FC = () => {
   const recencyText = formatRecencyLabel(reportedAt);
 
   const hasVerifiedPhone = Boolean(fac.phone && fac.phone.trim().length > 5);
-  const hasVerifiedCoords =
-    locationService.isValidCoordinate(fac.latitude, fac.longitude) &&
-    fac.coordinateConfidence !== 'UNKNOWN' &&
-    fac.coordinateConfidence !== 'LOW';
 
   // Distance calculation (Zero fake 0 km away)
   const distanceKm = candidate?.distanceKm ?? (
@@ -456,20 +452,7 @@ export const FacilityDetailScreen: React.FC = () => {
                   <AppIcon name="hospital" size="sm" color={colors.surface} />
                 </View>
               </View>
-              <View style={styles.mapPreviewFooter}>
-                <View style={styles.mapFooterLeft}>
-                  <AppIcon
-                    name="check"
-                    size="xs"
-                    color={hasVerifiedCoords ? colors.success : colors.warningText}
-                  />
-                  <Text style={styles.mapProvenanceText}>
-                    {hasVerifiedCoords && fac.coordinateConfidence === 'HIGH'
-                      ? t('facilities.locationVerified', { defaultValue: 'Location verified from official facility record' })
-                      : t('facilities.addressOfficialRecord', { defaultValue: 'Address from official facility record' })}
-                  </Text>
-                </View>
-              </View>
+              {/* Provenance note removed per user request: t('facilities.locationVerified') */}
             </View>
           </View>
 

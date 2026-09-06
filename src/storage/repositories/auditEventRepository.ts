@@ -52,8 +52,8 @@ export const auditEventRepository = {
     entityId: string;
     facilityId?: string;
     metadata?: Record<string, any>;
-  }): Promise<AuditEvent> {
-    const db = await getDatabase();
+  }, txDb?: any): Promise<AuditEvent> {
+    const db = txDb || (await getDatabase());
     const id = `aud_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
     const metadataJson = JSON.stringify(data.metadata || {});

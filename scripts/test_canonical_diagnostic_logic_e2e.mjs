@@ -211,14 +211,14 @@ test('N. ORDERED card shows "Awaiting completion" and no fabricated values', () 
   );
 });
 
-test('O. Report attachment does not verify result (NOT_VERIFIED invariant)', () => {
+test('O. Report attachment advances in-flight order to RESULT_AVAILABLE while verificationStatus remains NOT_VERIFIED', () => {
   assert(
     diagRepoSrc.includes("verificationStatus: 'NOT_VERIFIED'"),
     'Newly attached reports have verificationStatus = NOT_VERIFIED'
   );
   assert(
-    diagRepoSrc.includes('orderStatusKept: order.status'),
-    'Preserves order status on report attachment'
+    diagRepoSrc.includes("SET status = 'RESULT_AVAILABLE'"),
+    'Advances in-flight orders (ORDERED/SCHEDULED/SAMPLE_PENDING/SAMPLE_COLLECTED/PROCESSING) to RESULT_AVAILABLE on report attachment'
   );
 });
 

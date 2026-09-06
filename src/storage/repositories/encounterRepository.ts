@@ -1275,6 +1275,10 @@ export const encounterRepository = {
       return;
     }
 
+    const derivedType = remoteRecord.type || 'consultation';
+    const isDoctorType = derivedType === 'consultation' || derivedType === 'doctor_consultation';
+    const derivedActorType = remoteRecord.actor_type || (isDoctorType ? 'doctor' : 'asha');
+
     await db.runAsync(
       `INSERT INTO encounters (
         id, patient_id, facility_id, type, status, performed_by, actor_type, version, is_deleted, created_at, updated_at, synced_at
@@ -1292,10 +1296,10 @@ export const encounterRepository = {
       remoteRecord.id,
       remoteRecord.patient_id,
       remoteRecord.facility_id || null,
-      remoteRecord.type || 'consultation',
+      derivedType,
       remoteRecord.status || 'completed',
       remoteRecord.performed_by || 'staff_remote',
-      remoteRecord.actor_type || 'doctor',
+      derivedActorType,
       remoteRecord.version || 1,
       remoteRecord.created_at || now,
       remoteRecord.updated_at || now,

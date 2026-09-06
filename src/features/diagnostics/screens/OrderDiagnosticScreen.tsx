@@ -146,7 +146,7 @@ export const OrderDiagnosticScreen: React.FC<OrderDiagnosticScreenProps> = ({
         onBack={onBack}
       />
 
-      <ScreenContainer hasStickyBottom>
+      <ScreenContainer scrollable={false} hasStickyBottom style={{ flex: 1 }}>
         <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
           {/* Step 1: Test Selection */}
           <Text style={styles.sectionTitle}>1. Select Diagnostic Test</Text>

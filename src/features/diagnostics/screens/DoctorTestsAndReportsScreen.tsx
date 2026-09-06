@@ -144,7 +144,7 @@ export const DoctorTestsAndReportsScreen: React.FC<DoctorTestsAndReportsScreenPr
         variant={onBack ? 'page' : 'app'}
       />
 
-      <ScreenContainer>
+      <ScreenContainer scrollable={false} style={{ flex: 1 }}>
         <View style={styles.container}>
           {/* Top Operational Tabs */}
           <View style={styles.tabsRow}>

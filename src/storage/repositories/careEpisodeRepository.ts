@@ -14,6 +14,7 @@
 
 import { getDatabase } from '../database';
 import { syncQueueRepository } from './syncQueueRepository';
+import { clinicalDocumentRepository } from './clinicalDocumentRepository';
 import {
   CareEpisode,
   CareEpisodeStatus,
@@ -314,9 +315,10 @@ export const careEpisodeRepository = {
     } else {
       // 2. Check for Diagnostic Results awaiting Doctor Review
       const pendingReviewOrder = await db.getFirstAsync<{ id: string }>(
-        `SELECT id FROM diagnostic_orders 
-         WHERE (care_episode_id = ? OR patient_id = ?) 
-           AND status = 'RESULT_AVAILABLE' 
+        `SELECT d.id FROM diagnostic_orders d
+         LEFT JOIN clinical_documents cd ON cd.diagnostic_order_id = d.id AND cd.is_deleted = 0
+         WHERE (d.care_episode_id = ? OR d.patient_id = ?) 
+           AND (d.status = 'RESULT_AVAILABLE' OR cd.id IS NOT NULL) 
          LIMIT 1;`,
         episodeId,
         episode.patientId
@@ -326,9 +328,11 @@ export const careEpisodeRepository = {
       } else {
         // 3. Check for In-Flight Diagnostic Orders
         const pendingLabOrder = await db.getFirstAsync<{ id: string }>(
-          `SELECT id FROM diagnostic_orders 
-           WHERE (care_episode_id = ? OR patient_id = ?) 
-             AND status IN ('ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING') 
+          `SELECT d.id FROM diagnostic_orders d
+           LEFT JOIN clinical_documents cd ON cd.diagnostic_order_id = d.id AND cd.is_deleted = 0
+           WHERE (d.care_episode_id = ? OR d.patient_id = ?) 
+             AND d.status IN ('ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING') 
+             AND cd.id IS NULL
            LIMIT 1;`,
           episodeId,
           episode.patientId
@@ -1214,13 +1218,34 @@ export const careEpisodeRepository = {
         createdAt: r.created_at,
       }));
       const orphanPrescriptions = rxRows.map(formatPrescription);
-      const orphanDiagnostics = diagRows.map((d) => ({
-        id: d.id,
-        testName: d.test_name,
-        status: d.status,
-        resultSummary: d.result_summary ?? undefined,
-        createdAt: d.created_at,
-      }));
+      const orphanDiagnostics = await Promise.all(
+        diagRows.map(async (d) => {
+          const attachments = await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(d.id);
+          let status = d.status;
+          if (
+            ['ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING'].includes(status) &&
+            attachments &&
+            attachments.length > 0
+          ) {
+            status = 'RESULT_AVAILABLE';
+            const nowIso = new Date().toISOString();
+            db.runAsync(
+              `UPDATE diagnostic_orders SET status = 'RESULT_AVAILABLE', reported_at = COALESCE(reported_at, ?), updated_at = ?, version = version + 1 WHERE id = ?;`,
+              nowIso,
+              nowIso,
+              d.id
+            ).catch(() => {});
+          }
+          return {
+            id: d.id,
+            testName: d.test_name,
+            status,
+            resultSummary: d.result_summary ?? undefined,
+            createdAt: d.created_at,
+            attachments: attachments || [],
+          };
+        })
+      );
       const orphanTasks = taskRows.map((t) => ({
         id: t.id,
         taskType: t.task_type,
@@ -1252,14 +1277,36 @@ export const careEpisodeRepository = {
       if (orphanDiagnostics.length > 0) summaryBadges.push('Lab Order');
       if (orphanFollowups.length > 0 || orphanTasks.length > 0) summaryBadges.push('Follow-up');
 
+      const hasResultAvailable = orphanDiagnostics.some((d) => d.status === 'RESULT_AVAILABLE' || (d.attachments && d.attachments.length > 0));
+      const hasInFlightDiagnostics = orphanDiagnostics.some((d) =>
+        ['ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING'].includes(d.status) &&
+        !(d.attachments && d.attachments.length > 0)
+      );
+      const hasPendingTasks = orphanTasks.some((t) => ['PENDING', 'IN_PROGRESS', 'OVERDUE'].includes(t.status));
+      const hasPendingFollowups = orphanFollowups.some((f) => f.status === 'pending');
+
+      let legacyBlocker: CareBlocker = 'RESOLVED';
+      let legacyStatus: CareEpisodeStatus = 'CLOSED';
+
+      if (hasResultAvailable) {
+        legacyBlocker = 'WAITING_FOR_RESULT_REVIEW';
+        legacyStatus = 'ACTIVE';
+      } else if (hasInFlightDiagnostics) {
+        legacyBlocker = 'WAITING_FOR_INVESTIGATION';
+        legacyStatus = 'ACTIVE';
+      } else if (hasPendingTasks || hasPendingFollowups) {
+        legacyBlocker = 'WAITING_FOR_FOLLOWUP';
+        legacyStatus = 'ACTIVE';
+      }
+
       return {
         id: 'legacy_records',
         isLegacy: true,
         startedAt: latestDate,
         title: 'Earlier Record · Care episode unavailable',
         severity: 'ROUTINE',
-        status: 'CLOSED',
-        currentBlocker: 'RESOLVED',
+        status: legacyStatus,
+        currentBlocker: legacyBlocker,
         careProgram: 'GENERAL',
         summaryBadges,
         encounters: orphanEncounters,
@@ -1507,13 +1554,34 @@ export const careEpisodeRepository = {
       createdAt: r.created_at,
     }));
     const epPrescriptions = rxRows.map(formatPrescription);
-    const epDiagnostics = diagRows.map((d) => ({
-      id: d.id,
-      testName: d.test_name,
-      status: d.status,
-      resultSummary: d.result_summary ?? undefined,
-      createdAt: d.created_at,
-    }));
+    const epDiagnostics = await Promise.all(
+      diagRows.map(async (d) => {
+        const attachments = await clinicalDocumentRepository.getDocumentsByDiagnosticOrder(d.id);
+        let status = d.status;
+        if (
+          ['ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 'PROCESSING'].includes(status) &&
+          attachments &&
+          attachments.length > 0
+        ) {
+          status = 'RESULT_AVAILABLE';
+          const nowIso = new Date().toISOString();
+          db.runAsync(
+            `UPDATE diagnostic_orders SET status = 'RESULT_AVAILABLE', reported_at = COALESCE(reported_at, ?), updated_at = ?, version = version + 1 WHERE id = ?;`,
+            nowIso,
+            nowIso,
+            d.id
+          ).catch(() => {});
+        }
+        return {
+          id: d.id,
+          testName: d.test_name,
+          status,
+          resultSummary: d.result_summary ?? undefined,
+          createdAt: d.created_at,
+          attachments: attachments || [],
+        };
+      })
+    );
     const epTasks = taskRows.map((t) => ({
       id: t.id,
       taskType: t.task_type,

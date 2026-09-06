@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSync } from '../features/sync';
-import { syncQueueRepository } from '../storage/repositories/syncQueueRepository';
+import { syncQueueRepository, getCanonicalQueueCategory } from '../storage/repositories/syncQueueRepository';
 import { useSessionStore } from '../core/sessionStore';
 import { logger } from '../core/logger';
 import { AppIcon, AppIconName } from './icons/AppIcon';
@@ -226,6 +226,8 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
     isSyncing,
     lastSyncedAt,
     totalWaitingCount,
+    pendingUploadCount,
+    failedCount,
     hasUnsyncedChanges,
     triggerSync,
     refreshSyncState,
@@ -343,13 +345,19 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
               <Text
                 style={[
                   styles.statValue,
-                  totalWaitingCount > 0
+                  pendingUploadCount > 0
                     ? { color: colors.warningText }
+                    : failedCount > 0
+                    ? { color: colors.dangerText }
                     : { color: colors.successText },
                 ]}
                 numberOfLines={1}
               >
-                {totalWaitingCount} {totalWaitingCount === 1 ? 'change' : 'changes'}
+                {pendingUploadCount > 0
+                  ? `${pendingUploadCount} ${pendingUploadCount === 1 ? 'change' : 'changes'}`
+                  : failedCount > 0
+                  ? `${failedCount} needs attention`
+                  : '0 changes'}
               </Text>
             </View>
             <View style={styles.statBox}>
@@ -363,7 +371,13 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
           {/* Itemized Sync Queue List (What exactly is waiting to sync) */}
           <View style={styles.queueSection}>
             <Text style={styles.queueSectionTitle}>
-              {totalWaitingCount > 0
+              {pendingUploadCount > 0 && failedCount > 0
+                ? `WAITING TO SYNC (${pendingUploadCount}) · ACTION REQUIRED (${failedCount})`
+                : pendingUploadCount > 0
+                ? `WAITING TO SYNC (${pendingUploadCount})`
+                : failedCount > 0
+                ? `ACTION REQUIRED (${failedCount})`
+                : totalWaitingCount > 0
                 ? `WAITING TO SYNC (${totalWaitingCount})`
                 : '✓ ALL CHANGES SYNCED'}
             </Text>
@@ -384,6 +398,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
                       ? new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                       : '';
 
+                    const canonicalCategory = getCanonicalQueueCategory(item.status);
                     let statusText = 'Waiting to upload';
                     let statusColor = colors.warningText;
                     let statusBg = colors.warningBg;
@@ -392,35 +407,23 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ visible, onClo
                       statusText = 'Uploading...';
                       statusColor = colors.primaryDark;
                       statusBg = colors.primarySubtle;
-                    } else if (item.status === 'conflict') {
-                      statusText = 'Needs Review';
+                    } else if (canonicalCategory === 'ACTION_REQUIRED') {
+                      statusText = item.status === 'conflict' ? 'Needs Review' : 'Action Required';
                       statusColor = colors.dangerText;
                       statusBg = colors.dangerBg;
-                    } else if (item.status === 'security_review') {
-                      statusText = item.postgresCode ? `Auth Review (${item.postgresCode})` : 'Auth Review';
-                      statusColor = colors.dangerText;
-                      statusBg = colors.dangerBg;
-                    } else if (item.status === 'data_integrity_review') {
-                      statusText = 'Integrity Check';
-                      statusColor = colors.dangerText;
-                      statusBg = colors.dangerBg;
-                    } else if (item.status === 'deployment_review') {
-                      statusText = 'Schema Check';
-                      statusColor = colors.dangerText;
-                      statusBg = colors.dangerBg;
-                    } else if (item.status === 'retry_exhausted') {
-                      statusText = `Retries Paused (${item.attempts})`;
-                      statusColor = colors.dangerText;
-                      statusBg = colors.dangerBg;
-                    } else if (item.status === 'retryable_error') {
+                    } else if (canonicalCategory === 'RETRYING') {
                       const isWaitingBackoff = item.nextRetryAt && new Date(item.nextRetryAt) > new Date();
                       statusText = isWaitingBackoff ? `Backoff Delay (${item.attempts})` : `Retrying (${item.attempts})`;
                       statusColor = colors.warningText;
                       statusBg = colors.warningBg;
-                    } else if (item.status === 'permanent_error') {
-                      statusText = 'Action Required';
-                      statusColor = colors.dangerText;
-                      statusBg = colors.dangerBg;
+                    } else if (canonicalCategory === 'SYNCED') {
+                      statusText = 'Synced';
+                      statusColor = colors.successText;
+                      statusBg = colors.successBg;
+                    } else {
+                      statusText = 'Waiting to upload';
+                      statusColor = colors.warningText;
+                      statusBg = colors.warningBg;
                     }
 
                     return (

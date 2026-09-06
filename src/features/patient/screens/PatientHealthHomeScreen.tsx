@@ -398,12 +398,13 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
 
       // 4. Diagnostics (Patient-facing plain language - Section 43)
       for (const diag of record.diagnostics) {
+        const isResultAvailable = diag.status === 'RESULT_AVAILABLE' || Boolean((diag as any).attachments && (diag as any).attachments.length > 0);
         let displayStatus = 'Ordered by your doctor · Test pending';
         if (diag.status === 'REVIEWED') {
           displayStatus = 'Result reviewed by your doctor';
         } else if (diag.status === 'VERIFIED') {
           displayStatus = 'Result verified by doctor';
-        } else if (diag.status === 'RESULT_AVAILABLE') {
+        } else if (isResultAvailable) {
           displayStatus = 'Result available';
         }
 
@@ -412,7 +413,7 @@ export const PatientHealthHomeScreen: React.FC<PatientHealthHomeScreenProps> = (
           type: 'consultation',
           title: `Lab Test: ${diag.testName}`,
           subtitle: diag.resultSummary ? `Result: ${diag.resultSummary}` : displayStatus,
-          isComplete: diag.status === 'RESULT_AVAILABLE' || diag.status === 'REVIEWED' || diag.status === 'VERIFIED',
+          isComplete: isResultAvailable || diag.status === 'REVIEWED' || diag.status === 'VERIFIED',
           isActionable: false,
         });
       }

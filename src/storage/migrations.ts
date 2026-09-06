@@ -1081,6 +1081,23 @@ export async function runMigrations(): Promise<void> {
       `DELETE FROM sync_queue WHERE entity_type IN ('account_patients', 'referral_status_history', 'audit_events', 'notifications_reminders', 'facilities', 'profiles');`
     );
 
+    // 7b. Correct any legacy encounters misclassified with actor_type = 'doctor' when type is ASHA workflow
+    try {
+      await db.execAsync(
+        `UPDATE encounters SET actor_type = 'asha' WHERE type IN ('triage', 'followup', 'screening', 'asha_visit') AND actor_type = 'doctor';`
+      );
+    } catch (encFixErr) {
+      logger.warn('Migrations', 'Could not repair misclassified encounter actor_types', { error: String(encFixErr) });
+    }
+
+    // 7c. Repair any blocked/failed clinical document sync queue items
+    try {
+      const { clinicalDocumentRepository } = await import('./repositories/clinicalDocumentRepository');
+      await clinicalDocumentRepository.repairFailedClinicalDocuments(db);
+    } catch (docRepairErr) {
+      logger.warn('Migrations', 'Could not repair failed clinical documents in sync queue', { error: String(docRepairErr) });
+    }
+
     // 8. Ensure essential reference data (Facilities & Medicines) baseline is seeded in SQLite
     try {
       const { facilityRepository } = await import('./repositories/facilityRepository');

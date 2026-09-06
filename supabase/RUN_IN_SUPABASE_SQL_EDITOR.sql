@@ -124,403 +124,6 @@ BEGIN
         
     DROP TABLE public.users CASCADE;
   END IF;
-END $;
-
-CREATE OR REPLACE VIEW public.users AS
-SELECT 
-  id,
-  name,
-  role,
-  phone,
-  email,
-  staff_identifier,
-  facility_id,
-  assigned_catchment,
-  assigned_block,
-  administrative_scope,
-  status,
-  created_at,
-  updated_at
-FROM public.profiles;
-
-GRANT ALL ON public.users TO anon, authenticated, service_role;
-
--- Resilient auth_user_role() Helper (Fail-Closed)
-CREATE OR REPLACE FUNCTION public.auth_user_role()
-RETURNS TEXT AS $$
-DECLARE
-  v_role TEXT;
-BEGIN
-  IF auth.uid() IS NULL THEN RETURN NULL; END IF;
-
-  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid() AND status = 'active';
-  IF v_role IS NOT NULL THEN RETURN v_role; END IF;
-
-  SELECT role INTO v_role FROM public.users WHERE id::text = auth.uid()::text;
-  IF v_role IS NOT NULL THEN RETURN v_role; END IF;
-
-  v_role := COALESCE(auth.jwt() -> 'user_metadata' ->> 'role', auth.jwt() ->> 'role');
-  IF v_role IS NOT NULL THEN RETURN v_role; END IF;
-
-  RETURN NULL;
-END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
-
--- 5. Clinical Documents & Private Storage Bucket
-CREATE TABLE IF NOT EXISTS public.clinical_documents (
-  id TEXT PRIMARY KEY,
-  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  encounter_id TEXT NOT NULL REFERENCES public.encounters(id) ON DELETE CASCADE,
-  prescription_id TEXT REFERENCES public.prescriptions(id) ON DELETE SET NULL,
-  document_type TEXT NOT NULL DEFAULT 'PRESCRIPTION',
-  local_path TEXT NOT NULL,
-  remote_storage_key TEXT,
-  mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
-  file_size INTEGER NOT NULL DEFAULT 0,
-  checksum TEXT NOT NULL,
-  captured_by TEXT NOT NULL,
-  facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
-  version INTEGER NOT NULL DEFAULT 1,
-  is_deleted INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-ALTER TABLE public.clinical_documents ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "clinical_documents_read" ON public.clinical_documents;
-DROP POLICY IF EXISTS "clinical_documents_write" ON public.clinical_documents;
-CREATE POLICY "clinical_documents_read" ON public.clinical_documents FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "clinical_documents_write" ON public.clinical_documents FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('clinical-documents', 'clinical-documents', false)
-ON CONFLICT (id) DO NOTHING;
-
-DROP POLICY IF EXISTS "clinical_documents_storage_policy" ON storage.objects;
-CREATE POLICY "clinical_documents_storage_policy" ON storage.objects
-FOR ALL TO anon, authenticated
-USING (bucket_id = 'clinical-documents')
-WITH CHECK (bucket_id = 'clinical-documents');
-
--- 6. Diagnostics (Master Catalog, Facility Diagnostics & Orders)
-CREATE TABLE IF NOT EXISTS public.diagnostic_tests (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  code TEXT,
-  category TEXT NOT NULL CHECK (category IN ('laboratory', 'radiology', 'cardiology', 'point_of_care')),
-  sample_type TEXT,
-  standard_turnaround_hours INTEGER NOT NULL DEFAULT 24,
-  is_common BOOLEAN NOT NULL DEFAULT TRUE,
-  description TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-ALTER TABLE public.diagnostic_tests ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "diagnostic_tests_read" ON public.diagnostic_tests;
-DROP POLICY IF EXISTS "diagnostic_tests_write" ON public.diagnostic_tests;
-CREATE POLICY "diagnostic_tests_read" ON public.diagnostic_tests FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "diagnostic_tests_write" ON public.diagnostic_tests FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_diagnostic_tests_updated_at ON public.diagnostic_tests;
-CREATE TRIGGER trg_diagnostic_tests_updated_at BEFORE UPDATE ON public.diagnostic_tests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TABLE IF NOT EXISTS public.facility_diagnostics (
-  id TEXT PRIMARY KEY,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  test_id TEXT NOT NULL REFERENCES public.diagnostic_tests(id) ON DELETE CASCADE,
-  is_available BOOLEAN NOT NULL DEFAULT TRUE,
-  estimated_turnaround_hours INTEGER NOT NULL DEFAULT 24,
-  booking_required BOOLEAN NOT NULL DEFAULT FALSE,
-  price_inr NUMERIC(10,2) NOT NULL DEFAULT 0,
-  last_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (facility_id, test_id)
-);
-
-ALTER TABLE public.facility_diagnostics ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "facility_diagnostics_read" ON public.facility_diagnostics;
-DROP POLICY IF EXISTS "facility_diagnostics_write" ON public.facility_diagnostics;
-CREATE POLICY "facility_diagnostics_read" ON public.facility_diagnostics FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "facility_diagnostics_write" ON public.facility_diagnostics FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_facility_diagnostics_updated_at ON public.facility_diagnostics;
-CREATE TRIGGER trg_facility_diagnostics_updated_at BEFORE UPDATE ON public.facility_diagnostics FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TABLE IF NOT EXISTS public.diagnostic_orders (
-  id TEXT PRIMARY KEY,
-  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
-  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
-  test_id TEXT NOT NULL REFERENCES public.diagnostic_tests(id) ON DELETE RESTRICT,
-  test_name TEXT NOT NULL,
-  ordered_by TEXT NOT NULL,
-  ordering_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
-  destination_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
-  status TEXT NOT NULL DEFAULT 'ORDERED' CHECK (status IN (
-    'ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 
-    'PROCESSING', 'RESULT_AVAILABLE', 'REVIEWED', 'CANCELLED', 'FAILED'
-  )),
-  clinical_indication TEXT NOT NULL,
-  urgency TEXT NOT NULL DEFAULT 'routine' CHECK (urgency IN ('routine', 'urgent', 'emergency')),
-  scheduled_at TIMESTAMPTZ,
-  sample_collected_at TIMESTAMPTZ,
-  sample_collected_by TEXT,
-  results_json JSONB,
-  result_summary TEXT,
-  reported_at TIMESTAMPTZ,
-  reported_by TEXT,
-  reviewed_by TEXT,
-  reviewed_at TIMESTAMPTZ,
-  doctor_notes TEXT,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_patient ON public.diagnostic_orders(patient_id);
-CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_dest_facility ON public.diagnostic_orders(destination_facility_id);
-CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_status ON public.diagnostic_orders(status);
-
-ALTER TABLE public.diagnostic_orders ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "diagnostic_orders_read" ON public.diagnostic_orders;
-DROP POLICY IF EXISTS "diagnostic_orders_write" ON public.diagnostic_orders;
-CREATE POLICY "diagnostic_orders_read" ON public.diagnostic_orders FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "diagnostic_orders_write" ON public.diagnostic_orders FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_diagnostic_orders_updated_at ON public.diagnostic_orders;
-CREATE TRIGGER trg_diagnostic_orders_updated_at BEFORE UPDATE ON public.diagnostic_orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- 7. Appointments & OPD Queue
-CREATE TABLE IF NOT EXISTS public.appointments (
-  id TEXT PRIMARY KEY,
-  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  doctor_id TEXT REFERENCES public.profiles(id) ON DELETE SET NULL,
-  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
-  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
-  department TEXT NOT NULL DEFAULT 'General Medicine',
-  appointment_type TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (appointment_type IN (
-    'ROUTINE', 'FOLLOW_UP', 'REFERRAL', 'DIAGNOSTIC', 'EMERGENCY'
-  )),
-  status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN (
-    'REQUESTED', 'SCHEDULED', 'CHECKED_IN', 'WAITING', 'CALLED', 
-    'IN_CONSULTATION', 'COMPLETED', 'NO_SHOW', 'CANCELLED'
-  )),
-  scheduled_at TIMESTAMPTZ NOT NULL,
-  checked_in_at TIMESTAMPTZ,
-  called_at TIMESTAMPTZ,
-  consultation_started_at TIMESTAMPTZ,
-  completed_at TIMESTAMPTZ,
-  notes TEXT,
-  queue_number INTEGER,
-  estimated_wait_minutes INTEGER,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_appointments_patient ON public.appointments(patient_id);
-CREATE INDEX IF NOT EXISTS idx_appointments_facility ON public.appointments(facility_id);
-CREATE INDEX IF NOT EXISTS idx_appointments_scheduled_at ON public.appointments(scheduled_at);
-CREATE INDEX IF NOT EXISTS idx_appointments_status ON public.appointments(status);
-
-ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "appointments_read" ON public.appointments;
-DROP POLICY IF EXISTS "appointments_write" ON public.appointments;
-CREATE POLICY "appointments_read" ON public.appointments FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "appointments_write" ON public.appointments FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_appointments_updated_at ON public.appointments;
-CREATE TRIGGER trg_appointments_updated_at BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-
--- =============================================================================
--- CAPACITY-AWARE REFERRAL & FACILITY NAVIGATION (MIGRATION 0006)
--- =============================================================================
-
--- =============================================================================
--- Migration: 20260903000006_capacity_aware_referral.sql
--- Description: Provisions schema for Capacity-Aware Closed-Loop Referral & Facility Navigation:
--- 1. public.facility_capabilities (Normalized services, specialties, bed types, resources)
--- 2. public.facility_capacity (Reported bed & operational metrics with timestamps)
--- 3. public.facility_capacity_updates (Immutable operational audit ledger)
--- 4. public.care_needs (Operational clinical requirement abstraction)
--- 5. Extends public.referrals with care_need_id, accepted_by, accepted_at, 
---    redirected_by, redirected_at, redirect_reason.
--- =============================================================================
-
--- Helper: set_updated_at function if not present
-CREATE OR REPLACE FUNCTION public.set_updated_at()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
--- -----------------------------------------------------------------------------
--- 1. FACILITY CAPABILITIES
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.facility_capabilities (
-  id TEXT PRIMARY KEY,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  capability_type TEXT NOT NULL CHECK (capability_type IN (
-    'SERVICE', 'RESOURCE', 'DIAGNOSTIC', 'SPECIALTY', 'BED_TYPE', 'EMERGENCY'
-  )),
-  capability_code TEXT NOT NULL,
-  available INTEGER NOT NULL DEFAULT 1,
-  source_url TEXT,
-  source_date TEXT,
-  verified_at TIMESTAMPTZ,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE(facility_id, capability_code)
-);
-
-CREATE INDEX IF NOT EXISTS idx_facility_capabilities_facility ON public.facility_capabilities(facility_id);
-CREATE INDEX IF NOT EXISTS idx_facility_capabilities_code ON public.facility_capabilities(capability_code);
-
-ALTER TABLE public.facility_capabilities ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "facility_capabilities_read" ON public.facility_capabilities;
-DROP POLICY IF EXISTS "facility_capabilities_write" ON public.facility_capabilities;
-CREATE POLICY "facility_capabilities_read" ON public.facility_capabilities FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "facility_capabilities_write" ON public.facility_capabilities FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_facility_capabilities_updated_at ON public.facility_capabilities;
-CREATE TRIGGER trg_facility_capabilities_updated_at BEFORE UPDATE ON public.facility_capabilities FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- -----------------------------------------------------------------------------
--- 2. FACILITY CAPACITY (OPERATIONAL REPORTED METRICS)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.facility_capacity (
-  id TEXT PRIMARY KEY,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  capacity_type TEXT NOT NULL CHECK (capacity_type IN (
-    'GENERAL_BED', 'ICU_BED', 'EMERGENCY_CAPACITY', 'OXYGEN_BED'
-  )),
-  total INTEGER NOT NULL DEFAULT 0,
-  occupied INTEGER NOT NULL DEFAULT 0,
-  reserved INTEGER NOT NULL DEFAULT 0,
-  blocked INTEGER NOT NULL DEFAULT 0,
-  reported_available INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (status IN (
-    'AVAILABLE', 'LIMITED', 'FULL', 'UNKNOWN'
-  )),
-  receiving_status TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (receiving_status IN (
-    'ACCEPTING', 'LIMITED', 'NOT_ACCEPTING', 'UNKNOWN'
-  )),
-  reported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  reported_by TEXT,
-  source TEXT NOT NULL DEFAULT 'facility_staff',
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE(facility_id, capacity_type)
-);
-
-CREATE INDEX IF NOT EXISTS idx_facility_capacity_facility ON public.facility_capacity(facility_id);
-CREATE INDEX IF NOT EXISTS idx_facility_capacity_type ON public.facility_capacity(capacity_type);
-CREATE INDEX IF NOT EXISTS idx_facility_capacity_reported_at ON public.facility_capacity(reported_at);
-
-ALTER TABLE public.facility_capacity ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "facility_capacity_read" ON public.facility_capacity;
-DROP POLICY IF EXISTS "facility_capacity_write" ON public.facility_capacity;
-CREATE POLICY "facility_capacity_read" ON public.facility_capacity FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "facility_capacity_write" ON public.facility_capacity FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_facility_capacity_updated_at ON public.facility_capacity;
-CREATE TRIGGER trg_facility_capacity_updated_at BEFORE UPDATE ON public.facility_capacity FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- -----------------------------------------------------------------------------
--- 3. FACILITY CAPACITY UPDATES (IMMUTABLE AUDIT LEDGER)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.facility_capacity_updates (
-  id TEXT PRIMARY KEY,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  capacity_type TEXT NOT NULL,
-  previous_value INTEGER NOT NULL,
-  new_value INTEGER NOT NULL,
-  reported_by TEXT NOT NULL,
-  reported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  source TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_facility_capacity_updates_facility ON public.facility_capacity_updates(facility_id);
-CREATE INDEX IF NOT EXISTS idx_facility_capacity_updates_reported_at ON public.facility_capacity_updates(reported_at);
-
-ALTER TABLE public.facility_capacity_updates ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "facility_capacity_updates_read" ON public.facility_capacity_updates;
-DROP POLICY IF EXISTS "facility_capacity_updates_write" ON public.facility_capacity_updates;
-CREATE POLICY "facility_capacity_updates_read" ON public.facility_capacity_updates FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "facility_capacity_updates_write" ON public.facility_capacity_updates FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
--- -----------------------------------------------------------------------------
--- 4. CARE NEEDS
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.care_needs (
-  id TEXT PRIMARY KEY,
-  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
-  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
-  urgency TEXT NOT NULL DEFAULT 'routine' CHECK (urgency IN ('routine', 'urgent', 'emergency')),
-  care_level TEXT NOT NULL DEFAULT 'SECONDARY' CHECK (care_level IN ('PRIMARY', 'SECONDARY', 'TERTIARY')),
-  required_service TEXT NOT NULL,
-  required_specialty TEXT NOT NULL,
-  inpatient_required INTEGER NOT NULL DEFAULT 0,
-  required_bed_type TEXT NOT NULL DEFAULT 'NONE',
-  oxygen_required INTEGER NOT NULL DEFAULT 0,
-  ventilator_required INTEGER NOT NULL DEFAULT 0,
-  dialysis_required INTEGER NOT NULL DEFAULT 0,
-  emergency_required INTEGER NOT NULL DEFAULT 0,
-  diagnostic_requirements JSONB DEFAULT '[]'::jsonb,
-  notes TEXT,
-  created_by TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_care_needs_patient ON public.care_needs(patient_id);
-CREATE INDEX IF NOT EXISTS idx_care_needs_encounter ON public.care_needs(encounter_id);
-CREATE INDEX IF NOT EXISTS idx_care_needs_urgency ON public.care_needs(urgency);
-
-ALTER TABLE public.care_needs ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "care_needs_read" ON public.care_needs;
-DROP POLICY IF EXISTS "care_needs_write" ON public.care_needs;
-CREATE POLICY "care_needs_read" ON public.care_needs FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "care_needs_write" ON public.care_needs FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_care_needs_updated_at ON public.care_needs;
-CREATE TRIGGER trg_care_needs_updated_at BEFORE UPDATE ON public.care_needs FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- -----------------------------------------------------------------------------
--- 5. EXTEND REFERRALS TABLE
--- -----------------------------------------------------------------------------
-ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS care_need_id TEXT REFERENCES public.care_needs(id) ON DELETE SET NULL;
-ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS accepted_by TEXT;
-ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMPTZ;
-ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS redirected_by TEXT;
-ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS redirected_at TIMESTAMPTZ;
-ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS redirect_reason TEXT;
-
-CREATE INDEX IF NOT EXISTS idx_referrals_care_need ON public.referrals(care_need_id);
-
-        AND EXISTS (SELECT 1 FROM auth.users au WHERE au.id = u.id::uuid)
-      ON CONFLICT (id) DO UPDATE
-      SET name = EXCLUDED.name,
-          role = EXCLUDED.role,
-          phone = COALESCE(public.profiles.phone, EXCLUDED.phone),
-          email = COALESCE(public.profiles.email, EXCLUDED.email);
-    EXCEPTION WHEN OTHERS THEN
-      RAISE NOTICE 'Skipping user data migration into profiles: %', SQLERRM;
-    END;
-        
-    DROP TABLE public.users CASCADE;
-  END IF;
 END $$;
 
 CREATE OR REPLACE VIEW public.users AS
@@ -544,7 +147,12 @@ GRANT ALL ON public.users TO anon, authenticated, service_role;
 
 -- Resilient auth_user_role() Helper (Fail-Closed)
 CREATE OR REPLACE FUNCTION public.auth_user_role()
-RETURNS TEXT AS $$
+RETURNS TEXT
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
 DECLARE
   v_role TEXT;
 BEGIN
@@ -561,14 +169,82 @@ BEGIN
 
   RETURN NULL;
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+$$;
+
+-- 4b. Care Episodes & ASHA Tasks (SIH 26133)
+CREATE TABLE IF NOT EXISTS public.care_episodes (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'RESOLVED', 'CLOSED', 'CANCELLED')),
+  severity TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (severity IN ('ROUTINE', 'MODERATE', 'HIGH', 'EMERGENCY')),
+  care_program TEXT NOT NULL DEFAULT 'GENERAL' CHECK (care_program IN ('GENERAL', 'MATERNAL', 'CHILD', 'NCD', 'INFECTIOUS_DISEASE')),
+  primary_care_need TEXT,
+  access_barriers JSONB DEFAULT '[]'::jsonb,
+  current_blocker TEXT NOT NULL DEFAULT 'WAITING_FOR_PATIENT',
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  closed_at TIMESTAMPTZ,
+  created_by TEXT NOT NULL,
+  created_by_role TEXT NOT NULL,
+  facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_care_episodes_patient ON public.care_episodes(patient_id);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_status ON public.care_episodes(status);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_program ON public.care_episodes(care_program);
+
+ALTER TABLE public.care_episodes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "care_episodes_read" ON public.care_episodes;
+DROP POLICY IF EXISTS "care_episodes_write" ON public.care_episodes;
+CREATE POLICY "care_episodes_read" ON public.care_episodes FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "care_episodes_write" ON public.care_episodes FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_care_episodes_updated_at ON public.care_episodes;
+CREATE TRIGGER trg_care_episodes_updated_at BEFORE UPDATE ON public.care_episodes FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.asha_tasks (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  care_episode_id TEXT NOT NULL REFERENCES public.care_episodes(id) ON DELETE CASCADE,
+  assigned_by TEXT NOT NULL,
+  assigned_to TEXT NOT NULL,
+  task_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  instructions TEXT,
+  priority TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (priority IN ('ROUTINE', 'URGENT', 'HIGH')),
+  due_at TIMESTAMPTZ NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'OVERDUE')),
+  completed_at TIMESTAMPTZ,
+  source_encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_assigned_to ON public.asha_tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_patient ON public.asha_tasks(patient_id);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_episode ON public.asha_tasks(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_status ON public.asha_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_due ON public.asha_tasks(due_at);
+
+ALTER TABLE public.asha_tasks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "asha_tasks_read" ON public.asha_tasks;
+DROP POLICY IF EXISTS "asha_tasks_write" ON public.asha_tasks;
+CREATE POLICY "asha_tasks_read" ON public.asha_tasks FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "asha_tasks_write" ON public.asha_tasks FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_asha_tasks_updated_at ON public.asha_tasks;
+CREATE TRIGGER trg_asha_tasks_updated_at BEFORE UPDATE ON public.asha_tasks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 -- 5. Clinical Documents & Private Storage Bucket
 CREATE TABLE IF NOT EXISTS public.clinical_documents (
   id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  encounter_id TEXT NOT NULL REFERENCES public.encounters(id) ON DELETE CASCADE,
+  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
   prescription_id TEXT REFERENCES public.prescriptions(id) ON DELETE SET NULL,
+  care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL,
   document_type TEXT NOT NULL DEFAULT 'PRESCRIPTION',
   local_path TEXT NOT NULL,
   remote_storage_key TEXT,
@@ -591,147 +267,30 @@ CREATE POLICY "clinical_documents_write" ON public.clinical_documents FOR ALL TO
 
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('clinical-documents', 'clinical-documents', false)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET public = false;
 
 DROP POLICY IF EXISTS "clinical_documents_storage_policy" ON storage.objects;
-CREATE POLICY "clinical_documents_storage_policy" ON storage.objects
-FOR ALL TO anon, authenticated
+DROP POLICY IF EXISTS "clinical_documents_storage_select" ON storage.objects;
+DROP POLICY IF EXISTS "clinical_documents_storage_insert" ON storage.objects;
+DROP POLICY IF EXISTS "clinical_documents_storage_update" ON storage.objects;
+DROP POLICY IF EXISTS "clinical_documents_storage_delete" ON storage.objects;
+
+CREATE POLICY "clinical_documents_storage_select" ON storage.objects
+FOR SELECT TO anon, authenticated, service_role
+USING (bucket_id = 'clinical-documents');
+
+CREATE POLICY "clinical_documents_storage_insert" ON storage.objects
+FOR INSERT TO anon, authenticated, service_role
+WITH CHECK (bucket_id = 'clinical-documents');
+
+CREATE POLICY "clinical_documents_storage_update" ON storage.objects
+FOR UPDATE TO anon, authenticated, service_role
 USING (bucket_id = 'clinical-documents')
 WITH CHECK (bucket_id = 'clinical-documents');
 
--- 6. Diagnostics (Master Catalog, Facility Diagnostics & Orders)
-CREATE TABLE IF NOT EXISTS public.diagnostic_tests (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  code TEXT,
-  category TEXT NOT NULL CHECK (category IN ('laboratory', 'radiology', 'cardiology', 'point_of_care')),
-  sample_type TEXT,
-  standard_turnaround_hours INTEGER NOT NULL DEFAULT 24,
-  is_common BOOLEAN NOT NULL DEFAULT TRUE,
-  description TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-ALTER TABLE public.diagnostic_tests ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "diagnostic_tests_read" ON public.diagnostic_tests;
-DROP POLICY IF EXISTS "diagnostic_tests_write" ON public.diagnostic_tests;
-CREATE POLICY "diagnostic_tests_read" ON public.diagnostic_tests FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "diagnostic_tests_write" ON public.diagnostic_tests FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_diagnostic_tests_updated_at ON public.diagnostic_tests;
-CREATE TRIGGER trg_diagnostic_tests_updated_at BEFORE UPDATE ON public.diagnostic_tests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TABLE IF NOT EXISTS public.facility_diagnostics (
-  id TEXT PRIMARY KEY,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  test_id TEXT NOT NULL REFERENCES public.diagnostic_tests(id) ON DELETE CASCADE,
-  is_available BOOLEAN NOT NULL DEFAULT TRUE,
-  estimated_turnaround_hours INTEGER NOT NULL DEFAULT 24,
-  booking_required BOOLEAN NOT NULL DEFAULT FALSE,
-  price_inr NUMERIC(10,2) NOT NULL DEFAULT 0,
-  last_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (facility_id, test_id)
-);
-
-ALTER TABLE public.facility_diagnostics ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "facility_diagnostics_read" ON public.facility_diagnostics;
-DROP POLICY IF EXISTS "facility_diagnostics_write" ON public.facility_diagnostics;
-CREATE POLICY "facility_diagnostics_read" ON public.facility_diagnostics FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "facility_diagnostics_write" ON public.facility_diagnostics FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_facility_diagnostics_updated_at ON public.facility_diagnostics;
-CREATE TRIGGER trg_facility_diagnostics_updated_at BEFORE UPDATE ON public.facility_diagnostics FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TABLE IF NOT EXISTS public.diagnostic_orders (
-  id TEXT PRIMARY KEY,
-  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
-  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
-  test_id TEXT NOT NULL REFERENCES public.diagnostic_tests(id) ON DELETE RESTRICT,
-  test_name TEXT NOT NULL,
-  ordered_by TEXT NOT NULL,
-  ordering_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
-  destination_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
-  status TEXT NOT NULL DEFAULT 'ORDERED' CHECK (status IN (
-    'ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 
-    'PROCESSING', 'RESULT_AVAILABLE', 'REVIEWED', 'CANCELLED', 'FAILED'
-  )),
-  clinical_indication TEXT NOT NULL,
-  urgency TEXT NOT NULL DEFAULT 'routine' CHECK (urgency IN ('routine', 'urgent', 'emergency')),
-  scheduled_at TIMESTAMPTZ,
-  sample_collected_at TIMESTAMPTZ,
-  sample_collected_by TEXT,
-  results_json JSONB,
-  result_summary TEXT,
-  reported_at TIMESTAMPTZ,
-  reported_by TEXT,
-  reviewed_by TEXT,
-  reviewed_at TIMESTAMPTZ,
-  doctor_notes TEXT,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_patient ON public.diagnostic_orders(patient_id);
-CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_dest_facility ON public.diagnostic_orders(destination_facility_id);
-CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_status ON public.diagnostic_orders(status);
-
-ALTER TABLE public.diagnostic_orders ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "diagnostic_orders_read" ON public.diagnostic_orders;
-DROP POLICY IF EXISTS "diagnostic_orders_write" ON public.diagnostic_orders;
-CREATE POLICY "diagnostic_orders_read" ON public.diagnostic_orders FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "diagnostic_orders_write" ON public.diagnostic_orders FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_diagnostic_orders_updated_at ON public.diagnostic_orders;
-CREATE TRIGGER trg_diagnostic_orders_updated_at BEFORE UPDATE ON public.diagnostic_orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- 7. Appointments & OPD Queue
-CREATE TABLE IF NOT EXISTS public.appointments (
-  id TEXT PRIMARY KEY,
-  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
-  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
-  doctor_id TEXT REFERENCES public.profiles(id) ON DELETE SET NULL,
-  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
-  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
-  department TEXT NOT NULL DEFAULT 'General Medicine',
-  appointment_type TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (appointment_type IN (
-    'ROUTINE', 'FOLLOW_UP', 'REFERRAL', 'DIAGNOSTIC', 'EMERGENCY'
-  )),
-  status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN (
-    'REQUESTED', 'SCHEDULED', 'CHECKED_IN', 'WAITING', 'CALLED', 
-    'IN_CONSULTATION', 'COMPLETED', 'NO_SHOW', 'CANCELLED'
-  )),
-  scheduled_at TIMESTAMPTZ NOT NULL,
-  checked_in_at TIMESTAMPTZ,
-  called_at TIMESTAMPTZ,
-  consultation_started_at TIMESTAMPTZ,
-  completed_at TIMESTAMPTZ,
-  notes TEXT,
-  queue_number INTEGER,
-  estimated_wait_minutes INTEGER,
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_appointments_patient ON public.appointments(patient_id);
-CREATE INDEX IF NOT EXISTS idx_appointments_facility ON public.appointments(facility_id);
-CREATE INDEX IF NOT EXISTS idx_appointments_scheduled_at ON public.appointments(scheduled_at);
-CREATE INDEX IF NOT EXISTS idx_appointments_status ON public.appointments(status);
-
-ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "appointments_read" ON public.appointments;
-DROP POLICY IF EXISTS "appointments_write" ON public.appointments;
-CREATE POLICY "appointments_read" ON public.appointments FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "appointments_write" ON public.appointments FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-
-DROP TRIGGER IF EXISTS trg_appointments_updated_at ON public.appointments;
-CREATE TRIGGER trg_appointments_updated_at BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
+CREATE POLICY "clinical_documents_storage_delete" ON storage.objects
+FOR DELETE TO anon, authenticated, service_role
+USING (bucket_id = 'clinical-documents');
 
 -- =============================================================================
 -- CAPACITY-AWARE REFERRAL & FACILITY NAVIGATION (MIGRATION 0006)
@@ -906,13 +465,168 @@ ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS redirect_reason TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_referrals_care_need ON public.referrals(care_need_id);
 
+-- 6. Diagnostics (Master Catalog, Facility Diagnostics & Orders)
+CREATE TABLE IF NOT EXISTS public.diagnostic_tests (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT,
+  category TEXT NOT NULL CHECK (category IN ('laboratory', 'radiology', 'cardiology', 'point_of_care')),
+  sample_type TEXT,
+  standard_turnaround_hours INTEGER NOT NULL DEFAULT 24,
+  is_common BOOLEAN NOT NULL DEFAULT TRUE,
+  description TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.diagnostic_tests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "diagnostic_tests_read" ON public.diagnostic_tests;
+DROP POLICY IF EXISTS "diagnostic_tests_write" ON public.diagnostic_tests;
+CREATE POLICY "diagnostic_tests_read" ON public.diagnostic_tests FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "diagnostic_tests_write" ON public.diagnostic_tests FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_diagnostic_tests_updated_at ON public.diagnostic_tests;
+CREATE TRIGGER trg_diagnostic_tests_updated_at BEFORE UPDATE ON public.diagnostic_tests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- Baseline Diagnostic Tests Catalog Seed
+INSERT INTO public.diagnostic_tests (id, name, code, category, sample_type, standard_turnaround_hours, is_common, description)
+VALUES
+  ('diag_cbc', 'Complete Blood Count (CBC / Hemogram)', '58410-2', 'laboratory', 'blood', 4, true, 'Hb, TLC, DLC, Platelet count for anemia & infection'),
+  ('diag_fbg', 'Fasting Blood Glucose (FBG)', '1558-6', 'point_of_care', 'blood', 1, true, 'Screening for Diabetes Mellitus'),
+  ('diag_hba1c', 'Glycated Hemoglobin (HbA1c)', '4548-4', 'laboratory', 'blood', 12, true, '3-month average blood glucose control'),
+  ('diag_urine_re', 'Urine Routine & Microscopy (Urine R/E)', '24357-6', 'laboratory', 'urine', 2, true, 'Protein, Sugar, Pus cells, RBCs for UTI & renal evaluation'),
+  ('diag_lipid', 'Lipid Profile', '24331-1', 'laboratory', 'blood', 12, true, 'Total Cholesterol, HDL, LDL, Triglycerides'),
+  ('diag_upt', 'Urine Pregnancy Test (UPT)', '2106-3', 'point_of_care', 'urine', 1, true, 'Rapid hCG card test for pregnancy confirmation'),
+  ('diag_xray_chest', 'Chest X-Ray (PA View)', '36554-4', 'radiology', 'none', 6, true, 'Radiological imaging for pulmonary & cardiac pathology'),
+  ('diag_usg_obs', 'Obstetric / Abdominal Ultrasound (USG)', '24604-1', 'radiology', 'none', 2, true, 'Antenatal fetal well-being & abdominal anomaly scan'),
+  ('diag_ecg_12', '12-Lead Electrocardiogram (ECG)', '11524-6', 'cardiology', 'none', 1, true, 'Cardiac rhythm, ischemia, and infarction evaluation'),
+  ('diag_kft_creat', 'Serum Creatinine & Urea (KFT)', '24362-6', 'laboratory', 'blood', 6, true, 'Renal function assessment for hypertension & diabetes'),
+  ('diag_sputum_afb', 'Sputum AFB / GeneXpert (TB)', '89371-9', 'laboratory', 'sputum', 24, true, 'Microbiological detection of Mycobacterium tuberculosis'),
+  ('diag_rdt_malaria', 'Malaria / Dengue Rapid Test (RDT)', '75323-6', 'point_of_care', 'blood', 1, true, 'Point-of-care antigen detection for acute febrile illness')
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.facility_diagnostics (
+  id TEXT PRIMARY KEY,
+  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
+  test_id TEXT NOT NULL REFERENCES public.diagnostic_tests(id) ON DELETE CASCADE,
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  estimated_turnaround_hours INTEGER NOT NULL DEFAULT 24,
+  booking_required BOOLEAN NOT NULL DEFAULT FALSE,
+  price_inr NUMERIC(10,2) NOT NULL DEFAULT 0,
+  last_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (facility_id, test_id)
+);
+
+ALTER TABLE public.facility_diagnostics ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "facility_diagnostics_read" ON public.facility_diagnostics;
+DROP POLICY IF EXISTS "facility_diagnostics_write" ON public.facility_diagnostics;
+CREATE POLICY "facility_diagnostics_read" ON public.facility_diagnostics FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "facility_diagnostics_write" ON public.facility_diagnostics FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_facility_diagnostics_updated_at ON public.facility_diagnostics;
+CREATE TRIGGER trg_facility_diagnostics_updated_at BEFORE UPDATE ON public.facility_diagnostics FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.diagnostic_orders (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
+  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
+  test_id TEXT NOT NULL REFERENCES public.diagnostic_tests(id) ON DELETE RESTRICT,
+  test_name TEXT NOT NULL,
+  ordered_by TEXT NOT NULL,
+  ordering_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
+  destination_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'ORDERED' CHECK (status IN (
+    'ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 
+    'PROCESSING', 'RESULT_AVAILABLE', 'REVIEWED', 'CANCELLED', 'FAILED'
+  )),
+  clinical_indication TEXT NOT NULL,
+  urgency TEXT NOT NULL DEFAULT 'routine' CHECK (urgency IN ('routine', 'urgent', 'emergency')),
+  scheduled_at TIMESTAMPTZ,
+  sample_collected_at TIMESTAMPTZ,
+  sample_collected_by TEXT,
+  results_json JSONB,
+  result_summary TEXT,
+  reported_at TIMESTAMPTZ,
+  reported_by TEXT,
+  reviewed_by TEXT,
+  reviewed_at TIMESTAMPTZ,
+  doctor_notes TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_patient ON public.diagnostic_orders(patient_id);
+CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_dest_facility ON public.diagnostic_orders(destination_facility_id);
+CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_status ON public.diagnostic_orders(status);
+
+ALTER TABLE public.diagnostic_orders ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "diagnostic_orders_read" ON public.diagnostic_orders;
+DROP POLICY IF EXISTS "diagnostic_orders_write" ON public.diagnostic_orders;
+CREATE POLICY "diagnostic_orders_read" ON public.diagnostic_orders FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "diagnostic_orders_write" ON public.diagnostic_orders FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_diagnostic_orders_updated_at ON public.diagnostic_orders;
+CREATE TRIGGER trg_diagnostic_orders_updated_at BEFORE UPDATE ON public.diagnostic_orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- 7. Appointments & OPD Queue
+CREATE TABLE IF NOT EXISTS public.appointments (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  facility_id TEXT NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
+  doctor_id TEXT REFERENCES public.profiles(id) ON DELETE SET NULL,
+  encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
+  referral_id TEXT REFERENCES public.referrals(id) ON DELETE SET NULL,
+  department TEXT NOT NULL DEFAULT 'General Medicine',
+  appointment_type TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (appointment_type IN (
+    'ROUTINE', 'FOLLOW_UP', 'REFERRAL', 'DIAGNOSTIC', 'EMERGENCY'
+  )),
+  status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN (
+    'REQUESTED', 'SCHEDULED', 'CHECKED_IN', 'WAITING', 'CALLED', 
+    'IN_CONSULTATION', 'COMPLETED', 'NO_SHOW', 'CANCELLED'
+  )),
+  scheduled_at TIMESTAMPTZ NOT NULL,
+  checked_in_at TIMESTAMPTZ,
+  called_at TIMESTAMPTZ,
+  consultation_started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  notes TEXT,
+  queue_number INTEGER,
+  estimated_wait_minutes INTEGER,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_appointments_patient ON public.appointments(patient_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_facility ON public.appointments(facility_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_scheduled_at ON public.appointments(scheduled_at);
+CREATE INDEX IF NOT EXISTS idx_appointments_status ON public.appointments(status);
+
+ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "appointments_read" ON public.appointments;
+DROP POLICY IF EXISTS "appointments_write" ON public.appointments;
+CREATE POLICY "appointments_read" ON public.appointments FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "appointments_write" ON public.appointments FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_appointments_updated_at ON public.appointments;
+CREATE TRIGGER trg_appointments_updated_at BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 -- ==============================================================================
 -- 6. SECURE ROLE-AWARE PIN RESET & CREDENTIAL RECOVERY (20260904000007)
 -- ==============================================================================
 
 -- A. HARDEN public.auth_user_role() TO STRICTLY FAIL CLOSED
 CREATE OR REPLACE FUNCTION public.auth_user_role()
-RETURNS TEXT AS $$
+RETURNS TEXT
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
 DECLARE
   v_role TEXT;
 BEGIN
@@ -953,7 +667,7 @@ BEGIN
   -- 4. Strict fail-closed: Unrecognized identity returns NULL
   RETURN NULL;
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public;
+$$;
 
 REVOKE ALL ON FUNCTION public.auth_user_role() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.auth_user_role() TO authenticated, service_role, anon;
@@ -974,7 +688,11 @@ CREATE OR REPLACE FUNCTION public.reset_patient_pin_rpc(
   new_pin_salt TEXT,
   reset_reason TEXT DEFAULT NULL
 )
-RETURNS JSONB AS $$
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 DECLARE
   v_caller_id UUID;
   v_caller_role TEXT;
@@ -1111,8 +829,166 @@ BEGIN
     'credentialVersion', v_new_version
   );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$;
 
 REVOKE ALL ON FUNCTION public.reset_patient_pin_rpc(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reset_patient_pin_rpc(TEXT, TEXT, TEXT, TEXT) TO authenticated, service_role;
+
+-- ============================================================================
+-- Migration: Diagnostic Report Attachments, Care Episodes & Verification Parity
+-- Date: 2026-09-05
+-- ============================================================================
+
+-- A. Ensure public.care_episodes exists before foreign key references
+CREATE TABLE IF NOT EXISTS public.care_episodes (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'RESOLVED', 'CLOSED', 'CANCELLED')),
+  severity TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (severity IN ('ROUTINE', 'MODERATE', 'HIGH', 'EMERGENCY')),
+  care_program TEXT NOT NULL DEFAULT 'GENERAL' CHECK (care_program IN ('GENERAL', 'MATERNAL', 'CHILD', 'NCD', 'INFECTIOUS_DISEASE')),
+  primary_care_need TEXT,
+  access_barriers JSONB DEFAULT '[]'::jsonb,
+  current_blocker TEXT NOT NULL DEFAULT 'WAITING_FOR_PATIENT',
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  closed_at TIMESTAMPTZ,
+  created_by TEXT NOT NULL,
+  created_by_role TEXT NOT NULL,
+  facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_care_episodes_patient ON public.care_episodes(patient_id);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_status ON public.care_episodes(status);
+CREATE INDEX IF NOT EXISTS idx_care_episodes_program ON public.care_episodes(care_program);
+
+ALTER TABLE public.care_episodes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "care_episodes_read" ON public.care_episodes;
+DROP POLICY IF EXISTS "care_episodes_write" ON public.care_episodes;
+CREATE POLICY "care_episodes_read" ON public.care_episodes FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "care_episodes_write" ON public.care_episodes FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_care_episodes_updated_at ON public.care_episodes;
+CREATE TRIGGER trg_care_episodes_updated_at BEFORE UPDATE ON public.care_episodes FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- B. Ensure public.asha_tasks exists
+CREATE TABLE IF NOT EXISTS public.asha_tasks (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  care_episode_id TEXT NOT NULL REFERENCES public.care_episodes(id) ON DELETE CASCADE,
+  assigned_by TEXT NOT NULL,
+  assigned_to TEXT NOT NULL,
+  task_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  instructions TEXT,
+  priority TEXT NOT NULL DEFAULT 'ROUTINE' CHECK (priority IN ('ROUTINE', 'URGENT', 'HIGH')),
+  due_at TIMESTAMPTZ NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'OVERDUE')),
+  completed_at TIMESTAMPTZ,
+  source_encounter_id TEXT REFERENCES public.encounters(id) ON DELETE SET NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_assigned_to ON public.asha_tasks(assigned_to);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_patient ON public.asha_tasks(patient_id);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_episode ON public.asha_tasks(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_status ON public.asha_tasks(status);
+CREATE INDEX IF NOT EXISTS idx_asha_tasks_due ON public.asha_tasks(due_at);
+
+ALTER TABLE public.asha_tasks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "asha_tasks_read" ON public.asha_tasks;
+DROP POLICY IF EXISTS "asha_tasks_write" ON public.asha_tasks;
+CREATE POLICY "asha_tasks_read" ON public.asha_tasks FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "asha_tasks_write" ON public.asha_tasks FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_asha_tasks_updated_at ON public.asha_tasks;
+CREATE TRIGGER trg_asha_tasks_updated_at BEFORE UPDATE ON public.asha_tasks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- C. Ensure baseline diagnostic catalog exists and is seeded
+CREATE TABLE IF NOT EXISTS public.diagnostic_tests (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT,
+  category TEXT NOT NULL CHECK (category IN ('laboratory', 'radiology', 'cardiology', 'point_of_care')),
+  sample_type TEXT,
+  standard_turnaround_hours INTEGER NOT NULL DEFAULT 24,
+  is_common BOOLEAN NOT NULL DEFAULT TRUE,
+  description TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.diagnostic_tests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "diagnostic_tests_read" ON public.diagnostic_tests;
+DROP POLICY IF EXISTS "diagnostic_tests_write" ON public.diagnostic_tests;
+CREATE POLICY "diagnostic_tests_read" ON public.diagnostic_tests FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "diagnostic_tests_write" ON public.diagnostic_tests FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+INSERT INTO public.diagnostic_tests (id, name, code, category, sample_type, standard_turnaround_hours, is_common, description)
+VALUES
+  ('diag_cbc', 'Complete Blood Count (CBC / Hemogram)', '58410-2', 'laboratory', 'blood', 4, true, 'Hb, TLC, DLC, Platelet count for anemia & infection'),
+  ('diag_fbg', 'Fasting Blood Glucose (FBG)', '1558-6', 'point_of_care', 'blood', 1, true, 'Screening for Diabetes Mellitus'),
+  ('diag_hba1c', 'Glycated Hemoglobin (HbA1c)', '4548-4', 'laboratory', 'blood', 12, true, '3-month average blood glucose control'),
+  ('diag_urine_re', 'Urine Routine & Microscopy (Urine R/E)', '24357-6', 'laboratory', 'urine', 2, true, 'Protein, Sugar, Pus cells, RBCs for UTI & renal evaluation'),
+  ('diag_lipid', 'Lipid Profile', '24331-1', 'laboratory', 'blood', 12, true, 'Total Cholesterol, HDL, LDL, Triglycerides'),
+  ('diag_upt', 'Urine Pregnancy Test (UPT)', '2106-3', 'point_of_care', 'urine', 1, true, 'Rapid hCG card test for pregnancy confirmation'),
+  ('diag_xray_chest', 'Chest X-Ray (PA View)', '36554-4', 'radiology', 'none', 6, true, 'Radiological imaging for pulmonary & cardiac pathology'),
+  ('diag_usg_obs', 'Obstetric / Abdominal Ultrasound (USG)', '24604-1', 'radiology', 'none', 2, true, 'Antenatal fetal well-being & abdominal anomaly scan'),
+  ('diag_ecg_12', '12-Lead Electrocardiogram (ECG)', '11524-6', 'cardiology', 'none', 1, true, 'Cardiac rhythm, ischemia, and infarction evaluation'),
+  ('diag_kft_creat', 'Serum Creatinine & Urea (KFT)', '24362-6', 'laboratory', 'blood', 6, true, 'Renal function assessment for hypertension & diabetes'),
+  ('diag_sputum_afb', 'Sputum AFB / GeneXpert (TB)', '89371-9', 'laboratory', 'sputum', 24, true, 'Microbiological detection of Mycobacterium tuberculosis'),
+  ('diag_rdt_malaria', 'Malaria / Dengue Rapid Test (RDT)', '75323-6', 'point_of_care', 'blood', 1, true, 'Point-of-care antigen detection for acute febrile illness')
+ON CONFLICT (id) DO NOTHING;
+
+-- D. Extend public.clinical_documents
+ALTER TABLE public.clinical_documents
+  ADD COLUMN IF NOT EXISTS diagnostic_order_id TEXT REFERENCES public.diagnostic_orders(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS uploaded_role TEXT NOT NULL DEFAULT 'PATIENT',
+  ADD COLUMN IF NOT EXISTS report_date TEXT,
+  ADD COLUMN IF NOT EXISTS source_facility_id TEXT REFERENCES public.facilities(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS source_facility_name TEXT,
+  ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'NOT_VERIFIED',
+  ADD COLUMN IF NOT EXISTS attachment_group_id TEXT,
+  ADD COLUMN IF NOT EXISTS notes TEXT;
+
+-- Make encounter_id nullable if it had a NOT NULL constraint
+ALTER TABLE public.clinical_documents ALTER COLUMN encounter_id DROP NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_clinical_documents_diag ON public.clinical_documents(diagnostic_order_id);
+CREATE INDEX IF NOT EXISTS idx_clinical_documents_ep ON public.clinical_documents(care_episode_id);
+
+-- D. Extend public.diagnostic_orders
+ALTER TABLE public.diagnostic_orders
+  ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS cancellation_reason TEXT,
+  ADD COLUMN IF NOT EXISTS verified_by TEXT,
+  ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS result_source TEXT;
+
+-- Update status check constraint to include all canonical statuses
+ALTER TABLE public.diagnostic_orders DROP CONSTRAINT IF EXISTS diagnostic_orders_status_check;
+ALTER TABLE public.diagnostic_orders ADD CONSTRAINT diagnostic_orders_status_check CHECK (status IN (
+  'ORDERED', 'SCHEDULED', 'SAMPLE_PENDING', 'SAMPLE_COLLECTED', 
+  'PROCESSING', 'RESULT_AVAILABLE', 'VERIFIED', 'REVIEWED', 
+  'ACTIONED', 'CANCELLED', 'FAILED', 'UNABLE_TO_COMPLETE'
+));
+
+-- E. Extend other clinical entities with care_episode_id
+ALTER TABLE public.encounters ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL;
+ALTER TABLE public.prescriptions ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL;
+ALTER TABLE public.referrals ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL;
+ALTER TABLE public.followups ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL;
+ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS care_episode_id TEXT REFERENCES public.care_episodes(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_encounters_care_episode ON public.encounters(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_prescriptions_care_episode ON public.prescriptions(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_referrals_care_episode ON public.referrals(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_diagnostic_orders_care_episode ON public.diagnostic_orders(care_episode_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_care_episode ON public.appointments(care_episode_id);
+
+
 

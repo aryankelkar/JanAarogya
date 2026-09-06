@@ -171,7 +171,9 @@ export const DiagnosticReportAttachmentModal: React.FC<DiagnosticReportAttachmen
       const normalizedUploadedRole: 'PATIENT' | 'ASHA' | 'DOCTOR' =
         actorRole === 'doctor' ? 'DOCTOR' : actorRole === 'asha' ? 'ASHA' : 'PATIENT';
 
-      const effectiveCareEpisodeId = careEpisodeId || diagnosticOrder.careEpisodeId;
+      const rawEpisodeId = careEpisodeId || diagnosticOrder.careEpisodeId;
+      const effectiveCareEpisodeId =
+        rawEpisodeId && rawEpisodeId !== 'legacy_records' ? rawEpisodeId : undefined;
       const effectiveEncounterId = encounterId || diagnosticOrder.encounterId;
 
       logger.info('DiagnosticReportAttachmentModal', 'Persisting diagnostic report attachment', {

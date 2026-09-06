@@ -258,7 +258,7 @@ export const DiagnosticOrderDetailScreen: React.FC<DiagnosticOrderDetailScreenPr
         onBack={onBack}
       />
 
-      <ScreenContainer hasStickyBottom>
+      <ScreenContainer scrollable={false} hasStickyBottom style={{ flex: 1 }}>
         <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
           {/* 1. Status Stepper Pipeline */}
           <View style={styles.stepperCard}>
