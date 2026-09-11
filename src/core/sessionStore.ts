@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { UserRole, LanguageCode } from '../types/domain';
 
 export type SyncState = 'idle' | 'syncing' | 'success' | 'partial_failure' | 'failed' | 'offline';
+export type AuthStatus = 'BOOTSTRAPPING' | 'AUTHENTICATED' | 'UNAUTHENTICATED' | 'SIGNING_OUT' | 'AUTH_ERROR';
 
 export interface SyncStats {
   pushed: number;
@@ -21,6 +22,8 @@ export interface SyncStats {
 interface SessionStore {
   currentRole: UserRole;
   isAuthenticated: boolean;
+  authStatus: AuthStatus;
+  sessionEpoch: number;
   userId: string | null;
   userName: string | null;
   facilityId: string | null;
@@ -39,6 +42,8 @@ interface SessionStore {
   lastSyncStats: SyncStats | null;
   staffIdentifier: string | null;
   setRole: (role: UserRole) => void;
+  setAuthStatus: (status: AuthStatus) => void;
+  incrementSessionEpoch: () => number;
   setAuthenticated: (isAuth: boolean, userId?: string | null) => void;
   setUserProfile: (profile: {
     id: string;
@@ -64,9 +69,11 @@ interface SessionStore {
   resetSession: () => void;
 }
 
-export const useSessionStore = create<SessionStore>((set) => ({
+export const useSessionStore = create<SessionStore>((set, get) => ({
   currentRole: 'asha',
   isAuthenticated: false,
+  authStatus: 'BOOTSTRAPPING',
+  sessionEpoch: 1,
   userId: null,
   userName: null,
   facilityId: null,
@@ -85,9 +92,16 @@ export const useSessionStore = create<SessionStore>((set) => ({
   lastSyncStats: null,
   staffIdentifier: null,
   setRole: (role: UserRole) => set({ currentRole: role }),
+  setAuthStatus: (authStatus: AuthStatus) => set({ authStatus }),
+  incrementSessionEpoch: () => {
+    const nextEpoch = get().sessionEpoch + 1;
+    set({ sessionEpoch: nextEpoch });
+    return nextEpoch;
+  },
   setAuthenticated: (isAuthenticated: boolean, userId: string | null = null) =>
     set((state) => ({
       isAuthenticated,
+      authStatus: isAuthenticated ? 'AUTHENTICATED' : 'UNAUTHENTICATED',
       userId,
       userName: isAuthenticated ? state.userName : null,
       facilityId: isAuthenticated ? state.facilityId : null,
@@ -109,6 +123,7 @@ export const useSessionStore = create<SessionStore>((set) => ({
       staffIdentifier: profile.staffIdentifier || state.staffIdentifier || null,
       activePatientId: profile.role === 'patient' ? (state.activePatientId || profile.id) : null,
       isAuthenticated: true,
+      authStatus: 'AUTHENTICATED',
     })),
   setActivePatientId: (activePatientId: string | null) => set({ activePatientId }),
   setFacilityId: (facilityId: string | null) => set({ facilityId }),
@@ -126,7 +141,9 @@ export const useSessionStore = create<SessionStore>((set) => ({
   setSyncStatusMessage: (syncStatusMessage: string | null) => set({ syncStatusMessage }),
   setLastSyncStats: (lastSyncStats: SyncStats | null) => set({ lastSyncStats }),
   resetSession: () =>
-    set({
+    set((state) => ({
+      sessionEpoch: state.sessionEpoch + 1,
+      authStatus: 'UNAUTHENTICATED',
       isAuthenticated: false,
       userId: null,
       userName: null,
@@ -135,11 +152,12 @@ export const useSessionStore = create<SessionStore>((set) => ({
       assignedBlock: null,
       administrativeScope: null,
       activePatientId: null,
+      staffIdentifier: null,
       syncState: 'idle',
       pendingSyncCount: 0,
       conflictCount: 0,
       permanentErrorCount: 0,
       syncStatusMessage: null,
       lastSyncStats: null,
-    }),
+    })),
 }));

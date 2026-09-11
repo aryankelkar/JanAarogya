@@ -8,15 +8,18 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { logger } from '../core/logger';
 import { colors, spacing, typography, layout } from '../core/theme';
+import { sessionStateRepository } from '../storage/repositories/sessionStateRepository';
 
 interface Props {
   children: ReactNode;
+  onReset?: () => void;
 }
 
 interface State {
   hasError: boolean;
   error: Error | null;
   errorInfo: ErrorInfo | null;
+  recoveryKey: number;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -24,9 +27,10 @@ export class ErrorBoundary extends Component<Props, State> {
     hasError: false,
     error: null,
     errorInfo: null,
+    recoveryKey: 0,
   };
 
-  public static getDerivedStateFromError(error: Error): State {
+  public static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error, errorInfo: null };
   }
 
@@ -36,10 +40,27 @@ export class ErrorBoundary extends Component<Props, State> {
       componentStack: errorInfo.componentStack,
     });
     this.setState({ errorInfo });
+
+    // Persist diagnostic crash details safely in local SQLite
+    sessionStateRepository.recordSessionError(error, errorInfo.componentStack || undefined).catch((err) => {
+      logger.warn('ErrorBoundary', 'Notice recording session error', { error: String(err) });
+    });
   }
 
   private handleReset = () => {
-    this.setState({ hasError: false, error: null, errorInfo: null });
+    if (this.props.onReset) {
+      try {
+        this.props.onReset();
+      } catch (err) {
+        logger.warn('ErrorBoundary', 'onReset callback error', { error: String(err) });
+      }
+    }
+    this.setState((prev) => ({
+      hasError: false,
+      error: null,
+      errorInfo: null,
+      recoveryKey: prev.recoveryKey + 1,
+    }));
   };
 
   public render() {
@@ -75,7 +96,11 @@ export class ErrorBoundary extends Component<Props, State> {
       );
     }
 
-    return this.props.children;
+    return (
+      <React.Fragment key={this.state.recoveryKey}>
+        {this.props.children}
+      </React.Fragment>
+    );
   }
 }
 

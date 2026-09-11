@@ -414,6 +414,8 @@ export const syncQueueRepository = {
     if (userId) {
       query += ` AND (user_id = ? OR user_id IS NULL)`;
       params.push(userId);
+    } else {
+      query += ` AND user_id IS NULL`;
     }
 
     query += ` ORDER BY id ASC LIMIT ?;`;

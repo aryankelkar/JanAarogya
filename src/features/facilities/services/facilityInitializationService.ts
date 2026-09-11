@@ -18,6 +18,7 @@ import {
   MAHARASHTRA_FACILITY_CAPABILITIES_DATA,
   MAHARASHTRA_FACILITY_CAPACITY_BASELINE_DATA,
 } from '../../../core/maharashtraFacilityData';
+import { resolveFacilityId } from '../../../core/facilityIdentity';
 import { logger } from '../../../core/logger';
 
 export interface FacilityCatalogueInitResult {
@@ -165,19 +166,42 @@ async function executeCatalogueInitialization(caller: string): Promise<FacilityC
     });
     logger.info('FacilityCatalogueInit', `[DEV_TRACE] STAGE 1/3: Facilities committed txState="COMMITTED_FACILITIES"`);
 
+    // Verify parent facilities in SQLite before child capability ingestion
+    const existingFacilities = await db.getAllAsync<{ id: string }>('SELECT id FROM facilities;');
+    const existingFacilityIdSet = new Set(existingFacilities.map((f) => f.id));
+
     // STAGE 2: CAPABILITIES (FK depends on facilities)
     logger.info('FacilityCatalogueInit', `[DEV_TRACE] STAGE 2/3: Ingesting ${MAHARASHTRA_FACILITY_CAPABILITIES_DATA.length} capabilities txState="BEGIN_CAPABILITIES"`);
     const nowIso = new Date().toISOString();
     await db.withTransactionAsync(async () => {
       for (const item of MAHARASHTRA_FACILITY_CAPABILITIES_DATA) {
-        const id = `cap_${item.facilityId}_${item.code.toLowerCase()}`;
+        const canonicalFacilityId = resolveFacilityId(item.facilityId);
+        const id = `cap_${canonicalFacilityId}_${item.code.toLowerCase()}`;
+
+        // Invariant: Verify parent exists before insertion to ensure strict FK compliance
+        if (!existingFacilityIdSet.has(canonicalFacilityId)) {
+          const errDetails = {
+            capabilityId: id,
+            facilityId: item.facilityId,
+            canonicalFacilityId,
+            sourceDataset: 'MAHARASHTRA_FACILITY_CAPABILITIES_DATA',
+            version: '1.0.0',
+            type: item.type,
+            code: item.code,
+          };
+          logger.error('FacilityCatalogueInit', 'CRITICAL FOREIGN KEY ORPHAN INVARIANT VIOLATION', errDetails);
+          throw new Error(
+            `Orphan capability detected: Capability ${id} references non-existent parent facility ${canonicalFacilityId} (raw: ${item.facilityId}). Aborting initialization to preserve relational integrity.`
+          );
+        }
+
         await db.runAsync(
           `INSERT OR REPLACE INTO facility_capabilities (
             id, facility_id, capability_type, capability_code, available,
             source_url, source_date, verified_at, version, created_at, updated_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?);`,
           id,
-          item.facilityId,
+          canonicalFacilityId,
           item.type,
           item.code,
           item.available ? 1 : 0,
@@ -198,20 +222,26 @@ async function executeCatalogueInitialization(caller: string): Promise<FacilityC
 
     await db.withTransactionAsync(async () => {
       for (const item of MAHARASHTRA_FACILITY_CAPACITY_BASELINE_DATA) {
-        const id = `cap_${item.facilityId}_${item.capacityType.toLowerCase()}`;
+        const canonicalFacilityId = resolveFacilityId(item.facilityId);
+        if (!existingFacilityIdSet.has(canonicalFacilityId)) {
+          logger.warn('FacilityCatalogueInit', `Skipping capacity baseline for missing parent facility: ${canonicalFacilityId}`);
+          continue;
+        }
+
+        const id = `cap_${canonicalFacilityId}_${item.capacityType.toLowerCase()}`;
         let reportedAvailable: number | null = null;
         let status = 'UNKNOWN';
         let receivingStatus = 'UNKNOWN';
         let reportedAt = item.baselineDate || '2026-08-01T00:00:00Z';
         let reportedBy: string | null = null;
 
-        if (item.facilityId === 'fac_karjat_sdh' && item.capacityType === 'GENERAL_BED') {
+        if (canonicalFacilityId === 'fac_karjat_sdh' && item.capacityType === 'GENERAL_BED') {
           reportedAvailable = 8;
           status = 'AVAILABLE';
           receivingStatus = 'ACCEPTING';
           reportedAt = karjatReportedAt;
           reportedBy = 'DOC-MH-PUN-001';
-        } else if (item.facilityId === 'fac_alibag_dh' && item.capacityType === 'ICU_BED') {
+        } else if (canonicalFacilityId === 'fac_alibag_dh' && item.capacityType === 'ICU_BED') {
           reportedAvailable = 3;
           status = 'AVAILABLE';
           receivingStatus = 'ACCEPTING';
@@ -219,25 +249,29 @@ async function executeCatalogueInitialization(caller: string): Promise<FacilityC
           reportedBy = 'DOC-ALIBAG-002';
         }
 
+        const occupied = 0;
+        const reserved = 0;
+        const blocked = 0;
+        const available = reportedAvailable !== null ? reportedAvailable : Math.max(0, item.total - occupied - reserved - blocked);
+
         await db.runAsync(
           `INSERT OR REPLACE INTO facility_capacity (
             id, facility_id, capacity_type, total, occupied, reserved, blocked,
             reported_available, status, receiving_status, reported_at, reported_by,
             source, version, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?);`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'official_dmer_audit', 1, ?, ?);`,
           id,
-          item.facilityId,
+          canonicalFacilityId,
           item.capacityType,
           item.total,
-          0,
-          0,
-          0,
-          reportedAvailable ?? 0,
+          occupied,
+          reserved,
+          blocked,
+          available,
           status,
           receivingStatus,
           reportedAt,
           reportedBy,
-          reportedAvailable !== null ? 'facility_staff' : 'administrative_baseline',
           nowIso,
           nowIso
         );

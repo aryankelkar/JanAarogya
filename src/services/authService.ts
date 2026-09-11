@@ -739,6 +739,7 @@ export const authService = {
    */
   async signOut(): Promise<void> {
     try {
+      restoreSessionPromise = null;
       await clearSecureSession();
       await patientAuthService.signOut();
       await supabase.auth.signOut();

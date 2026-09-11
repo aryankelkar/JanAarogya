@@ -5,7 +5,7 @@
  * and shared-family-phone profile disambiguation.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { authService } from '../../../services/authService';
 import { useSessionStore } from '../../../core/sessionStore';
 import { initialCloudHydrationService } from '../../sync/services/initialCloudHydrationService';
@@ -21,7 +21,6 @@ import { logger } from '../../../core/logger';
 
 export function useAuth() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Shared-family phone disambiguation state
@@ -29,7 +28,9 @@ export function useAuth() {
   const [matchedPatients, setMatchedPatients] = useState<Patient[]>([]);
   const [pendingPhone, setPendingPhone] = useState<string>('');
 
+  const authStatus = useSessionStore((state) => state.authStatus);
   const isAuthenticated = useSessionStore((state) => state.isAuthenticated);
+  const isInitializing = authStatus === 'BOOTSTRAPPING';
   const currentRole = useSessionStore((state) => state.currentRole);
   const userId = useSessionStore((state) => state.userId);
   const userName = useSessionStore((state) => state.userName);
@@ -41,12 +42,21 @@ export function useAuth() {
   const resetSession = useSessionStore((state) => state.resetSession);
 
   /**
-   * Check for an existing session on app startup.
+   * Check for an existing session.
+   * Authoritatively called once during application bootstrap (App.tsx).
+   * Safe for manual invocation; never auto-triggered by child screen mounts.
    */
   const restoreSession = useCallback(async () => {
-    setIsInitializing(true);
+    const currentEpoch = useSessionStore.getState().sessionEpoch;
     try {
       const response = await authService.restoreSession();
+
+      // Discard result if session epoch changed during async evaluation
+      if (useSessionStore.getState().sessionEpoch !== currentEpoch) {
+        logger.info('useAuth', 'Discarding restoreSession result due to session epoch change');
+        return;
+      }
+
       if (response.user && response.token) {
         setUserProfile({
           id: response.user.id,
@@ -73,26 +83,30 @@ export function useAuth() {
       }
     } catch (err) {
       logger.error('useAuth', 'Failed during session restoration', { error: String(err) });
-      setAuthenticated(false, null);
-      setActivePatientId(null);
-    } finally {
-      setIsInitializing(false);
+      // Transient failures must not wipe previously valid credentials
+      if (!useSessionStore.getState().isAuthenticated) {
+        useSessionStore.getState().setAuthStatus('AUTH_ERROR');
+      }
     }
   }, [setUserProfile, setLanguage, setAuthenticated, setActivePatientId]);
-
-  useEffect(() => {
-    restoreSession();
-  }, [restoreSession]);
 
   /**
    * OPTION A: Patient ID (JA-RG-XXXXXX) + 6-digit PIN login.
    */
   const loginWithPatientId = async (input: PatientIdAuthInput): Promise<boolean> => {
+    const currentEpoch = useSessionStore.getState().sessionEpoch;
     setIsLoading(true);
     setAuthError(null);
     setRequiresFamilySelection(false);
     try {
       const response = await authService.signInWithPatientId(input);
+
+      // Discard mutation if epoch changed during async resolution
+      if (useSessionStore.getState().sessionEpoch !== currentEpoch) {
+        logger.info('useAuth', 'Discarding loginWithPatientId result due to session epoch change');
+        return false;
+      }
+
       if (response.error || !response.user) {
         setAuthError(response.error ?? 'Authentication failed');
         return false;
@@ -140,11 +154,18 @@ export function useAuth() {
     requiresFamilySelection?: boolean;
     matchedPatients?: Patient[];
   }> => {
+    const currentEpoch = useSessionStore.getState().sessionEpoch;
     setIsLoading(true);
     setAuthError(null);
     setRequiresFamilySelection(false);
     try {
       const response = await authService.signInWithPhoneAndPin(input);
+
+      // Discard mutation if epoch changed during async resolution
+      if (useSessionStore.getState().sessionEpoch !== currentEpoch) {
+        logger.info('useAuth', 'Discarding loginWithPhoneAndPin result due to session epoch change');
+        return { success: false };
+      }
 
       if (response.error) {
         setAuthError(response.error);
@@ -205,10 +226,18 @@ export function useAuth() {
    * Select a specific family member profile on shared household phone.
    */
   const selectFamilyMember = async (patientId: string): Promise<boolean> => {
+    const currentEpoch = useSessionStore.getState().sessionEpoch;
     setIsLoading(true);
     setAuthError(null);
     try {
       const response = await authService.confirmFamilyMemberSelection(patientId, pendingPhone);
+
+      // Discard mutation if epoch changed during async resolution
+      if (useSessionStore.getState().sessionEpoch !== currentEpoch) {
+        logger.info('useAuth', 'Discarding selectFamilyMember result due to session epoch change');
+        return false;
+      }
+
       if (response.error || !response.user) {
         setAuthError(response.error ?? 'Could not open selected profile');
         return false;
@@ -260,10 +289,18 @@ export function useAuth() {
    * Dedicated Staff Authentication helper.
    */
   const signInStaff = async (input: { identifier: string; password: string; requiredRole?: any }): Promise<boolean> => {
+    const currentEpoch = useSessionStore.getState().sessionEpoch;
     setIsLoading(true);
     setAuthError(null);
     try {
       const response = await authService.signInStaff(input);
+
+      // Discard mutation if epoch changed during async resolution
+      if (useSessionStore.getState().sessionEpoch !== currentEpoch) {
+        logger.info('useAuth', 'Discarding signInStaff result due to session epoch change');
+        return false;
+      }
+
       if (response.error || !response.user) {
         setAuthError(response.error ?? 'Authentication failed');
         return false;
@@ -357,10 +394,18 @@ export function useAuth() {
    * Register a new user profile.
    */
   const register = async (input: UserRegistrationInput): Promise<boolean> => {
+    const currentEpoch = useSessionStore.getState().sessionEpoch;
     setIsLoading(true);
     setAuthError(null);
     try {
       const response = await authService.registerUser(input);
+
+      // Discard mutation if epoch changed during async resolution
+      if (useSessionStore.getState().sessionEpoch !== currentEpoch) {
+        logger.info('useAuth', 'Discarding register result due to session epoch change');
+        return false;
+      }
+
       if (response.error || !response.user) {
         setAuthError(response.error ?? 'Registration failed');
         return false;
@@ -387,10 +432,12 @@ export function useAuth() {
   };
 
   /**
-   * Universal Sign Out.
+   * Universal Sign Out with strict epoch invalidation.
    */
   const logout = async () => {
     setIsLoading(true);
+    useSessionStore.getState().setAuthStatus('SIGNING_OUT');
+    useSessionStore.getState().incrementSessionEpoch();
     try {
       await authService.signOut();
       resetSession();
@@ -427,6 +474,7 @@ export function useAuth() {
     loginAsAdmin,
     signInStaff,
     register,
+    restoreSession,
     logout,
   };
 }

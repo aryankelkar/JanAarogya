@@ -6,6 +6,7 @@
 export * from './database';
 export * from './schema';
 export * from './migrations';
+export * from './referenceData';
 export * from './repositories/syncQueueRepository';
 export * from './repositories/facilityRepository';
 export * from './repositories/accountPatientRepository';

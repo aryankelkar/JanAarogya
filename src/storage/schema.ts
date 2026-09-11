@@ -1004,5 +1004,42 @@ CREATE TABLE IF NOT EXISTS teleconsultation_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_teleconsult_patient ON teleconsultation_sessions(patient_id);
 
+-- Durable Local Workflow Drafts
+CREATE TABLE IF NOT EXISTS workflow_drafts (
+  id TEXT PRIMARY KEY,
+  workflow_type TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  account_id TEXT,
+  facility_id TEXT,
+  draft_data TEXT NOT NULL,
+  checkpoint_step INTEGER NOT NULL DEFAULT 1,
+  step_name TEXT,
+  entity_id TEXT,
+  status TEXT NOT NULL DEFAULT 'DRAFT',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_workflow_drafts_user_role ON workflow_drafts(user_id, role, workflow_type);
+CREATE INDEX IF NOT EXISTS idx_workflow_drafts_status ON workflow_drafts(status);
+
+-- Persistent Application Session State & Recovery Tracking
+CREATE TABLE IF NOT EXISTS app_session_state (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  user_id TEXT,
+  role TEXT,
+  current_route TEXT,
+  workflow_type TEXT,
+  active_draft_id TEXT,
+  checkpoint TEXT,
+  last_heartbeat TEXT NOT NULL,
+  clean_shutdown INTEGER NOT NULL DEFAULT 0,
+  last_error_category TEXT,
+  last_error_message TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 `;
+
 

@@ -534,7 +534,7 @@ export const MAHARASHTRA_VERIFIED_FACILITY_DATA: RawFacilityImportRecord[] = [
     "sourceName": "Maharashtra Public Health Department"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "facilityCode": "DHS-MH-LEGACY-fac_rgd_gmc_alibag",
     "name": "Government Medical College & Attached District Civil Hospital Alibag",
     "officialName": "Government Medical College & Attached District Civil Hospital Alibag",
@@ -556,7 +556,7 @@ export const MAHARASHTRA_VERIFIED_FACILITY_DATA: RawFacilityImportRecord[] = [
     "coordinateConfidence": "HIGH",
     "phone": "02141-222024",
     "emergencyPhone": "108",
-    "email": "fac_rgd_gmc_alibag@health.maharashtra.gov.in",
+    "email": "fac_alibag_dh@health.maharashtra.gov.in",
     "bedCapacity": 30,
     "emergencyAvailable": true,
     "telemedicineAvailable": true,
@@ -8539,7 +8539,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SERVICE",
     "code": "EMERGENCY",
     "available": true,
@@ -8548,7 +8548,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SERVICE",
     "code": "GENERAL_INPATIENT",
     "available": true,
@@ -8557,7 +8557,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SERVICE",
     "code": "MEDICINE",
     "available": true,
@@ -8566,7 +8566,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SERVICE",
     "code": "ICU_CARE",
     "available": true,
@@ -8575,7 +8575,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SPECIALTY",
     "code": "GENERAL_MEDICINE",
     "available": true,
@@ -8584,7 +8584,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SPECIALTY",
     "code": "SURGERY",
     "available": true,
@@ -8593,7 +8593,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "SPECIALTY",
     "code": "ORTHOPEDICS",
     "available": true,
@@ -8602,7 +8602,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "BED_TYPE",
     "code": "GENERAL_BED",
     "available": true,
@@ -8611,7 +8611,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "BED_TYPE",
     "code": "ICU_BED",
     "available": true,
@@ -8620,7 +8620,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "RESOURCE",
     "code": "VENTILATOR",
     "available": true,
@@ -8629,7 +8629,7 @@ export const MAHARASHTRA_FACILITY_CAPABILITIES_DATA: FacilityCapabilitySeedRecor
     "verifiedAt": "2026-08-28T10:00:00Z"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "type": "RESOURCE",
     "code": "DIALYSIS",
     "available": true,
@@ -21610,14 +21610,14 @@ export const MAHARASHTRA_FACILITY_CAPACITY_BASELINE_DATA: FacilityCapacityBaseli
     "sourceUrl": "https://nhm.maharashtra.gov.in"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "capacityType": "GENERAL_BED",
     "total": 300,
     "baselineDate": "2026-08-01",
     "sourceUrl": "https://dmer.maharashtra.gov.in"
   },
   {
-    "facilityId": "fac_rgd_gmc_alibag",
+    "facilityId": "fac_alibag_dh",
     "capacityType": "ICU_BED",
     "total": 30,
     "baselineDate": "2026-08-01",

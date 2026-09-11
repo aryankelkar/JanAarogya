@@ -4,15 +4,19 @@
  */
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity, Platform, LogBox } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity, Platform, LogBox, AppState, AppStateStatus } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import './src/core/i18n'; // Initialize i18n
 import { RootNavigator } from './src/core/navigation/RootNavigator';
-import { runMigrations } from './src/storage';
-import { ensureFacilityCatalogueInitialized } from './src/features/facilities/services/facilityInitializationService';
+import { runMigrations, initializeReferenceData } from './src/storage';
 import { networkService } from './src/services/networkService';
 import { syncSchedulerService } from './src/features/sync/services/syncSchedulerService';
+import { authService } from './src/services/authService';
+import { useSessionStore } from './src/core/sessionStore';
+import { sessionStateRepository } from './src/storage/repositories/sessionStateRepository';
+import { workflowDraftRepository, WorkflowDraft } from './src/storage/repositories/workflowDraftRepository';
+import { DraftRecoveryModal } from './src/components/DraftRecoveryModal';
 import { logger } from './src/core/logger';
 import { colors, spacing, typography, layout } from './src/core/theme';
 import { AppIcon } from './src/components/icons/AppIcon';
@@ -31,11 +35,25 @@ LogBox.ignoreLogs([
 export default function App() {
   const [isDbReady, setIsDbReady] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
+  const [interruptedDraft, setInterruptedDraft] = useState<WorkflowDraft | null>(null);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'Jan-Aarogya';
     }
+  }, []);
+
+  // Track app background/active transitions for session heartbeat and clean shutdown
+  useEffect(() => {
+    const handleAppStateChange = (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        sessionStateRepository.recordHeartbeat().catch(() => {});
+      } else if (nextState === 'background') {
+        sessionStateRepository.setCleanShutdown().catch(() => {});
+      }
+    };
+    const sub = AppState.addEventListener('change', handleAppStateChange);
+    return () => sub.remove();
   }, []);
 
   const initServices = useCallback(async () => {
@@ -44,14 +62,62 @@ export default function App() {
     logger.info('App', 'Jan-Aarogya app mounted. Initializing storage and network services...');
 
     try {
+      // 1. Schema DDL Migrations (Pure DDL)
       await runMigrations();
+
+      // 2. Deterministic Local Reference Data Initialization (Post-DDL)
+      // Canonical facilities, statewide 229 facilities, 1476 capabilities, capacity baselines, essential medicines
+      await initializeReferenceData('AppStartup');
+
+      // 3. Authoritative Single Auth Session Restoration
+      try {
+        const authResp = await authService.restoreSession();
+        if (authResp.user && authResp.token) {
+          useSessionStore.getState().setUserProfile({
+            id: authResp.user.id,
+            role: authResp.user.role,
+            name: authResp.user.name,
+            facilityId: authResp.user.facilityId,
+            assignedCatchment: authResp.user.assignedCatchment,
+            assignedBlock: authResp.user.assignedBlock,
+            administrativeScope: authResp.user.administrativeScope,
+            staffIdentifier: authResp.user.staffIdentifier,
+          });
+          useSessionStore.getState().setLanguage(authResp.user.language);
+          if (authResp.user.role === 'patient') {
+            useSessionStore.getState().setActivePatientId(authResp.user.id);
+          }
+        } else {
+          useSessionStore.getState().setAuthenticated(false, null);
+          useSessionStore.getState().setActivePatientId(null);
+        }
+      } catch (authErr) {
+        logger.warn('App', 'Notice restoring auth session on startup', { error: String(authErr) });
+        if (!useSessionStore.getState().isAuthenticated) {
+          useSessionStore.getState().setAuthStatus('AUTH_ERROR');
+        }
+      }
+
+      // 4. Network and Sync Scheduler
       networkService.init();
       syncSchedulerService.start();
+
+      // 5. Check for interrupted drafts across unexpected crash / power loss
+      try {
+        const lastSession = await sessionStateRepository.getLastSessionState();
+        if (lastSession && !lastSession.cleanShutdown && lastSession.userId) {
+          const draft = await workflowDraftRepository.getAnyActiveDraft(lastSession.userId);
+          if (draft) {
+            logger.info('App', 'Detected uncommitted draft from interrupted session', { draftId: draft.id });
+            setInterruptedDraft(draft);
+          }
+        }
+      } catch (draftCheckErr) {
+        logger.warn('App', 'Notice checking for interrupted drafts', { error: String(draftCheckErr) });
+      }
+
       setIsDbReady(true);
-      logger.info('App', 'Local database migrations, network monitoring, and 5s auto-sync ready');
-      ensureFacilityCatalogueInitialized('AppStartup').catch((catErr) => {
-        logger.warn('App', 'Background facility catalogue warm-up error', { error: String(catErr) });
-      });
+      logger.info('App', 'Local database migrations, reference data, authoritative auth, and 5s auto-sync ready');
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       logger.error('App', 'Failed to initialize app services', { error: errMsg });
@@ -112,6 +178,21 @@ export default function App() {
       <SafeAreaProvider style={styles.root}>
         <StatusBar style="dark" />
         <RootNavigator />
+        {interruptedDraft && (
+          <DraftRecoveryModal
+            visible={Boolean(interruptedDraft)}
+            draft={interruptedDraft}
+            onRestore={() => {
+              setInterruptedDraft(null);
+            }}
+            onDiscard={async () => {
+              if (interruptedDraft) {
+                await workflowDraftRepository.deleteDraft(interruptedDraft.id);
+              }
+              setInterruptedDraft(null);
+            }}
+          />
+        )}
       </SafeAreaProvider>
     </ErrorBoundary>
   );

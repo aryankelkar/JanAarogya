@@ -19,6 +19,7 @@ import {
 } from '../../types/domain';
 import { syncQueueRepository } from './syncQueueRepository';
 import { logger } from '../../core/logger';
+import { resolveFacilityId } from '../../core/facilityIdentity';
 
 export const DEFAULT_ESSENTIAL_MEDICINES: Medicine[] = [
   { id: 'med_pcm_500', genericName: 'Paracetamol', brandName: 'Crocin / Calpol', strength: '500 mg', dosageForm: 'tablet', category: 'Analgesic / Antipyretic', therapeuticClass: 'Analgesic', isEssential: true },
@@ -71,9 +72,14 @@ export function deriveAvailabilityStatus(quantityOnHand: number, reorderLevel: n
 export const medicineRepository = {
   /**
    * Seed baseline essential medicines and sample facility stock if missing.
+   * Required essential medicines catalog is seeded unconditionally.
+   * Optional facility stock verifies parent facility existence before insertion
+   * to guarantee absolute foreign-key compliance under all device states.
    */
   async seedBaseline(): Promise<void> {
     const db = await getDatabase();
+
+    // 1. Seed master catalog essential medicines (Required Reference Data)
     for (const med of DEFAULT_ESSENTIAL_MEDICINES) {
       await db.runAsync(
         `INSERT OR IGNORE INTO medicines (id, generic_name, brand_name, strength, dosage_form, category, therapeutic_class, is_essential)
@@ -89,7 +95,7 @@ export const medicineRepository = {
       );
     }
 
-    // Seed baseline stock for Karjat SDH
+    // 2. Optional sample pilot facility stock
     const sampleStocks = [
       { id: 'fm_fac_karjat_sdh_med_pcm_500', facilityId: 'fac_karjat_sdh', medicineId: 'med_pcm_500', qty: 120, reorder: 20 },
       { id: 'fm_fac_karjat_sdh_med_amlo_5', facilityId: 'fac_karjat_sdh', medicineId: 'med_amlo_5', qty: 85, reorder: 20 },
@@ -104,12 +110,27 @@ export const medicineRepository = {
 
     const now = new Date().toISOString();
     for (const s of sampleStocks) {
+      const canonicalFacilityId = resolveFacilityId(s.facilityId);
+
+      // Verify parent facility exists in SQLite prior to child insertion
+      const parentFac = await db.getFirstAsync<{ id: string }>(
+        'SELECT id FROM facilities WHERE id = ?;',
+        canonicalFacilityId
+      );
+
+      if (!parentFac) {
+        logger.warn('MedicineRepository', `Parent facility not present in SQLite; skipping baseline stock for ${canonicalFacilityId}`);
+        continue;
+      }
+
       const status = deriveAvailabilityStatus(s.qty, s.reorder);
+      const stockRowId = `fm_${canonicalFacilityId}_${s.medicineId}`;
+
       await db.runAsync(
         `INSERT OR IGNORE INTO facility_medicines (id, facility_id, medicine_id, quantity_on_hand, reorder_level, available_quantity, availability_status, last_updated_at, source, is_active)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pharmacy_portal', 1);`,
-        s.id,
-        s.facilityId,
+        stockRowId,
+        canonicalFacilityId,
         s.medicineId,
         s.qty,
         s.reorder,

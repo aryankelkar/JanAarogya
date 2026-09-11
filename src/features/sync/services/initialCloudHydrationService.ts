@@ -8,6 +8,7 @@ import { syncEngine } from '../syncEngine';
 import { encounterRepository } from '../../../storage/repositories/encounterRepository';
 import { logger } from '../../../core/logger';
 import { UserRole } from '../../../types/domain';
+import { useSessionStore } from '../../../core/sessionStore';
 
 export interface BootstrapProgress {
   stage: 'idle' | 'verifying' | 'preparing' | 'syncing' | 'ready' | 'error';
@@ -25,6 +26,9 @@ function notifyProgress(progress: BootstrapProgress) {
 }
 
 export const initialCloudHydrationService = {
+  /**
+   * Subscribe to new-device bootstrap progress updates.
+   */
   subscribe(listener: BootstrapListener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -39,6 +43,12 @@ export const initialCloudHydrationService = {
     facilityId?: string;
     patientId?: string;
   }): Promise<{ success: boolean; recordsPulled: number; error?: string }> {
+    // Session guard: ensure active user matches bootstrap request
+    if (useSessionStore.getState().userId !== params.userId || !useSessionStore.getState().isAuthenticated) {
+      logger.info('CloudHydration', 'Aborting bootstrap: Session changed or unauthenticated');
+      return { success: false, recordsPulled: 0, error: 'Session changed' };
+    }
+
     logger.info('CloudHydration', 'Starting new device cloud bootstrap...', params);
 
     notifyProgress({
@@ -60,6 +70,11 @@ export const initialCloudHydrationService = {
         progressPercent: 40,
       });
 
+      if (useSessionStore.getState().userId !== params.userId || !useSessionStore.getState().isAuthenticated) {
+        logger.info('CloudHydration', 'Aborting bootstrap: Session changed before sync');
+        return { success: false, recordsPulled: 0, error: 'Session changed' };
+      }
+
       notifyProgress({
         stage: 'syncing',
         message: 'Syncing healthcare records from Jan-Aarogya cloud...',
@@ -69,6 +84,11 @@ export const initialCloudHydrationService = {
       // 1. Reset watermark cursor and pull inbound changes across all clinical entities
       syncEngine.resetWatermarkCursor();
       const pullResult = await syncEngine.pullInboundChanges();
+
+      if (useSessionStore.getState().userId !== params.userId || !useSessionStore.getState().isAuthenticated) {
+        logger.info('CloudHydration', 'Aborting bootstrap: Session changed during sync');
+        return { success: false, recordsPulled: 0, error: 'Session changed' };
+      }
 
       // 2. Role-specific hydration
       let targetedCount = 0;

@@ -5,7 +5,7 @@
  */
 
 import { getDatabase } from './database';
-import { SCHEMA_SQL } from './schema';
+import { SCHEMA_SQL, DEFAULT_FACILITIES } from './schema';
 import { generatePatientIdentifier } from '../core/patientIdGenerator';
 import { logger } from '../core/logger';
 
@@ -536,12 +536,10 @@ const MIGRATIONS: Migration[] = [
   },
   {
     version: 6,
-    description: 'Ingest all 42+ verified Government Medical Colleges, District Hospitals, and Super-Specialty facilities across all 36 Maharashtra districts',
+    description: 'Ensure schema tables and columns are created for Government Medical Colleges, District Hospitals, and Super-Specialty facilities',
     up: async (db) => {
       await ensureAllTableColumnsExist(db);
       await db.execAsync(SCHEMA_SQL);
-      const { facilityRepository } = await import('./repositories/facilityRepository');
-      await facilityRepository.seedDefaultFacilities();
     },
   },
   {
@@ -815,8 +813,6 @@ const MIGRATIONS: Migration[] = [
       `);
 
       await ensureAllTableColumnsExist(db);
-      const { medicineRepository } = await import('./repositories/medicineRepository');
-      await medicineRepository.seedBaseline();
     },
   },
   {
@@ -1010,108 +1006,180 @@ const MIGRATIONS: Migration[] = [
       await ensureAllTableColumnsExist(db);
     },
   },
+  {
+    version: 21,
+    description: 'Add durable workflow_drafts and app_session_state tables for crash and process recovery',
+    up: async (db) => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS workflow_drafts (
+          id TEXT PRIMARY KEY,
+          workflow_type TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          role TEXT NOT NULL,
+          account_id TEXT,
+          facility_id TEXT,
+          draft_data TEXT NOT NULL,
+          checkpoint_step INTEGER NOT NULL DEFAULT 1,
+          step_name TEXT,
+          entity_id TEXT,
+          status TEXT NOT NULL DEFAULT 'DRAFT',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_workflow_drafts_user_role ON workflow_drafts(user_id, role, workflow_type);
+        CREATE INDEX IF NOT EXISTS idx_workflow_drafts_status ON workflow_drafts(status);
+
+        CREATE TABLE IF NOT EXISTS app_session_state (
+          id TEXT PRIMARY KEY,
+          session_id TEXT NOT NULL,
+          user_id TEXT,
+          role TEXT,
+          current_route TEXT,
+          workflow_type TEXT,
+          active_draft_id TEXT,
+          checkpoint TEXT,
+          last_heartbeat TEXT NOT NULL,
+          clean_shutdown INTEGER NOT NULL DEFAULT 0,
+          last_error_category TEXT,
+          last_error_message TEXT,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `);
+      await ensureAllTableColumnsExist(db);
+    },
+  },
 ];
 
 /**
+ * Deterministically seed canonical pilot & reference facilities into SQLite.
+ * Uses INSERT OR IGNORE to guarantee parent presence for foreign-key integrity
+ * without relying on cloud sync or network connectivity.
+ */
+export async function seedCanonicalReferenceFacilities(
+  db: Awaited<ReturnType<typeof getDatabase>>
+): Promise<void> {
+  const now = new Date().toISOString();
+  for (const f of DEFAULT_FACILITIES) {
+    await db.runAsync(
+      `INSERT OR IGNORE INTO facilities (
+        id, name, official_name, normalized_name, type, block, district, state,
+        ownership, status, referral_level, coverage_status, area_type, version, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Maharashtra', 'government', 'active', 1, 'VERIFIED_INCLUDED', 'RURAL', 1, ?, ?);`,
+      f.id,
+      f.name,
+      f.name,
+      f.name,
+      f.type,
+      f.block,
+      f.district,
+      now,
+      now
+    );
+  }
+}
+
+// Module-level single-flight promise to prevent concurrent migration runs
+let migrationInFlight: Promise<void> | null = null;
+
+/**
  * Initialize database and execute any pending schema migrations.
+ * Guaranteed single-flight: concurrent callers await the active in-flight promise.
  */
 export async function runMigrations(): Promise<void> {
-  try {
-    const db = await getDatabase();
+  if (migrationInFlight) {
+    logger.info('Migrations', 'runMigrations is already in flight. Awaiting active execution.');
+    return migrationInFlight;
+  }
 
-    // 1. Proactively ensure all columns exist across any pre-existing SQLite tables
-    // BEFORE running SCHEMA_SQL to ensure table upgrades are in place
-    await ensureAllTableColumnsExist(db);
+  migrationInFlight = (async () => {
+    try {
+      const db = await getDatabase();
 
-    // 2. Ensure master schema and tables exist
-    await db.execAsync(SCHEMA_SQL);
-    await ensureAllTableColumnsExist(db);
+      // 1. Proactively ensure all columns exist across any pre-existing SQLite tables
+      // BEFORE running SCHEMA_SQL to ensure table upgrades are in place
+      await ensureAllTableColumnsExist(db);
 
-    // 2. Ensure migrations table exists
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS _migrations (
-        version INTEGER PRIMARY KEY,
-        applied_at TEXT NOT NULL
-      );
-    `);
+      // 2. Ensure master schema and tables exist
+      await db.execAsync(SCHEMA_SQL);
+      await ensureAllTableColumnsExist(db);
 
-    // 3. Fetch applied migration versions
-    const appliedRows = await db.getAllAsync<{ version: number }>(
-      'SELECT version FROM _migrations ORDER BY version ASC;'
-    );
-    const appliedVersions = new Set(appliedRows.map((r) => r.version));
-
-    // 4. Apply pending migrations sequentially
-    for (const migration of MIGRATIONS) {
-      if (!appliedVersions.has(migration.version)) {
-        logger.info(
-          'Migrations',
-          `Applying migration v${migration.version}: ${migration.description}`
+      // 3. Ensure migrations table exists
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS _migrations (
+          version INTEGER PRIMARY KEY,
+          applied_at TEXT NOT NULL
         );
+      `);
 
-        try {
-          await migration.up(db);
-          await db.runAsync(
-            'INSERT OR REPLACE INTO _migrations (version, applied_at) VALUES (?, ?);',
-            migration.version,
-            new Date().toISOString()
+      // 4. Fetch applied migration versions
+      const appliedRows = await db.getAllAsync<{ version: number }>(
+        'SELECT version FROM _migrations ORDER BY version ASC;'
+      );
+      const appliedVersions = new Set(appliedRows.map((r) => r.version));
+
+      // 5. Apply pending migrations sequentially (Pure DDL)
+      for (const migration of MIGRATIONS) {
+        if (!appliedVersions.has(migration.version)) {
+          logger.info(
+            'Migrations',
+            `Applying migration v${migration.version}: ${migration.description}`
           );
-          logger.info('Migrations', `Migration v${migration.version} applied successfully`);
-        } catch (mErr) {
-          logger.error('Migrations', `Migration v${migration.version} failed: ${migration.description}`, {
-            error: String(mErr),
-          });
-          throw mErr;
+
+          try {
+            await migration.up(db);
+            await db.runAsync(
+              'INSERT OR REPLACE INTO _migrations (version, applied_at) VALUES (?, ?);',
+              migration.version,
+              new Date().toISOString()
+            );
+            logger.info('Migrations', `Migration v${migration.version} applied successfully`);
+          } catch (mErr) {
+            logger.error('Migrations', `Migration v${migration.version} failed: ${migration.description}`, {
+              error: String(mErr),
+            });
+            throw mErr;
+          }
         }
       }
-    }
 
-    // 5. Proactively ensure all columns exist across any pre-existing SQLite tables
-    await ensureAllTableColumnsExist(db);
+      // 6. Proactively ensure all columns exist across any pre-existing SQLite tables
+      await ensureAllTableColumnsExist(db);
 
-    // 6. Ensure idx_referrals_care_need index exists safely
-    try {
-      await db.execAsync('CREATE INDEX IF NOT EXISTS idx_referrals_care_need ON referrals(care_need_id);');
-    } catch (idxErr) {
-      logger.warn('Migrations', 'Could not create idx_referrals_care_need index', { error: String(idxErr) });
-    }
-
-    // 7. Clean up stale local-only entity types from outbound sync queue (preserves local data)
-    await db.execAsync(
-      `DELETE FROM sync_queue WHERE entity_type IN ('account_patients', 'referral_status_history', 'audit_events', 'notifications_reminders', 'facilities', 'profiles');`
-    );
-
-    // 7b. Correct any legacy encounters misclassified with actor_type = 'doctor' when type is ASHA workflow
-    try {
-      await db.execAsync(
-        `UPDATE encounters SET actor_type = 'asha' WHERE type IN ('triage', 'followup', 'screening', 'asha_visit') AND actor_type = 'doctor';`
-      );
-    } catch (encFixErr) {
-      logger.warn('Migrations', 'Could not repair misclassified encounter actor_types', { error: String(encFixErr) });
-    }
-
-    // 7c. Repair any blocked/failed clinical document sync queue items
-    try {
-      const { clinicalDocumentRepository } = await import('./repositories/clinicalDocumentRepository');
-      await clinicalDocumentRepository.repairFailedClinicalDocuments(db);
-    } catch (docRepairErr) {
-      logger.warn('Migrations', 'Could not repair failed clinical documents in sync queue', { error: String(docRepairErr) });
-    }
-
-    // 8. Ensure essential reference data (Facilities & Medicines) baseline is seeded in SQLite
-    try {
-      const { facilityRepository } = await import('./repositories/facilityRepository');
-      const facCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) as count FROM facilities;');
-      if (!facCount || facCount.count < 100) {
-        await facilityRepository.seedDefaultFacilities();
+      // 7. Ensure idx_referrals_care_need index exists safely
+      try {
+        await db.execAsync('CREATE INDEX IF NOT EXISTS idx_referrals_care_need ON referrals(care_need_id);');
+      } catch (idxErr) {
+        logger.warn('Migrations', 'Could not create idx_referrals_care_need index', { error: String(idxErr) });
       }
-      const { medicineRepository } = await import('./repositories/medicineRepository');
-      await medicineRepository.seedBaseline();
-    } catch (refSeedErr) {
-      logger.warn('Migrations', 'Reference data baseline seeding notice', { error: String(refSeedErr) });
+
+      // 8. Clean up stale local-only entity types from outbound sync queue (preserves local data)
+      await db.execAsync(
+        `DELETE FROM sync_queue WHERE entity_type IN ('account_patients', 'referral_status_history', 'audit_events', 'notifications_reminders', 'facilities', 'profiles');`
+      );
+
+      // 9. Correct any legacy encounters misclassified with actor_type = 'doctor' when type is ASHA workflow
+      try {
+        await db.execAsync(
+          `UPDATE encounters SET actor_type = 'asha' WHERE type IN ('triage', 'followup', 'screening', 'asha_visit') AND actor_type = 'doctor';`
+        );
+      } catch (encFixErr) {
+        logger.warn('Migrations', 'Could not repair misclassified encounter actor_types', { error: String(encFixErr) });
+      }
+
+      // 10. Repair any blocked/failed clinical document sync queue items
+      try {
+        const { clinicalDocumentRepository } = await import('./repositories/clinicalDocumentRepository');
+        await clinicalDocumentRepository.repairFailedClinicalDocuments(db);
+      } catch (docRepairErr) {
+        logger.warn('Migrations', 'Could not repair failed clinical documents in sync queue', { error: String(docRepairErr) });
+      }
+    } catch (err) {
+      logger.error('Migrations', 'Error executing SQLite migrations', { error: String(err) });
+      throw err;
+    } finally {
+      migrationInFlight = null;
     }
-  } catch (err) {
-    logger.error('Migrations', 'Error executing SQLite migrations', { error: String(err) });
-    throw err;
-  }
+  })();
+
+  return migrationInFlight;
 }
