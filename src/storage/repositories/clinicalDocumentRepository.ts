@@ -438,6 +438,8 @@ export const clinicalDocumentRepository = {
       verificationStatus,
     });
 
+    this.notifySubscribers();
+
     return {
       id: docId,
       patientId: input.patientId,
@@ -546,6 +548,55 @@ export const clinicalDocumentRepository = {
   },
 
   /**
+   * Get all clinical documents associated with a Care Episode context.
+   * Matches on care_episode_id, prescriptionIds, or encounterIds.
+   * Strictly scopes to the patient if patientId is provided to prevent cross-patient leakage.
+   */
+  async getDocumentsForEpisodeContext(params: {
+    careEpisodeId?: string;
+    prescriptionIds?: string[];
+    encounterIds?: string[];
+    patientId?: string;
+  }): Promise<ClinicalDocument[]> {
+    const { careEpisodeId, prescriptionIds = [], encounterIds = [], patientId } = params;
+    const db = await getDatabase();
+
+    const conditions: string[] = [];
+    const values: any[] = [];
+
+    if (careEpisodeId && careEpisodeId !== 'legacy_records') {
+      conditions.push('care_episode_id = ?');
+      values.push(careEpisodeId);
+    }
+
+    if (prescriptionIds.length > 0) {
+      const placeholders = prescriptionIds.map(() => '?').join(',');
+      conditions.push(`prescription_id IN (${placeholders})`);
+      values.push(...prescriptionIds);
+    }
+
+    if (encounterIds.length > 0) {
+      const placeholders = encounterIds.map(() => '?').join(',');
+      conditions.push(`encounter_id IN (${placeholders})`);
+      values.push(...encounterIds);
+    }
+
+    if (conditions.length === 0) {
+      return [];
+    }
+
+    let query = `SELECT * FROM clinical_documents WHERE (${conditions.join(' OR ')}) AND is_deleted = 0`;
+    if (patientId) {
+      query += ` AND patient_id = ?`;
+      values.push(patientId);
+    }
+    query += ` ORDER BY created_at DESC;`;
+
+    const rows = await db.getAllAsync<ClinicalDocumentRow>(query, ...values);
+    return rows.map(mapRowToDocument);
+  },
+
+  /**
    * Soft-delete a document with audit record.
    */
   async softDelete(id: string, actorId: string, facilityId?: string): Promise<boolean> {
@@ -590,6 +641,7 @@ export const clinicalDocumentRepository = {
       // Non-blocking
     }
 
+    this.notifySubscribers();
     return true;
   },
 
@@ -606,6 +658,7 @@ export const clinicalDocumentRepository = {
       now,
       id
     );
+    this.notifySubscribers();
   },
 
   /**
@@ -655,6 +708,7 @@ export const clinicalDocumentRepository = {
     } catch {
       // Non-blocking
     }
+    this.notifySubscribers();
   },
 
   /**

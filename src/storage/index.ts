@@ -28,6 +28,7 @@ export * from './repositories/consultationDraftRepository';
 export * from './repositories/visitDraftRepository';
 export * from './repositories/medicineRepository';
 export * from './repositories/diagnosticRepository';
+export * from './repositories/dispensingRepository';
 export * from './repositories/consentRepository';
 export * from './repositories/clinicalDocumentRepository';
 export * from './repositories/appointmentRepository';

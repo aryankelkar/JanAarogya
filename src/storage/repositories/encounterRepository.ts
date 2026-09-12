@@ -54,8 +54,27 @@ export interface TimelineEvent {
 }
 
 const activePatientSyncs = new Map<string, Promise<void>>();
+const encounterSubscribers = new Set<() => void>();
 
 export const encounterRepository = {
+  /**
+   * Subscribe to clinical encounter, vitals, symptoms, and triage mutations (local writes and inbound sync).
+   */
+  subscribe(callback: () => void): () => void {
+    encounterSubscribers.add(callback);
+    return () => encounterSubscribers.delete(callback);
+  },
+
+  notifySubscribers(): void {
+    encounterSubscribers.forEach((cb) => {
+      try {
+        cb();
+      } catch (err) {
+        logger.error('EncounterRepository', 'Subscriber callback error', { error: String(err) });
+      }
+    });
+  },
+
   /**
    * Create an encounter along with optional vitals, symptoms, and advisory triage assessment atomically.
    * Enforces patient existence, non-deletion, and attributable clinical provenance.
@@ -424,6 +443,8 @@ export const encounterRepository = {
         };
       }
     });
+
+    this.notifySubscribers();
 
     return { encounter, vitalsRecord, repeatVitalsRecord, symptomRecords, riskAssessmentRecord };
   },
@@ -903,6 +924,7 @@ export const encounterRepository = {
           const { clinicalDocumentRepository: docRepo } = await import('./clinicalDocumentRepository');
           docRepo.notifySubscribers();
         } catch {}
+        this.notifySubscribers();
       } catch (err) {
         logger.warn('EncounterRepository', 'Could not complete clinical sync cycle for patient', {
           patientId,
@@ -1305,6 +1327,8 @@ export const encounterRepository = {
       remoteRecord.updated_at || now,
       now
     );
+
+    this.notifySubscribers();
   },
 
   /**
@@ -1421,6 +1445,8 @@ export const encounterRepository = {
       remoteRecord.recorded_at || now,
       now
     );
+
+    this.notifySubscribers();
   },
 
   /**
@@ -1510,6 +1536,8 @@ export const encounterRepository = {
       remoteRecord.recorded_at || now,
       now
     );
+
+    this.notifySubscribers();
   },
 
   /**
@@ -1606,5 +1634,7 @@ export const encounterRepository = {
       remoteRecord.created_at || now,
       now
     );
+
+    this.notifySubscribers();
   },
 };

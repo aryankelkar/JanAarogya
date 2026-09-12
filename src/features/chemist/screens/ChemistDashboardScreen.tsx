@@ -24,6 +24,7 @@ import { StatusBadge } from '../../../components/StatusBadge';
 import { AppButton } from '../../../components/AppButton';
 import { useSessionStore } from '../../../core/sessionStore';
 import { dispensingRepository } from '../../../storage/repositories/dispensingRepository';
+import { prescriptionRepository } from '../../../storage/repositories/prescriptionRepository';
 import { medicineRepository } from '../../../storage/repositories/medicineRepository';
 import { facilityRepository } from '../../../storage/repositories/facilityRepository';
 import { ChemistTabParamList } from '../../../types/navigation';
@@ -76,10 +77,20 @@ export const ChemistDashboardScreen: React.FC = () => {
 
   useEffect(() => {
     loadData();
-    const unsubscribe = navigation.addListener('focus', () => {
+    const unsubDisp = dispensingRepository.subscribe(() => {
       loadData();
     });
-    return unsubscribe;
+    const unsubRx = prescriptionRepository.subscribe(() => {
+      loadData();
+    });
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      loadData();
+    });
+    return () => {
+      unsubDisp();
+      unsubRx();
+      unsubscribeFocus();
+    };
   }, [loadData, navigation]);
 
   // Derived Metrics

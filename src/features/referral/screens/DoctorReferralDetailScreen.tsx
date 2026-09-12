@@ -188,6 +188,18 @@ export const DoctorReferralDetailScreen: React.FC<DoctorReferralDetailScreenProp
     loadData();
   }, [referralId, initialReferral, initialPatient]);
 
+  // Live UI convergence: update current referral immediately when inbound sync arrives on an open screen
+  useEffect(() => {
+    const targetId = referralId || initialReferral?.id;
+    if (!targetId) return;
+    const unsub = referralRepository.subscribe((event) => {
+      if ((event.type === 'updated' || event.type === 'created') && event.referral.id === targetId) {
+        setCurrentReferral(event.referral);
+      }
+    });
+    return unsub;
+  }, [referralId, initialReferral?.id]);
+
   if (isLoading) {
     return (
       <AppShell>

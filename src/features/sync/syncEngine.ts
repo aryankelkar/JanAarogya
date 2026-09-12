@@ -1778,16 +1778,101 @@ export const syncEngine = {
   },
 
   /**
-   * Inbound Pull: Fetch remote changes updated since persistent watermark and apply transactionally.
+   * Table to timestamp column mapping for deterministic compound cursors.
+   */
+  TABLE_TIMESTAMP_COLUMNS: {
+    vitals: 'recorded_at',
+    symptoms: 'recorded_at',
+    prescriptions: 'created_at',
+    risk_assessments: 'created_at',
+    medicine_stock_transactions: 'created_at',
+    care_gaps: 'detected_at',
+    facilities: 'created_at',
+  } as Record<string, string>,
+
+  /**
+   * Verifies parent dependency exists in SQLite before applying child entity,
+   * preventing premature cursor advancement beyond unresolved parents.
+   */
+  async verifyParentDependencySatisfied(db: any, table: string, row: any): Promise<boolean> {
+    try {
+      if (['care_episodes', 'encounters', 'prescriptions', 'referrals', 'diagnostic_orders', 'appointments', 'care_needs', 'followups', 'asha_tasks', 'care_gaps', 'patient_consents', 'clinical_documents'].includes(table)) {
+        if (row.patient_id) {
+          const pat = await db.getFirstAsync('SELECT id FROM patients WHERE id = ?;', row.patient_id);
+          if (!pat) {
+            if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+              const { data: remotePat } = await supabase.from('patients').select('*').eq('id', row.patient_id).maybeSingle();
+              if (remotePat) {
+                await patientRepository.applyRemoteUpdate(remotePat);
+                return true;
+              }
+            }
+            return false;
+          }
+        }
+      }
+
+      if (['vitals', 'symptoms', 'risk_assessments'].includes(table)) {
+        if (row.patient_id) {
+          const pat = await db.getFirstAsync('SELECT id FROM patients WHERE id = ?;', row.patient_id);
+          if (!pat) {
+            if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+              const { data: remotePat } = await supabase.from('patients').select('*').eq('id', row.patient_id).maybeSingle();
+              if (remotePat) {
+                await patientRepository.applyRemoteUpdate(remotePat);
+              } else {
+                return false;
+              }
+            } else {
+              return false;
+            }
+          }
+        }
+        if (row.encounter_id) {
+          const enc = await db.getFirstAsync('SELECT id FROM encounters WHERE id = ?;', row.encounter_id);
+          if (!enc) {
+            if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+              const { data: remoteEnc } = await supabase.from('encounters').select('*').eq('id', row.encounter_id).maybeSingle();
+              if (remoteEnc) {
+                await encounterRepository.applyRemoteUpdate(remoteEnc);
+                return true;
+              }
+            }
+            return false;
+          }
+        }
+      }
+
+      if (table === 'dispensing_records') {
+        if (row.prescription_id) {
+          const rx = await db.getFirstAsync('SELECT id FROM prescriptions WHERE id = ?;', row.prescription_id);
+          if (!rx) {
+            if (process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
+              const { data: remoteRx } = await supabase.from('prescriptions').select('*').eq('id', row.prescription_id).maybeSingle();
+              if (remoteRx) {
+                await prescriptionRepository.applyRemoteUpdate(remoteRx);
+                return true;
+              }
+            }
+            return false;
+          }
+        }
+      }
+
+      return true;
+    } catch {
+      return true;
+    }
+  },
+
+  /**
+   * Inbound Pull: Fetch remote changes updated since persistent compound cursor (updated_at, id)
+   * with per-table isolation so failure in one entity never blocks unrelated streams.
    */
   async pullInboundChanges(): Promise<{ pulled: number; applied: number; skippedUnchanged: number }> {
     if (!process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL.includes('placeholder')) {
       return { pulled: 0, applied: 0, skippedUnchanged: 0 };
     }
-
-    const watermarkKey = 'inbound_watermark';
-    const oldWatermark = await syncMetadataRepository.getWatermark(watermarkKey);
-    const cycleStartTime = new Date().toISOString();
 
     let totalReceived = 0;
     let totalApplied = 0;
@@ -1824,28 +1909,60 @@ export const syncEngine = {
 
     for (const table of tablesToPull) {
       try {
-        let query = supabase.from(table).select('*').limit(500);
-
-        if (oldWatermark) {
-          if (['medicines', 'patients', 'care_episodes', 'encounters', 'referrals', 'followups', 'asha_tasks', 'users', 'diagnostic_orders', 'patient_consents', 'facility_medicines', 'dispensing_records', 'clinical_documents'].includes(table)) {
-            query = query.gt('updated_at', oldWatermark);
-          } else if (['vitals', 'symptoms'].includes(table)) {
-            query = query.gt('recorded_at', oldWatermark);
-          } else if (['prescriptions', 'risk_assessments', 'medicine_stock_transactions'].includes(table)) {
-            query = query.gt('created_at', oldWatermark);
-          } else if (table === 'care_gaps') {
-            query = query.gt('detected_at', oldWatermark);
-          } else if (table === 'facilities') {
-            query = query.gt('created_at', oldWatermark);
+        const cursorKey = `inbound_cursor_${table}`;
+        const rawCursor = await syncMetadataRepository.getWatermark(cursorKey);
+        let parsedCursor: { timestamp: string; id?: string } | null = null;
+        if (rawCursor) {
+          try {
+            parsedCursor = JSON.parse(rawCursor);
+          } catch {
+            if (rawCursor.trim().length > 0) {
+              parsedCursor = { timestamp: rawCursor.trim() };
+            }
           }
         }
+
+        // Fallback to legacy watermark if table cursor not yet initialized
+        if (!parsedCursor) {
+          const legacyWatermark = await syncMetadataRepository.getWatermark(`inbound_watermark_${table}`)
+            || await syncMetadataRepository.getWatermark('inbound_watermark');
+          if (legacyWatermark) {
+            parsedCursor = { timestamp: legacyWatermark };
+          }
+        }
+
+        const tsCol = this.TABLE_TIMESTAMP_COLUMNS[table] || 'updated_at';
+        let query = supabase.from(table).select('*').limit(500);
+
+        if (parsedCursor && parsedCursor.timestamp) {
+          if (parsedCursor.id) {
+            query = query.or(`${tsCol}.gt.${parsedCursor.timestamp},and(${tsCol}.eq.${parsedCursor.timestamp},id.gt.${parsedCursor.id})`);
+          } else {
+            query = query.gt(tsCol, parsedCursor.timestamp);
+          }
+        }
+
+        // Deterministic compound ordering
+        query = query.order(tsCol, { ascending: true }).order('id', { ascending: true });
 
         const { data: remoteRows, error } = await query;
         if (error || !remoteRows || remoteRows.length === 0) continue;
 
         totalReceived += remoteRows.length;
+        let lastAppliedCursor: { timestamp: string; id: string } | null = null;
 
         for (const row of remoteRows) {
+          // Parent dependency verification: never advance beyond unresolved parent
+          const parentSatisfied = await this.verifyParentDependencySatisfied(db, table, row);
+          if (!parentSatisfied) {
+            logger.warn('SyncEngine', `Deferring child entity ${table} (${row.id}) - unresolved parent dependency`, {
+              table,
+              id: row.id,
+              patientId: row.patient_id,
+            });
+            break;
+          }
+
           let shouldApply = true;
           if (row.id && row.version !== undefined) {
             try {
@@ -1893,18 +2010,23 @@ export const syncEngine = {
             else if (table === 'users') await profileRepository.applyRemoteUpdate(row);
             totalApplied++;
           }
+
+          const rowTs = row[tsCol] || new Date().toISOString();
+          lastAppliedCursor = { timestamp: rowTs, id: row.id || '' };
+        }
+
+        // Persist isolated compound cursor for this table
+        if (lastAppliedCursor) {
+          await syncMetadataRepository.setWatermark(cursorKey, JSON.stringify(lastAppliedCursor));
+          await syncMetadataRepository.setWatermark(`inbound_watermark_${table}`, lastAppliedCursor.timestamp);
         }
       } catch (tableErr) {
         logger.warn('SyncEngine', `Inbound pull error for ${table}`, { error: String(tableErr) });
       }
     }
 
-    // Persist watermark cursor
-    await syncMetadataRepository.setWatermark(watermarkKey, cycleStartTime);
-
     if (totalReceived > 0) {
-      logger.info('SyncEngine', `[SyncEngine] PULL cursor=${oldWatermark || 'INITIAL'} received=${totalReceived} applied=${totalApplied} skippedUnchanged=${totalSkipped}`);
-      logger.info('SyncEngine', `[SyncEngine] WATERMARK old=${oldWatermark || 'INITIAL'} new=${cycleStartTime}`);
+      logger.info('SyncEngine', `[SyncEngine] PULL received=${totalReceived} applied=${totalApplied} skippedUnchanged=${totalSkipped}`);
     }
 
     return { pulled: totalReceived, applied: totalApplied, skippedUnchanged: totalSkipped };

@@ -31,6 +31,7 @@ import { logger } from '../core/logger';
 
 import { careEpisodeRepository } from '../storage/repositories/careEpisodeRepository';
 import { ashaTaskRepository, AshaTaskType, AshaTaskPriority } from '../storage/repositories/ashaTaskRepository';
+import { clinicalDocumentRepository } from '../storage/repositories/clinicalDocumentRepository';
 
 export interface DelegatedAshaTaskInput {
   taskType: AshaTaskType;
@@ -481,14 +482,15 @@ export const consultationService = {
 
           await txDb.runAsync(
             `INSERT INTO clinical_documents (
-              id, patient_id, encounter_id, prescription_id, document_type,
+              id, patient_id, encounter_id, prescription_id, care_episode_id, document_type,
               local_path, remote_storage_key, mime_type, file_size, checksum,
               captured_by, facility_id, version, is_deleted, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, 'PRESCRIPTION', ?, NULL, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
+            ) VALUES (?, ?, ?, ?, ?, 'PRESCRIPTION', ?, NULL, ?, ?, ?, ?, ?, 1, 0, ?, ?);`,
             docId,
             patientId,
             encounterId,
             assignedRxId ?? null,
+            resolvedEpisodeId ?? null,
             prescriptionDocument.localPath,
             mimeType,
             fileSize,
@@ -509,6 +511,7 @@ export const consultationService = {
                 patient_id: patientId,
                 encounter_id: encounterId,
                 prescription_id: assignedRxId ?? null,
+                care_episode_id: resolvedEpisodeId ?? null,
                 document_type: 'PRESCRIPTION',
                 local_path: prescriptionDocument.localPath,
                 mime_type: mimeType,
@@ -530,6 +533,7 @@ export const consultationService = {
             patientId,
             encounterId,
             prescriptionId: assignedRxId,
+            careEpisodeId: resolvedEpisodeId ?? undefined,
             documentType: 'PRESCRIPTION',
             localPath: prescriptionDocument.localPath,
             mimeType,
@@ -875,6 +879,10 @@ export const consultationService = {
       // Post-transaction: Re-evaluate Care Blocker dynamically
       if (resolvedEpisodeId) {
         await careEpisodeRepository.evaluateCareBlocker(resolvedEpisodeId);
+      }
+
+      if (resultDocument) {
+        clinicalDocumentRepository.notifySubscribers();
       }
 
       logger.info('consultationService', 'Doctor consultation completed atomically', {

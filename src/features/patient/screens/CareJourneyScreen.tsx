@@ -37,6 +37,10 @@ import {
   VisitDraftRecord,
   careEpisodeRepository,
   CareEpisodeTimelineRecord,
+  referralRepository,
+  prescriptionRepository,
+  dispensingRepository,
+  diagnosticRepository,
 } from '../../../storage';
 import { patientRepository } from '../../../storage/repositories/patientRepository';
 import { useSessionStore } from '../../../core/sessionStore';
@@ -143,6 +147,28 @@ export const CareJourneyScreen: React.FC<CareJourneyScreenProps> = ({
 
   useEffect(() => {
     loadTimeline();
+    const unsubEncounter = encounterRepository.subscribe(() => {
+      loadTimeline();
+    });
+    const unsubRx = prescriptionRepository.subscribe(() => {
+      loadTimeline();
+    });
+    const unsubDisp = dispensingRepository.subscribe(() => {
+      loadTimeline();
+    });
+    const unsubRef = referralRepository.subscribe(() => {
+      loadTimeline();
+    });
+    const unsubDiag = diagnosticRepository.subscribe(() => {
+      loadTimeline();
+    });
+    return () => {
+      unsubEncounter();
+      unsubRx();
+      unsubDisp();
+      unsubRef();
+      unsubDiag();
+    };
   }, [loadTimeline]);
 
   const onRefresh = () => {

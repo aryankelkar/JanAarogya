@@ -61,7 +61,27 @@ export const DEFAULT_DIAGNOSTIC_TESTS: DiagnosticTest[] = [
   { id: 'diag_rdt_malaria', name: 'Malaria / Dengue Rapid Test (RDT)', code: '75323-6', category: 'point_of_care', sampleType: 'blood', standardTurnaroundHours: 1, isCommon: true, description: 'Point-of-care antigen detection for acute febrile illness' },
 ];
 
+const diagnosticSubscribers = new Set<() => void>();
+
 export const diagnosticRepository = {
+  /**
+   * Subscribe to diagnostic catalog, order, and result updates (local mutations and inbound sync).
+   */
+  subscribe(callback: () => void): () => void {
+    diagnosticSubscribers.add(callback);
+    return () => diagnosticSubscribers.delete(callback);
+  },
+
+  notifySubscribers(): void {
+    diagnosticSubscribers.forEach((cb) => {
+      try {
+        cb();
+      } catch (err) {
+        logger.error('DiagnosticRepository', 'Subscriber callback error', { error: String(err) });
+      }
+    });
+  },
+
   /**
    * Seed baseline diagnostic catalog and facility offerings.
    */
@@ -461,6 +481,8 @@ export const diagnosticRepository = {
       test: params.testName,
     });
 
+    this.notifySubscribers();
+
     return orderRecord;
   },
 
@@ -532,6 +554,7 @@ export const diagnosticRepository = {
     }
 
     logger.info('DiagnosticRepository', 'Diagnostic order status updated', { orderId, status });
+    this.notifySubscribers();
   },
 
   /**
@@ -675,6 +698,7 @@ export const diagnosticRepository = {
       orderId: params.orderId,
       doctorId: params.doctorId,
     });
+    this.notifySubscribers();
   },
 
   /**
@@ -832,6 +856,8 @@ export const diagnosticRepository = {
 
       attachedDoc = document;
     });
+
+    this.notifySubscribers();
 
     return attachedDoc!;
   },
@@ -1373,5 +1399,7 @@ export const diagnosticRepository = {
       remoteRecord.updated_at || now,
       now
     );
+
+    this.notifySubscribers();
   },
 };

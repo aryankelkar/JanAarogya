@@ -320,6 +320,14 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
   const [customSymptomInput, setCustomSymptomInput] = useState('');
   const [clinicalNotes, setClinicalNotes] = useState('');
 
+  // Memoized custom physical findings (findings not already present in the active clinical focus preset chips)
+  const customDoctorFindings = useMemo(() => {
+    const currentPrimarySet = new Set(
+      (CLINICAL_FOCUS_CONFIGS[clinicalFocus]?.primaryFindings || []).map((f) => f.toLowerCase().trim())
+    );
+    return selectedDoctorSymptoms.filter((s) => !currentPrimarySet.has(s.toLowerCase().trim()));
+  }, [selectedDoctorSymptoms, clinicalFocus]);
+
   // Stage 3: Clinical Impression Fields
   const [clinicalImpression, setClinicalImpression] = useState('');
   const [impressionCertainty, setImpressionCertainty] = useState<'suspected' | 'provisional' | 'confirmed'>('provisional');
@@ -849,22 +857,42 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
 
   // Doctor Symptom Toggle
   const handleToggleDoctorSymptom = (tag: string) => {
+    const trimmedTag = tag.trim();
+    if (!trimmedTag) return;
+
     setSelectedDoctorSymptoms((prev) => {
-      const exists = prev.includes(tag);
-      const updated = exists ? prev.filter((s) => s !== tag) : [...prev, tag];
+      const exists = prev.some((s) => s.toLowerCase().trim() === trimmedTag.toLowerCase());
+      const updated = exists
+        ? prev.filter((s) => s.toLowerCase().trim() !== trimmedTag.toLowerCase())
+        : [...prev, trimmedTag];
       triggerAutoSave({ doctorSymptoms: updated.map((s) => ({ description: s })) });
       return updated;
     });
   };
 
-  const handleAddCustomDoctorSymptom = () => {
-    if (!customSymptomInput.trim()) return;
-    const tag = customSymptomInput.trim();
-    if (!selectedDoctorSymptoms.includes(tag)) {
-      const updated = [...selectedDoctorSymptoms, tag];
-      setSelectedDoctorSymptoms(updated);
+  const handleAddCustomDoctorSymptom = (textToAdd?: string) => {
+    const raw = (typeof textToAdd === 'string' ? textToAdd : customSymptomInput).trim();
+    if (!raw) return;
+
+    // Check if it matches any primaryFinding for the current clinicalFocus (case-insensitive)
+    const primaryFindings = CLINICAL_FOCUS_CONFIGS[clinicalFocus]?.primaryFindings || [];
+    const matchedPrimary = primaryFindings.find(
+      (f) => f.toLowerCase().trim() === raw.toLowerCase()
+    );
+    const findingToCommit = matchedPrimary || raw;
+
+    setSelectedDoctorSymptoms((prev) => {
+      const alreadyExists = prev.some(
+        (s) => s.toLowerCase().trim() === findingToCommit.toLowerCase()
+      );
+      if (alreadyExists) {
+        return prev;
+      }
+      const updated = [...prev, findingToCommit];
       triggerAutoSave({ doctorSymptoms: updated.map((s) => ({ description: s })) });
-    }
+      return updated;
+    });
+
     setCustomSymptomInput('');
   };
 
@@ -1918,7 +1946,9 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                 {/* Focus-configured finding chips */}
                 <View style={styles.tagWrapRow}>
                   {CLINICAL_FOCUS_CONFIGS[clinicalFocus].primaryFindings.map((tag) => {
-                    const isSelected = selectedDoctorSymptoms.includes(tag);
+                    const isSelected = selectedDoctorSymptoms.some(
+                      (s) => s.toLowerCase().trim() === tag.toLowerCase().trim()
+                    );
                     return (
                       <TouchableOpacity
                         key={tag}
@@ -1941,15 +1971,44 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
                     placeholder="Add custom physical finding..."
                     value={customSymptomInput}
                     onChangeText={setCustomSymptomInput}
+                    returnKeyType="done"
+                    onSubmitEditing={() => handleAddCustomDoctorSymptom()}
                   />
                   <AppButton
                     title="Add"
                     size="sm"
                     variant="outline"
-                    onPress={handleAddCustomDoctorSymptom}
+                    onPress={() => handleAddCustomDoctorSymptom()}
                     style={styles.customTagAddBtn}
                   />
                 </View>
+
+                {/* Visibly Rendered Custom Physical Findings */}
+                {customDoctorFindings.length > 0 && (
+                  <View style={styles.customFindingsSection}>
+                    <Text style={styles.customFindingsSectionTitle}>
+                      Additional Recorded Findings ({customDoctorFindings.length}):
+                    </Text>
+                    <View style={styles.tagWrapRow}>
+                      {customDoctorFindings.map((finding) => (
+                        <TouchableOpacity
+                          key={finding}
+                          style={[styles.symptomChip, styles.symptomChipActive, styles.customFindingChip]}
+                          onPress={() => handleToggleDoctorSymptom(finding)}
+                          activeOpacity={0.7}
+                          accessibilityLabel={`Remove custom finding ${finding}`}
+                        >
+                          <Text style={[styles.symptomChipText, styles.symptomChipTextActive]}>
+                            ✓ {finding}
+                          </Text>
+                          <View style={styles.chipRemoveIconWrapper}>
+                            <AppIcon name="close" size="xs" color={colors.primaryDark} />
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                )}
               </View>
 
               {/* 5. Clinical Examination Notes */}
@@ -2029,7 +2088,16 @@ export const DoctorConsultationWorkspaceScreen: React.FC<DoctorConsultationWorks
               {/* Single Navigation Area */}
               <View style={styles.stepBtnRow}>
                 <AppButton title="← Case Brief" variant="outline" size="md" onPress={() => setActiveStage(1)} />
-                <AppButton title="Next: Clinical Impression →" size="md" onPress={() => setActiveStage(3)} />
+                <AppButton
+                  title="Next: Clinical Impression →"
+                  size="md"
+                  onPress={() => {
+                    if (customSymptomInput.trim()) {
+                      handleAddCustomDoctorSymptom();
+                    }
+                    setActiveStage(3);
+                  }}
+                />
               </View>
             </View>
           )}
@@ -3625,6 +3693,31 @@ const styles = StyleSheet.create({
   customTagAddBtn: {
     height: 52,
     minWidth: 72,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  customFindingsSection: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    gap: spacing.xs,
+  },
+  customFindingsSectionTitle: {
+    ...typography.captionBold,
+    fontSize: 11,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  customFindingChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingRight: 8,
+  },
+  chipRemoveIconWrapper: {
+    marginLeft: 2,
     justifyContent: 'center',
     alignItems: 'center',
   },

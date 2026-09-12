@@ -72,6 +72,10 @@ export const DoctorTestsAndReportsScreen: React.FC<DoctorTestsAndReportsScreenPr
 
   useEffect(() => {
     loadData();
+    const unsub = diagnosticRepository.subscribe(() => {
+      loadData();
+    });
+    return unsub;
   }, [loadData]);
 
   const filteredOrders = orders.filter((ord) => {

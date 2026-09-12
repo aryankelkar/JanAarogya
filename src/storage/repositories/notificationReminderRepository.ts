@@ -35,8 +35,10 @@ function mapRowToNotification(row: NotificationRow): NotificationReminder {
 export const notificationReminderRepository = {
   /**
    * Create a new reminder or alert.
+   * Supports deterministic idempotent ID for derived workflow state.
    */
   async create(data: {
+    id?: string;
     recipientId: string;
     patientId?: string;
     type: 'appointment_reminder' | 'followup_due' | 'referral_update' | 'care_gap_alert' | 'sync_alert';
@@ -45,7 +47,7 @@ export const notificationReminderRepository = {
     scheduledFor?: string;
   }): Promise<NotificationReminder> {
     const db = await getDatabase();
-    const id = `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const id = data.id || `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
     const scheduledFor = data.scheduledFor || now;
 
@@ -62,7 +64,7 @@ export const notificationReminderRepository = {
     };
 
     await db.runAsync(
-      `INSERT INTO notifications_reminders (id, recipient_id, patient_id, type, title, body, status, scheduled_for, created_at)
+      `INSERT OR IGNORE INTO notifications_reminders (id, recipient_id, patient_id, type, title, body, status, scheduled_for, created_at)
        VALUES (?, ?, ?, ?, ?, ?, 'unread', ?, ?);`,
       id,
       data.recipientId,

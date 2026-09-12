@@ -34,11 +34,14 @@ import {
 import { patientRepository } from '../../../storage/repositories/patientRepository';
 import { diagnosticRepository } from '../../../storage/repositories/diagnosticRepository';
 import { clinicalDocumentRepository } from '../../../storage/repositories/clinicalDocumentRepository';
-import { Patient, DiagnosticOrder, ClinicalDocument } from '../../../types/domain';
+import { prescriptionRepository } from '../../../storage/repositories/prescriptionRepository';
+import { encounterRepository } from '../../../storage/repositories/encounterRepository';
+import { Patient, DiagnosticOrder, ClinicalDocument, Prescription } from '../../../types/domain';
 import { useSessionStore } from '../../../core/sessionStore';
 import { DiagnosticReportAttachmentModal } from '../../diagnostics/components/DiagnosticReportAttachmentModal';
 import { DiagnosticReportViewerModal } from '../../diagnostics/components/DiagnosticReportViewerModal';
 import { DoctorResultVerificationModal } from '../../diagnostics/components/DoctorResultVerificationModal';
+import { ClinicalDocumentViewerModal } from '../../../components/ClinicalDocumentViewerModal';
 import { colors, spacing, typography, layout } from '../../../core/theme';
 import { logger } from '../../../core/logger';
 
@@ -83,6 +86,8 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
   const [record, setRecord] = useState<CareEpisodeTimelineRecord | null>(null);
   const [derivedPatient, setDerivedPatient] = useState<Patient | null>(initialNavPatient || null);
   const [detailedOrders, setDetailedOrders] = useState<DiagnosticOrder[]>([]);
+  const [prescriptionDocuments, setPrescriptionDocuments] = useState<ClinicalDocument[]>([]);
+  const [selectedPrescriptionDocForView, setSelectedPrescriptionDocForView] = useState<ClinicalDocument | null>(null);
 
   // Modal states for report attachments, viewing, and verification
   const [selectedOrderForAttach, setSelectedOrderForAttach] = useState<DiagnosticOrder | null>(null);
@@ -129,6 +134,26 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
       }
       setDetailedOrders(orders);
 
+      // Load all canonical clinical documents strictly scoped to this care episode
+      const prescriptionIds = (result?.prescriptions || []).map((p) => p.id);
+      const encounterIds = (result?.encounters || []).map((e) => e.id);
+
+      const episodeDocs = await clinicalDocumentRepository.getDocumentsForEpisodeContext({
+        careEpisodeId,
+        prescriptionIds,
+        encounterIds,
+        patientId: episodePatientId,
+      });
+
+      const rxDocs = episodeDocs.filter((d) => {
+        if (d.documentType === 'DIAGNOSTIC_REPORT') return false;
+        if (d.documentType === 'PRESCRIPTION') return true;
+        if (d.prescriptionId && prescriptionIds.includes(d.prescriptionId)) return true;
+        if (d.encounterId && encounterIds.includes(d.encounterId)) return true;
+        return false;
+      });
+      setPrescriptionDocuments(rxDocs);
+
       // Invariant: Derive patient from persisted episode data, never trust stale navigation context
       if (episodePatientId) {
         const persistedPatient = await patientRepository.getById(episodePatientId);
@@ -149,6 +174,27 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
 
   useEffect(() => {
     loadEpisodeData();
+
+    // Subscribe to reactive repositories for real-time updates (cross-device sync & local mutations)
+    const unsubDoc = clinicalDocumentRepository.subscribe(() => {
+      loadEpisodeData();
+    });
+    const unsubRx = prescriptionRepository.subscribe(() => {
+      loadEpisodeData();
+    });
+    const unsubDiag = diagnosticRepository.subscribe(() => {
+      loadEpisodeData();
+    });
+    const unsubEnc = encounterRepository.subscribe(() => {
+      loadEpisodeData();
+    });
+
+    return () => {
+      unsubDoc();
+      unsubRx();
+      unsubDiag();
+      unsubEnc();
+    };
   }, [loadEpisodeData]);
 
   const getSeverityVariant = (sev: string): StatusVariant => {
@@ -775,6 +821,100 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
             </View>
           )}
 
+          {/* 10b. PRESCRIPTION DOCUMENT */}
+          {prescriptionDocuments.length > 0 ? (
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionTitleGroup}>
+                  <AppIcon name="document" size="sm" color={colors.primaryDark} />
+                  <Text style={styles.sectionHeading}>
+                    {t('documents.prescriptionDoc', { defaultValue: 'PRESCRIPTION DOCUMENT' })}
+                  </Text>
+                </View>
+                <AudioGuidanceButton
+                  textToSpeak={t('documents.prescriptionAudio', {
+                    defaultValue: 'Doctor uploaded prescription document. Tap view prescription to examine.',
+                  })}
+                  compact
+                />
+              </View>
+
+              {prescriptionDocuments.map((doc) => {
+                const isSynced = Boolean(doc.remoteStorageKey || doc.syncedAt);
+                const isLocalOnly = Boolean(doc.localPath && !isSynced);
+                const syncStatusLabel = isSynced
+                  ? t('sync.synced', { defaultValue: 'Synced' })
+                  : isLocalOnly
+                  ? t('documents.savedLocally', { defaultValue: 'Saved on this device · Waiting to sync' })
+                  : t('documents.unavailableOffline', { defaultValue: "Prescription document isn't available offline" });
+
+                const syncStatusVariant: StatusVariant = isSynced ? 'success' : isLocalOnly ? 'warning' : 'neutral';
+
+                const prescribedDate = doc.reportDate || doc.createdAt;
+                const formattedDocDate = new Date(prescribedDate).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                });
+
+                const clinician = formatClinicianTitle(doc.capturedBy);
+                const facility =
+                  doc.sourceFacilityName ||
+                  record.referrals[0]?.targetFacilityName ||
+                  'Primary Health Centre';
+
+                return (
+                  <View key={doc.id} style={styles.prescriptionDocBlock}>
+                    <View style={styles.subCardHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rxDocTitle}>
+                          {t('documents.doctorUploadedSub', { defaultValue: "Doctor's prescription" })}
+                        </Text>
+                        <Text style={styles.timestampText}>
+                          Prescribed on {formattedDocDate} • {clinician}
+                        </Text>
+                        {facility ? (
+                          <Text style={styles.docFacilityText}>{facility}</Text>
+                        ) : null}
+                      </View>
+                      <StatusBadge
+                        label={syncStatusLabel}
+                        variant={syncStatusVariant}
+                        size="sm"
+                      />
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.viewPrescriptionDocBtn}
+                      onPress={() => setSelectedPrescriptionDocForView(doc)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="View prescription document"
+                    >
+                      <Text style={styles.viewPrescriptionDocBtnText}>
+                        {t('documents.viewPrescription', { defaultValue: 'View Prescription →' })}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          ) : record.prescriptions.length > 0 ? (
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionTitleGroup}>
+                  <AppIcon name="document" size="sm" color={colors.primaryDark} />
+                  <Text style={styles.sectionHeading}>
+                    {t('documents.prescriptionDoc', { defaultValue: 'PRESCRIPTION DOCUMENT' })}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.noDocText}>
+                {t('documents.docNotAvailableYet', { defaultValue: 'Prescription document not available yet.' })}
+              </Text>
+            </View>
+          ) : null}
+
           {/* 11. DIAGNOSTICS & LAB INVESTIGATIONS */}
           {((record.diagnostics && record.diagnostics.length > 0) || detailedOrders.length > 0) && (
             <View style={styles.sectionCard}>
@@ -1168,6 +1308,28 @@ export const CareEpisodeDetailsScreen: React.FC<CareEpisodeDetailsScreenProps> =
           }}
         />
       )}
+
+      {/* Dedicated Full-Screen Prescription Document Viewer Modal */}
+      {selectedPrescriptionDocForView && (
+        <ClinicalDocumentViewerModal
+          visible={Boolean(selectedPrescriptionDocForView)}
+          document={selectedPrescriptionDocForView}
+          patient={derivedPatient}
+          prescription={
+            (record.prescriptions.find((p) => p.id === selectedPrescriptionDocForView.prescriptionId) ||
+            record.prescriptions[0] ||
+            null) as unknown as Prescription | null
+          }
+          facilityName={
+            selectedPrescriptionDocForView.sourceFacilityName ||
+            record.referrals[0]?.targetFacilityName ||
+            'Primary Health Centre'
+          }
+          doctorName={formatClinicianTitle(selectedPrescriptionDocForView.capturedBy)}
+          date={selectedPrescriptionDocForView.reportDate || selectedPrescriptionDocForView.createdAt}
+          onClose={() => setSelectedPrescriptionDocForView(null)}
+        />
+      )}
     </AppShell>
   );
 };
@@ -1408,6 +1570,46 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: colors.primaryDark,
+  },
+  prescriptionDocBlock: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 8,
+    padding: spacing.sm,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  rxDocTitle: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  docFacilityText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  viewPrescriptionDocBtn: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.primarySubtle,
+    borderWidth: 1,
+    borderColor: colors.primaryDark,
+    borderRadius: layout.borderRadiusSm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewPrescriptionDocBtnText: {
+    ...typography.captionBold,
+    fontSize: 13,
+    color: colors.primaryDark,
+  },
+  noDocText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    paddingVertical: 4,
   },
   rxNotes: {
     ...typography.caption,
